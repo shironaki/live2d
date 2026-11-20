@@ -1,0 +1,27 @@
+# Live2D / Cubism generated exports
+*.moc3
+*.motion3.json
+*.physics3.json
+*.pose3.json
+*.cdi3.json
+*.model3.json
+*.exp3.json
+*.can3
+*.userdata3.json
+
+# Artwork working files (add deliberately when ready)
+*.psd
+*.clip
+*.kra
+*.blend
+
+# Local tooling
+.DS_Store
+Thumbs.db
+.env
+.venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+build/
