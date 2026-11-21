@@ -22,23 +22,30 @@ class ManifestTests(unittest.TestCase):
         ids = {item["id"] for item in data["parameters"]}
         self.assertTrue(preflight.REQUIRED_PARAMETER_IDS.issubset(ids))
 
-    def test_expression_names_are_unique(self):
+    def test_expression_manifest_points_to_valid_templates(self):
         data = json.loads((ROOT / "model/expressions.json").read_text(encoding="utf-8"))
         names = [item["name"] for item in data["expressions"]]
         self.assertEqual(len(names), len(set(names)))
+        parameter_ids = {
+            item["id"] for item in json.loads(
+                (ROOT / "model/parameters.json").read_text(encoding="utf-8")
+            )["parameters"]
+        }
         for item in data["expressions"]:
-            self.assertTrue(item["file"].endswith(".exp3.json"))
+            path = ROOT / "model" / item["file"]
+            self.assertTrue(path.is_file(), item["file"])
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["Type"], "Live2D Expression")
+            for parameter in payload["Parameters"]:
+                self.assertIn(parameter["Id"], parameter_ids)
+                self.assertIn(parameter["Blend"], {"Add", "Multiply", "Overwrite"})
 
     def test_production_docs_exist(self):
         for rel in [
-            "docs/CHARACTER_SPEC.md",
-            "docs/ART_PRODUCTION_BRIEF.md",
-            "docs/ARTWORK_ACCEPTANCE.md",
-            "docs/RIGGING_PLAN.md",
-            "docs/RUNTIME_ARCHITECTURE.md",
-            "docs/PLATFORM_PLAN.md",
-            "docs/TEST_PLAN.md",
-            "docs/DELIVERY_MATRIX.md",
+            "docs/CHARACTER_SPEC.md", "docs/ART_PRODUCTION_BRIEF.md",
+            "docs/ARTWORK_ACCEPTANCE.md", "docs/RIGGING_PLAN.md",
+            "docs/RUNTIME_ARCHITECTURE.md", "docs/PLATFORM_PLAN.md",
+            "docs/TEST_PLAN.md", "docs/DELIVERY_MATRIX.md",
         ]:
             self.assertTrue((ROOT / rel).is_file(), rel)
 
