@@ -1,5 +1,6 @@
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -32,13 +33,62 @@ class ManifestTests(unittest.TestCase):
             )["parameters"]
         }
         for item in data["expressions"]:
-            path = ROOT / "model" / item["file"]
-            self.assertTrue(path.is_file(), item["file"])
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload = json.loads((ROOT / "model" / item["file"]).read_text(encoding="utf-8"))
             self.assertEqual(payload["Type"], "Live2D Expression")
             for parameter in payload["Parameters"]:
                 self.assertIn(parameter["Id"], parameter_ids)
-                self.assertIn(parameter["Blend"], {"Add", "Multiply", "Overwrite"})
+                self.assertIn(parameter["Blend"], preflight.ALLOWED_BLEND_MODES)
+
+    def test_preflight_detects_invalid_parameter_range(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model").mkdir()
+            params = {
+                "parameters": [
+                    {"id": "ParamAngleX", "min": 10, "default": 0, "max": 5}
+                ]
+            }
+            (root / "model/parameters.json").write_text(json.dumps(params), encoding="utf-8")
+            (root / "model/expressions.json").write_text(
+                json.dumps({"expressions": []}), encoding="utf-8"
+            )
+            errors = preflight.validate_manifests(root)
+            self.assertTrue(any("Invalid min/default/max order" in error for error in errors))
+
+    def test_preflight_rejects_path_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model").mkdir()
+            (root / "model/parameters.json").write_text(
+                json.dumps({"parameters": []}), encoding="utf-8"
+            )
+            (root / "model/expressions.json").write_text(
+                json.dumps({"expressions": [{"name": "escape", "file": "../outside.exp3.json"}]}),
+                encoding="utf-8",
+            )
+            errors = preflight.validate_manifests(root)
+            self.assertTrue(any("Unsafe expression path" in error for error in errors))
+
+    def test_preflight_detects_unknown_expression_parameter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model/expressions").mkdir(parents=True)
+            (root / "model/parameters.json").write_text(
+                json.dumps({"parameters": [{"id": "ParamEyeLOpen", "min": 0, "default": 1, "max": 1}]}),
+                encoding="utf-8",
+            )
+            (root / "model/expressions.json").write_text(
+                json.dumps({"expressions": [{"name": "bad", "file": "expressions/bad.exp3.json"}]}),
+                encoding="utf-8",
+            )
+            (root / "model/expressions/bad.exp3.json").write_text(
+                json.dumps({
+                    "Type": "Live2D Expression", "FadeInTime": 0.2, "FadeOutTime": 0.2,
+                    "Parameters": [{"Id": "ParamDoesNotExist", "Value": 1, "Blend": "Overwrite"}],
+                }), encoding="utf-8",
+            )
+            errors = preflight.validate_manifests(root)
+            self.assertTrue(any("unknown/invalid parameter ID" in error for error in errors))
 
     def test_production_docs_exist(self):
         for rel in [
