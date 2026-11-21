@@ -4,7 +4,7 @@ Cross-platform Live2D character project for Ai, preserving the identity of the u
 
 ## Current status
 
-Repository groundwork, model parameter contract, eight expression parameter templates, production documentation, and automated manifest checks are present. **This is not yet a working Live2D model.** There is no layered PSD, Cubism authoring project, compiled `.moc3`, physics export, or platform application yet.
+Repository groundwork, parameter contract, eight expression templates, renderer-neutral input contract, production documentation, and automated manifest checks are present. **This is not yet a working Live2D model.** There is no production layered PSD, Cubism authoring project, compiled `.moc3`, physics export, or platform application.
 
 ## Character identity
 
@@ -17,13 +17,13 @@ The reference is an upper-body portrait. Any lower-body outfit details are a pro
 
 ## Repository map
 
-- `docs/` — art brief, acceptance gates, rigging, runtime architecture, platform plan, tests, roadmap
+- `docs/` — art brief, acceptance gates, rigging, runtime architecture, platform and integration contracts, tests, roadmap
 - `model/parameters.json` — stable parameter IDs and ranges
-- `model/expressions.json` — expression manifest
-- `model/expressions/*.exp3.json` — parameter templates to tune after artwork/rigging
+- `model/expressions.json` and `model/expressions/*.exp3.json` — eight expression templates
+- `model/input_contract.json` — renderer-neutral tracking, expression, and audio input mapping
 - `artwork/` — source artwork and layer manifest
 - `tools/preflight.py` — validates manifests and reports missing production inputs
-- `tests/` — unit tests for manifests and project contracts
+- `tests/` — unit tests for manifests, ranges, and production contracts
 
 ## Local validation
 
@@ -32,7 +32,7 @@ python tools/preflight.py
 python -m unittest discover -s tests -v
 ```
 
-Preflight currently reports missing PSD and Cubism exports by design. It must not fabricate placeholder model binaries.
+Preflight currently reports missing PSD and Cubism exports by design. It must not fabricate placeholder model binaries. Expression templates must be visually tuned after the PSD is rigged.
 
 ## Platform targets
 
