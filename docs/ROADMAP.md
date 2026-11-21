@@ -6,7 +6,8 @@
 - [x] Define expression and platform plans
 - [x] Add eight expression parameter templates
 - [x] Define renderer-neutral tracking / speech / expression input contract
-- [x] Add hardened manifest preflight and unit tests
+- [x] Add hardened manifest preflight and Python unit tests
+- [x] Add SDK-independent JavaScript parameter mapper and Node tests
 
 ## Phase 1 — Character artwork
 - [ ] Approve full-body design extension beyond the supplied portrait
@@ -35,4 +36,4 @@
 - [ ] Release archive with model, runtimes, and documentation
 
 ## Current honest status
-Repository contracts and validation groundwork are present. The project is **not** a working Live2D model yet: production layered PSD, Cubism authoring project, compiled model, motion files, and platform apps are still missing.
+Repository contracts and a renderer-neutral parameter mapping core are present. The project is **not** a working Live2D model yet: production layered PSD, Cubism authoring project, compiled model, motion files, and platform apps are still missing.
