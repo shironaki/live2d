@@ -4,18 +4,22 @@
 - [x] Initialize repository and project documentation
 - [x] Define character identity and model parameter contract
 - [x] Define expression and platform plans
+- [x] Add expression parameter templates
+- [x] Add manifest preflight and unit tests
 
 ## Phase 1 — Character artwork
 - [ ] Approve full-body design extension beyond the supplied portrait
 - [ ] Create clean layered PSD with hidden overlap coverage
 - [ ] Review face, hair, outfit, and silhouette against reference
+- [ ] Pass artwork acceptance checklist
 
 ## Phase 2 — Live2D rig
 - [ ] Import PSD into Cubism Editor
 - [ ] Create ArtMeshes and deformers
 - [ ] Implement head/body/eye/mouth parameters
 - [ ] Add hair and clothing physics
-- [ ] Create expressions and idle motions
+- [ ] Apply and tune expression templates against actual artwork
+- [ ] Create idle motions and speech lip-sync mapping
 - [ ] Export and validate model package
 
 ## Phase 3 — Runtime integrations
@@ -30,5 +34,4 @@
 - [ ] Release archive with model, runtimes, and documentation
 
 ## Current honest status
-
-The project is at Phase 0. No PSD, Cubism project, compiled model, motion files, or platform application is included yet.
+Repository and parameter-template groundwork are present. The project is **not** a working Live2D model yet: layered PSD, Cubism authoring project, compiled model, motion files, and platform apps are still missing.
