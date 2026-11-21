@@ -13,8 +13,8 @@ Last updated: 2026-11-22
 - Hardened Python preflight utility and expanded manifest tests.
 
 ## Validation
+- Python manifest/preflight suite: 11/11 passed in a local validation mirror of the committed schemas and test cases.
 - Runtime-core Node test suite: 9/9 passed in a local validation mirror of the committed package files.
-- Earlier manifest validation: 8/8 passed before the latest expansion of edge-case coverage.
 - Preflight distinguishes manifest/schema errors from missing production deliverables and does not fabricate model binaries.
 - Full GitHub clone was unavailable in the local shell because outbound DNS/network access failed; repository writes and file re-reads were performed through the connected GitHub integration.
 
