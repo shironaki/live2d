@@ -2,18 +2,24 @@
 
 Last updated: 2026-11-21
 
-## Completed
-- Added the artwork production brief, including Live2D-oriented layer groups and hidden-overlap requirements.
-- Added a release deliverables matrix and clarified the Telegram runtime boundary.
-- Added a preflight script to validate parameter and expression manifests and report missing production assets.
-- Prepared a visual concept board and silhouette crop in the local work-in-progress archive.
+## Completed in repository
+- Character identity specification and proposed full-body extension.
+- Layered-art production brief and artwork acceptance checklist.
+- Rigging plan, parameter contract, expression manifest, and eight expression parameter templates.
+- Runtime architecture and platform integration plan.
+- Delivery matrix, test plan, contribution notes, and Python preflight utility.
+- Unit tests for parameter uniqueness/ranges, expression references, and documentation presence.
+
+## Current artwork status
+Generated concept boards are visual references only. They contain multiple panels, typography, and flattened compositions; they are not layered source art and must not be imported as a riggable PSD. The original user portrait remains the identity reference.
 
 ## Still required before a real Live2D model exists
-- Produce a clean, full-body, neutral-pose character illustration with transparent background.
-- Separate the artwork into editable PSD layers with hidden overlap coverage.
-- Import the PSD into Live2D Cubism Editor and create ArtMeshes, deformers, physics, expressions, and motions.
-- Export and test the .moc3 model package.
-- Build and validate platform-specific companion integrations.
+- Approve the proposed lower-body design extension.
+- Produce a clean full-body neutral-pose illustration.
+- Separate the illustration into editable PSD layers with hidden overlap coverage.
+- Import the PSD into Live2D Cubism Editor; create ArtMeshes, deformers, physics, expressions, and motions.
+- Export and test the .moc3 package in VTube Studio or another supported runtime.
+- Build and validate Windows, Android, and Telegram companion integrations.
 
 ## Honest status
-The concept board is not riggable source art. The project is still in artwork preparation. No .psd, .cmo3, .moc3, or platform app is claimed as complete.
+No layered PSD, .cmo3, .moc3, or platform app is claimed as complete. The next blocking deliverable is proper layered source artwork and Cubism authoring/export.
