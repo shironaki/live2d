@@ -39,17 +39,29 @@ class ManifestTests(unittest.TestCase):
                 self.assertIn(parameter["Id"], parameter_ids)
                 self.assertIn(parameter["Blend"], preflight.ALLOWED_BLEND_MODES)
 
+    def test_neutral_expression_explicitly_restores_face(self):
+        payload = json.loads(
+            (ROOT / "model/expressions/neutral.exp3.json").read_text(encoding="utf-8")
+        )
+        values = {item["Id"]: item["Value"] for item in payload["Parameters"]}
+        self.assertEqual(values["ParamEyeLOpen"], 1)
+        self.assertEqual(values["ParamEyeROpen"], 1)
+        self.assertEqual(values["ParamEyeBallX"], 0)
+        self.assertEqual(values["ParamEyeBallY"], 0)
+        self.assertEqual(values["ParamMouthOpenY"], 0)
+
     def test_runtime_input_contract_references_known_parameters(self):
         contract = json.loads((ROOT / "model/input_contract.json").read_text(encoding="utf-8"))
-        ids = {
-            item["id"] for item in json.loads(
-                (ROOT / "model/parameters.json").read_text(encoding="utf-8")
-            )["parameters"]
-        }
+        params = json.loads((ROOT / "model/parameters.json").read_text(encoding="utf-8"))
+        ids = {item["id"] for item in params["parameters"]}
+        ranges = {item["id"]: (item["min"], item["max"]) for item in params["parameters"]}
         for item in contract["inputs"]:
             self.assertIn(item["parameter"], ids)
             self.assertLessEqual(item["inputRange"][0], item["inputRange"][1])
             self.assertLessEqual(item["parameterRange"][0], item["parameterRange"][1])
+            low, high = ranges[item["parameter"]]
+            self.assertGreaterEqual(item["parameterRange"][0], low)
+            self.assertLessEqual(item["parameterRange"][1], high)
 
     def test_preflight_detects_invalid_parameter_range(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -99,6 +111,45 @@ class ManifestTests(unittest.TestCase):
             )
             errors = preflight.validate_manifests(root)
             self.assertTrue(any("unknown/invalid parameter ID" in error for error in errors))
+
+    def test_preflight_rejects_expression_value_outside_parameter_range(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model/expressions").mkdir(parents=True)
+            (root / "model/parameters.json").write_text(
+                json.dumps({"parameters": [{"id": "ParamEyeLOpen", "min": 0, "default": 1, "max": 1}]}),
+                encoding="utf-8",
+            )
+            (root / "model/expressions.json").write_text(
+                json.dumps({"expressions": [{"name": "bad", "file": "expressions/bad.exp3.json"}]}),
+                encoding="utf-8",
+            )
+            (root / "model/expressions/bad.exp3.json").write_text(
+                json.dumps({
+                    "Type": "Live2D Expression", "FadeInTime": 0.2, "FadeOutTime": 0.2,
+                    "Parameters": [{"Id": "ParamEyeLOpen", "Value": 2, "Blend": "Overwrite"}],
+                }), encoding="utf-8",
+            )
+            errors = preflight.validate_manifests(root)
+            self.assertTrue(any("outside ParamEyeLOpen range" in error for error in errors))
+
+    def test_preflight_handles_non_string_runtime_parameter_id(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "model").mkdir()
+            (root / "model/parameters.json").write_text(
+                json.dumps({"parameters": [{"id": "ParamAngleX", "min": -30, "default": 0, "max": 30}]}),
+                encoding="utf-8",
+            )
+            (root / "model/expressions.json").write_text(
+                json.dumps({"expressions": []}), encoding="utf-8"
+            )
+            (root / "model/input_contract.json").write_text(
+                json.dumps({"inputs": [{"input": "bad", "parameter": [], "inputRange": [0, 1], "parameterRange": [0, 1]}]}),
+                encoding="utf-8",
+            )
+            errors = preflight.validate_manifests(root)
+            self.assertTrue(any("unknown parameter" in error for error in errors))
 
     def test_production_docs_exist(self):
         for rel in [
