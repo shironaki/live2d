@@ -11,15 +11,15 @@ Last updated: 2026-11-21
 - Unit tests for parameter uniqueness/ranges, expression references, and documentation presence.
 
 ## Current artwork status
-Generated concept boards are visual references only. They contain multiple panels, typography, and flattened compositions; they are not layered source art and must not be imported as a riggable PSD. The original user portrait remains the identity reference.
+A single full-body concept render has been created and included in the local work-in-progress archive with a rough alpha extraction. A separate multi-panel concept board is also included. Both are flattened references only: no independent body-part layers, no editable PSD, and no hidden overlap coverage have been created. The original user portrait remains the canonical face/upper-body reference. The proposed lower-body outfit still needs approval.
 
 ## Still required before a real Live2D model exists
 - Approve the proposed lower-body design extension.
-- Produce a clean full-body neutral-pose illustration.
-- Separate the illustration into editable PSD layers with hidden overlap coverage.
+- Rebuild the full-body illustration as clean editable layered artwork, correcting edge artifacts and adding hidden overlap paint.
+- Separate face, eyes, mouth, hair strands, clothing, limbs, and accessories into PSD layers.
 - Import the PSD into Live2D Cubism Editor; create ArtMeshes, deformers, physics, expressions, and motions.
 - Export and test the .moc3 package in VTube Studio or another supported runtime.
 - Build and validate Windows, Android, and Telegram companion integrations.
 
 ## Honest status
-No layered PSD, .cmo3, .moc3, or platform app is claimed as complete. The next blocking deliverable is proper layered source artwork and Cubism authoring/export.
+No layered PSD, .cmo3, .moc3, or platform app is claimed as complete. The next blocking deliverable is the production PSD and Cubism authoring/export.
