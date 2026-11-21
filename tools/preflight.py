@@ -37,11 +37,19 @@ def _finite_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
+def _safe_relative_file(base: Path, relative: Any) -> Path | None:
+    if not isinstance(relative, str) or not relative.strip():
+        return None
+    rel = Path(relative)
+    if rel.is_absolute() or ".." in rel.parts:
+        return None
+    return base / rel
+
+
 def validate_manifests(root: Path) -> list[str]:
     """Return all manifest/schema errors without raising for malformed input."""
     errors: list[str] = []
-    params_path = root / "model/parameters.json"
-    params = _read_json(params_path, errors, root)
+    params = _read_json(root / "model/parameters.json", errors, root)
     parameter_ids: set[str] = set()
 
     if params is not None:
@@ -73,8 +81,7 @@ def validate_manifests(root: Path) -> list[str]:
             if missing:
                 errors.append("Missing required parameter IDs: " + ", ".join(missing))
 
-    manifest_path = root / "model/expressions.json"
-    manifest = _read_json(manifest_path, errors, root)
+    manifest = _read_json(root / "model/expressions.json", errors, root)
     if manifest is not None:
         if not isinstance(manifest, dict) or not isinstance(manifest.get("expressions"), list):
             errors.append("model/expressions.json must contain an 'expressions' array")
@@ -93,26 +100,20 @@ def validate_manifests(root: Path) -> list[str]:
                 else:
                     seen_names.add(name)
 
-                if not isinstance(rel, str) or not rel.endswith(".exp3.json"):
-                    errors.append(f"{label} file must be a relative .exp3.json path")
+                expression_path = _safe_relative_file(root / "model", rel)
+                if expression_path is None or not str(rel).endswith(".exp3.json"):
+                    errors.append(f"{label} file must be a safe relative .exp3.json path")
                     continue
-                relative = Path(rel)
-                if relative.is_absolute() or ".." in relative.parts:
-                    errors.append(f"Unsafe expression path: {rel}")
-                    continue
-                expression_path = root / "model" / relative
                 payload = _read_json(expression_path, errors, root)
                 if payload is None:
                     continue
                 if not isinstance(payload, dict) or payload.get("Type") != "Live2D Expression":
                     errors.append(f"Invalid Live2D Expression Type in {rel}")
                     continue
-
                 for fade_key in ("FadeInTime", "FadeOutTime"):
                     fade = payload.get(fade_key)
                     if not _finite_number(fade) or fade < 0:
                         errors.append(f"{rel}: {fade_key} must be a finite non-negative number")
-
                 values = payload.get("Parameters")
                 if not isinstance(values, list):
                     errors.append(f"{rel}: Parameters must be an array")
@@ -134,6 +135,35 @@ def validate_manifests(root: Path) -> list[str]:
                     if parameter.get("Blend") not in ALLOWED_BLEND_MODES:
                         errors.append(f"{rel}: invalid Blend for {param_id!r}")
 
+    contract = _read_json(root / "model/input_contract.json", errors, root)
+    if contract is not None:
+        if not isinstance(contract, dict) or not isinstance(contract.get("inputs"), list):
+            errors.append("model/input_contract.json must contain an 'inputs' array")
+        else:
+            seen_inputs: set[str] = set()
+            for index, item in enumerate(contract["inputs"]):
+                if not isinstance(item, dict):
+                    errors.append(f"input mapping #{index + 1} must be an object")
+                    continue
+                input_name, param_id = item.get("input"), item.get("parameter")
+                if not isinstance(input_name, str) or not input_name.strip():
+                    errors.append(f"input mapping #{index + 1} has an invalid input name")
+                elif input_name in seen_inputs:
+                    errors.append(f"Duplicate runtime input: {input_name}")
+                else:
+                    seen_inputs.add(input_name)
+                if param_id not in parameter_ids:
+                    errors.append(f"Runtime input {input_name!r} maps to unknown parameter {param_id!r}")
+                for range_key in ("inputRange", "parameterRange"):
+                    value_range = item.get(range_key)
+                    if (not isinstance(value_range, list) or len(value_range) != 2
+                            or not all(_finite_number(value) for value in value_range)
+                            or value_range[0] > value_range[1]):
+                        errors.append(f"Runtime input {input_name!r} has invalid {range_key}")
+            audio = contract.get("audio", {})
+            if isinstance(audio, dict) and audio.get("parameter") not in parameter_ids:
+                errors.append("Audio mapping points to an unknown parameter")
+
     return errors
 
 
@@ -150,7 +180,6 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     errors = validate_manifests(root)
     pending = missing_production_files(root)
-
     print("AI — Living Character preflight")
     for error in errors:
         print(f"ERROR: {error}")
