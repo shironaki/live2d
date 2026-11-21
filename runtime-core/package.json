@@ -1,0 +1,13 @@
+{
+  "name": "@ai-living-character/runtime-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderer-neutral parameter mapping core for the Ai Live2D character.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
