@@ -39,16 +39,26 @@ class ManifestTests(unittest.TestCase):
                 self.assertIn(parameter["Id"], parameter_ids)
                 self.assertIn(parameter["Blend"], preflight.ALLOWED_BLEND_MODES)
 
+    def test_runtime_input_contract_references_known_parameters(self):
+        contract = json.loads((ROOT / "model/input_contract.json").read_text(encoding="utf-8"))
+        ids = {
+            item["id"] for item in json.loads(
+                (ROOT / "model/parameters.json").read_text(encoding="utf-8")
+            )["parameters"]
+        }
+        for item in contract["inputs"]:
+            self.assertIn(item["parameter"], ids)
+            self.assertLessEqual(item["inputRange"][0], item["inputRange"][1])
+            self.assertLessEqual(item["parameterRange"][0], item["parameterRange"][1])
+
     def test_preflight_detects_invalid_parameter_range(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "model").mkdir()
-            params = {
-                "parameters": [
-                    {"id": "ParamAngleX", "min": 10, "default": 0, "max": 5}
-                ]
-            }
-            (root / "model/parameters.json").write_text(json.dumps(params), encoding="utf-8")
+            (root / "model/parameters.json").write_text(
+                json.dumps({"parameters": [{"id": "ParamAngleX", "min": 10, "default": 0, "max": 5}]}),
+                encoding="utf-8",
+            )
             (root / "model/expressions.json").write_text(
                 json.dumps({"expressions": []}), encoding="utf-8"
             )
@@ -67,7 +77,7 @@ class ManifestTests(unittest.TestCase):
                 encoding="utf-8",
             )
             errors = preflight.validate_manifests(root)
-            self.assertTrue(any("Unsafe expression path" in error for error in errors))
+            self.assertTrue(any("safe relative" in error for error in errors))
 
     def test_preflight_detects_unknown_expression_parameter(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -96,6 +106,7 @@ class ManifestTests(unittest.TestCase):
             "docs/ARTWORK_ACCEPTANCE.md", "docs/RIGGING_PLAN.md",
             "docs/RUNTIME_ARCHITECTURE.md", "docs/PLATFORM_PLAN.md",
             "docs/TEST_PLAN.md", "docs/DELIVERY_MATRIX.md",
+            "docs/INTEGRATION_CONTRACT.md",
         ]:
             self.assertTrue((ROOT / rel).is_file(), rel)
 
