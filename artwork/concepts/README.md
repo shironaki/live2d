@@ -1,5 +1,3 @@
 # Concept references
 
-`ai_fullbody_concept_crop.png` is a crop of the central full-body design from a generated concept board. It is useful for discussing the proposed silhouette and outfit extension only.
-
-It is a flattened crop with background and visual artifacts from the concept board. It is **not** a layered character source, not a PSD, and not suitable for direct Live2D rigging. The canonical face and upper-body appearance remains the user's original reference portrait.
+The local work-in-progress archive includes a flattened visual concept board and a single full-body concept render with a rough background-removal pass. Both are visual references only. The full-body PNG is not a layered PSD, not separated body parts, and not ready for Cubism rigging. Inspect and repaint edge quality before production use. The original user portrait remains the canonical identity reference. The proposed lower-body outfit still needs approval before it becomes final character canon.
