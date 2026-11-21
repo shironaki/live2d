@@ -1,0 +1,294 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "coordinateConvention": "Left/right are from Ai's perspective. Runtime adapters must calibrate camera axis signs before release.",
+  "normalization": {
+    "clampBeforeApply": true,
+    "unknownInputs": "ignore",
+    "missingTracking": "return to neutral over 350ms",
+    "missingAudio": "mouthOpen=0"
+  },
+  "smoothing": {
+    "headMs": 120,
+    "gazeMs": 80,
+    "mouthMs": 45,
+    "bodyMs": 220,
+    "expressionMs": 180
+  },
+  "inputs": [
+    {
+      "input": "head.yawDegrees",
+      "parameter": "ParamAngleX",
+      "inputRange": [
+        -30,
+        30
+      ],
+      "parameterRange": [
+        -30,
+        30
+      ],
+      "unit": "degrees",
+      "note": "Calibrate sign against the actual camera/runtime."
+    },
+    {
+      "input": "head.pitchDegrees",
+      "parameter": "ParamAngleY",
+      "inputRange": [
+        -30,
+        30
+      ],
+      "parameterRange": [
+        -30,
+        30
+      ],
+      "unit": "degrees",
+      "note": "Positive direction must be verified on device."
+    },
+    {
+      "input": "head.rollDegrees",
+      "parameter": "ParamAngleZ",
+      "inputRange": [
+        -30,
+        30
+      ],
+      "parameterRange": [
+        -30,
+        30
+      ],
+      "unit": "degrees"
+    },
+    {
+      "input": "body.yawNormalized",
+      "parameter": "ParamBodyAngleX",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -10,
+        10
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "body.pitchNormalized",
+      "parameter": "ParamBodyAngleY",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -10,
+        10
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "body.rollNormalized",
+      "parameter": "ParamBodyAngleZ",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -10,
+        10
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "gaze.x",
+      "parameter": "ParamEyeBallX",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -1,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "gaze.y",
+      "parameter": "ParamEyeBallY",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -1,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "blink.leftOpen",
+      "parameter": "ParamEyeLOpen",
+      "inputRange": [
+        0,
+        1
+      ],
+      "parameterRange": [
+        0,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "blink.rightOpen",
+      "parameter": "ParamEyeROpen",
+      "inputRange": [
+        0,
+        1
+      ],
+      "parameterRange": [
+        0,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "face.leftBrow",
+      "parameter": "ParamBrowLY",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -1,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "face.rightBrow",
+      "parameter": "ParamBrowRY",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -1,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "speech.mouthOpen",
+      "parameter": "ParamMouthOpenY",
+      "inputRange": [
+        0,
+        1
+      ],
+      "parameterRange": [
+        0,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "emotion.mouthForm",
+      "parameter": "ParamMouthForm",
+      "inputRange": [
+        -1,
+        1
+      ],
+      "parameterRange": [
+        -1,
+        1
+      ],
+      "unit": "normalized"
+    },
+    {
+      "input": "idle.breath",
+      "parameter": "ParamBreath",
+      "inputRange": [
+        0,
+        1
+      ],
+      "parameterRange": [
+        0,
+        1
+      ],
+      "unit": "normalized"
+    }
+  ],
+  "expressionTriggers": [
+    {
+      "event": "neutral",
+      "file": "expressions/neutral.exp3.json"
+    },
+    {
+      "event": "smile",
+      "file": "expressions/smile.exp3.json"
+    },
+    {
+      "event": "happy",
+      "file": "expressions/happy.exp3.json"
+    },
+    {
+      "event": "shy",
+      "file": "expressions/shy.exp3.json"
+    },
+    {
+      "event": "surprised",
+      "file": "expressions/surprised.exp3.json"
+    },
+    {
+      "event": "sad",
+      "file": "expressions/sad.exp3.json"
+    },
+    {
+      "event": "annoyed",
+      "file": "expressions/annoyed.exp3.json"
+    },
+    {
+      "event": "sleepy",
+      "file": "expressions/sleepy.exp3.json"
+    }
+  ],
+  "audio": {
+    "source": "normalized speech envelope",
+    "range": [
+      0,
+      1
+    ],
+    "parameter": "ParamMouthOpenY",
+    "note": "This is amplitude-driven mouth opening, not phoneme-level lip sync. Viseme art and a phoneme source are still needed for speech-quality lip sync."
+  },
+  "physicsDrivers": [
+    {
+      "parameter": "ParamHairFront",
+      "source": "frontHairPhysics",
+      "range": [
+        -1,
+        1
+      ]
+    },
+    {
+      "parameter": "ParamHairSideL",
+      "source": "leftHairPhysics",
+      "range": [
+        -1,
+        1
+      ]
+    },
+    {
+      "parameter": "ParamHairSideR",
+      "source": "rightHairPhysics",
+      "range": [
+        -1,
+        1
+      ]
+    },
+    {
+      "parameter": "ParamJacket",
+      "source": "jacketPhysics",
+      "range": [
+        -1,
+        1
+      ]
+    }
+  ]
+}
