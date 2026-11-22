@@ -3,7 +3,7 @@
 from __future__ import annotations
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 EASINGS = {"linear", "smoothstep", "hold"}
@@ -63,8 +63,8 @@ def validate_motion_manifest(root: Path) -> list[str]:
             errors.append(f"Duplicate motion id: {clip_id}")
         seen_ids.add(clip_id)
         if (not isinstance(relative, str) or not relative.strip() or
-                Path(relative).is_absolute() or ".." in Path(relative).parts or
-                not relative.endswith(".json")):
+                "\\" in relative or PurePosixPath(relative).is_absolute() or
+                ".." in PurePosixPath(relative).parts or not relative.endswith(".json")):
             errors.append(f"{label} has an unsafe relative JSON file path")
             continue
         if relative in seen_files:
@@ -128,12 +128,12 @@ def validate_motion_manifest(root: Path) -> list[str]:
                 if value < low or value > high:
                     errors.append(f"{frame_label} value {value} is outside {param_id} range [{low}, {high}]")
                 easing = frame.get("easing")
-                if easing is not None and easing not in EASINGS:
+                if easing is not None and (not isinstance(easing, str) or easing not in EASINGS):
                     errors.append(f"{frame_label} has unsupported easing {easing!r}")
                 previous_time = time_ms
-            if keyframes[0].get("timeMs") != 0:
+            if not isinstance(keyframes[0], dict) or keyframes[0].get("timeMs") != 0:
                 errors.append(f"{track_label} must start at 0ms")
-            if keyframes[-1].get("timeMs") != duration:
+            if not isinstance(keyframes[-1], dict) or keyframes[-1].get("timeMs") != duration:
                 errors.append(f"{track_label} must end at durationMs")
     return errors
 
