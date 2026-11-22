@@ -14,8 +14,8 @@ Match the user-supplied portrait first:
 
 The expression and silhouette must remain recognizably the same character. Do not replace her face, eye shape, bangs, or palette with a generic alternative.
 
-## Full-body extension — approval required
-The source portrait does not show the lower body. The concept board proposes a dark pleated skirt, dark semi-opaque stockings, restrained straps, and black platform boots. This is a proposed extension, not source-established canon. Keep the lower-body design conservative and visually subordinate to the portrait.
+## Full-body extension — accepted working direction
+The source portrait does not show the lower body. The concept board proposes a dark pleated skirt, dark semi-opaque stockings, restrained straps, and black platform boots. This extension is accepted as the working design direction. It is not visible in the original cropped portrait, so preserve the approved full-body concept silhouette and keep lower-body details visually subordinate to the face and hair.
 
 ## Canvas and pose
 - Portrait canvas, recommended 3000 × 5000 px or larger, transparent background.
