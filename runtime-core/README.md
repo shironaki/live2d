@@ -10,11 +10,16 @@ Renderer-neutral JavaScript utilities for translating normalized tracking and sp
 npm test
 ```
 
-## API
-- `validateCharacterContract(contract, parameterDefinitions)` — validates the complete runtime contract against the model manifest.
-- `mapCharacterInputs({ contract, parameterDefinitions, input, previous, deltaMs })`
+## Public API
+Import from `@ai-living-character/runtime-core`:
+- `validateCharacterContract(contract, parameterDefinitions)` — validate the full contract once during startup.
+- `createCharacterMapper({ contract, parameterDefinitions })` — create a stateful mapper; call `update(input, deltaMs)` per frame, `reset()` to restore defaults, and `getState()` to inspect the current frame.
+- `mapCharacterInputs({ contract, parameterDefinitions, input, previous, deltaMs })` — stateless mapping.
 - `resolveExpression(contract, eventName)`
 - `listPhysicsDrivers(contract)`
-- `clamp(value, min, max)`, `mapRange(value, inputRange, outputRange)`, `smoothValue(previous, target, deltaMs, timeConstantMs)`
+- `clamp`, `mapRange`, `smoothValue`
 
-The host application loads `model/input_contract.json` and `model/parameters.json`, validates them, then passes the resulting parameter frame to its Live2D SDK adapter after a real model has been exported. Missing tracking/speech inputs ease toward parameter defaults. Camera axis signs still require device calibration.
+## Host integration
+The host application loads `model/input_contract.json` and `model/parameters.json`, validates them once, and passes each returned parameter frame to its Live2D SDK adapter. Missing tracking/speech inputs ease toward declared parameter defaults. Camera axis signs still require device calibration.
+
+**Important:** this is a runtime core only. It does not replace the missing layered PSD, Cubism rig, compiled `.moc3`, physics export, or platform application.
