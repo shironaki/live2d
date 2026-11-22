@@ -1,20 +1,12 @@
-/**
- * Renderer-neutral input mapping for Ai.
- *
- * This module intentionally has no Cubism SDK dependency. A host adapter can
- * pass the returned parameter frame to the SDK after the PSD has been rigged
- * and a real Cubism model has been exported.
- */
+import { validateCharacterContract } from "./contract-validator.js";
 
+/**
+ * Renderer-neutral input mapping for Ai. A host adapter passes the returned
+ * parameter frame to Cubism after the PSD has been rigged and exported.
+ */
 const SMOOTHING_KEY_BY_INPUT = {
-  head: "headMs",
-  body: "bodyMs",
-  gaze: "gazeMs",
-  blink: "gazeMs",
-  face: "expressionMs",
-  emotion: "expressionMs",
-  speech: "mouthMs",
-  idle: "bodyMs",
+  head: "headMs", body: "bodyMs", gaze: "gazeMs", blink: "gazeMs",
+  face: "expressionMs", emotion: "expressionMs", speech: "mouthMs", idle: "bodyMs",
 };
 
 export function clamp(value, min, max) {
@@ -52,9 +44,7 @@ export function smoothValue(previous, target, deltaMs, timeConstantMs) {
 }
 
 function assertDefinitions(parameterDefinitions) {
-  if (!Array.isArray(parameterDefinitions)) {
-    throw new TypeError("parameterDefinitions must be an array");
-  }
+  if (!Array.isArray(parameterDefinitions)) throw new TypeError("parameterDefinitions must be an array");
   const byId = new Map();
   for (const definition of parameterDefinitions) {
     if (!definition || typeof definition.id !== "string" ||
@@ -68,16 +58,8 @@ function assertDefinitions(parameterDefinitions) {
   return byId;
 }
 
-/**
- * Convert a partial input frame to model parameter values.
- * Missing or invalid inputs ease back toward each parameter's declared default.
- */
 export function mapCharacterInputs({
-  contract,
-  parameterDefinitions,
-  input = {},
-  previous = {},
-  deltaMs = 16.67,
+  contract, parameterDefinitions, input = {}, previous = {}, deltaMs = 16.67,
 }) {
   if (!contract || !Array.isArray(contract.inputs) || !contract.smoothing) {
     throw new TypeError("A valid input contract is required");
@@ -88,7 +70,6 @@ export function mapCharacterInputs({
   if (!previous || typeof previous !== "object" || Array.isArray(previous)) {
     throw new TypeError("previous must be an object keyed by parameter IDs");
   }
-
   const definitions = assertDefinitions(parameterDefinitions);
   const output = {};
   for (const mapping of contract.inputs) {
@@ -106,12 +87,38 @@ export function mapCharacterInputs({
       ? clamp(previous[mapping.parameter], definition.min, definition.max)
       : definition.default;
     output[mapping.parameter] = clamp(
-      smoothValue(prior, target, deltaMs, timeConstantMs),
-      definition.min,
-      definition.max,
+      smoothValue(prior, target, deltaMs, timeConstantMs), definition.min, definition.max,
     );
   }
   return output;
+}
+
+/**
+ * Create a stateful adapter. Validation happens once, not on every animation frame.
+ * update() returns the current parameter frame; reset() restores all mapped defaults.
+ */
+export function createCharacterMapper({ contract, parameterDefinitions }) {
+  const errors = validateCharacterContract(contract, parameterDefinitions);
+  if (errors.length) throw new TypeError(`Invalid Ai runtime contract:\n- ${errors.join("\n- ")}`);
+  const definitions = assertDefinitions(parameterDefinitions);
+  let state = Object.fromEntries(
+    contract.inputs.map(({ parameter }) => [parameter, definitions.get(parameter).default]),
+  );
+  return {
+    update(input = {}, deltaMs = 16.67) {
+      state = mapCharacterInputs({ contract, parameterDefinitions, input, previous: state, deltaMs });
+      return { ...state };
+    },
+    reset() {
+      state = Object.fromEntries(
+        contract.inputs.map(({ parameter }) => [parameter, definitions.get(parameter).default]),
+      );
+      return { ...state };
+    },
+    getState() {
+      return { ...state };
+    },
+  };
 }
 
 export function resolveExpression(contract, eventName) {
