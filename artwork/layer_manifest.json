@@ -1,0 +1,728 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "status": "SPECIFICATION_ONLY_NOT_PRODUCTION_ART",
+  "sourceArtwork": "artwork/source/ai_fullbody.psd",
+  "referenceArtwork": "artwork/source/ai_reference.jpg",
+  "canvas": {
+    "width": 3000,
+    "height": 5000,
+    "units": "px",
+    "colorMode": "RGB",
+    "bitDepth": 8,
+    "background": "transparent",
+    "pose": "front-facing relaxed A-pose"
+  },
+  "namingConvention": "Left/right suffixes are from Ai's perspective. Preserve exact layer IDs; group IDs use numeric prefixes.",
+  "approvalGates": {
+    "lowerBodyExtension": "REQUIRES_USER_APPROVAL",
+    "artworkAcceptance": "docs/ARTWORK_ACCEPTANCE.md"
+  },
+  "requiredHiddenCoverage": [
+    {
+      "part": "face",
+      "under": [
+        "Bangs_*",
+        "FaceLock_*"
+      ]
+    },
+    {
+      "part": "eyes",
+      "under": [
+        "Eye*_Lid_Upper",
+        "Eye*_Lid_Lower"
+      ]
+    },
+    {
+      "part": "hair",
+      "under": [
+        "Face_Base",
+        "Body_Shoulder_L",
+        "Body_Shoulder_R"
+      ]
+    },
+    {
+      "part": "arms",
+      "under": [
+        "Jacket_Sleeve_L",
+        "Jacket_Sleeve_R"
+      ]
+    },
+    {
+      "part": "torso",
+      "under": [
+        "Jacket_Panel_L",
+        "Jacket_Panel_R",
+        "Jacket_Lapel_L",
+        "Jacket_Lapel_R",
+        "Top_Burgundy"
+      ]
+    },
+    {
+      "part": "hands",
+      "under": [
+        "Jacket_Sleeve_L",
+        "Jacket_Sleeve_R"
+      ]
+    },
+    {
+      "part": "legs",
+      "under": [
+        "Lower_Skirt_Front",
+        "Lower_Stocking_L",
+        "Lower_Stocking_R"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "id": "00_Guides",
+      "required": true,
+      "export": false,
+      "purpose": "Non-export centerline, pose guides and overlap notes.",
+      "layers": [
+        {
+          "id": "Centerline",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        },
+        {
+          "id": "PoseGuide",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        },
+        {
+          "id": "OverlapAnnotations",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        }
+      ]
+    },
+    {
+      "id": "01_BackHair",
+      "required": true,
+      "export": true,
+      "purpose": "Rear hair mass and long rear tips.",
+      "layers": [
+        {
+          "id": "BackHair_Main",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "BackHair_LeftTips",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "BackHair_RightTips",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "BackHair_Shadow",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "02_Body",
+      "required": true,
+      "export": true,
+      "purpose": "Base anatomy underneath face, clothing and limbs.",
+      "layers": [
+        {
+          "id": "Body_Torso",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Neck",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Shoulder_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Shoulder_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_UpperArm_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_UpperArm_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Forearm_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Forearm_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Hand_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Hand_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_LowerBody",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Leg_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Leg_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Foot_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Body_Foot_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "03_Face",
+      "required": true,
+      "export": true,
+      "purpose": "Face base and subtle facial shading.",
+      "layers": [
+        {
+          "id": "Face_Base",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_Ear_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_Ear_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_NoseShade",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_Blush_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_Blush_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Face_Shadow",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "04_Eyes_L",
+      "required": true,
+      "export": true,
+      "purpose": "Character-left eye from Ai's perspective.",
+      "layers": [
+        {
+          "id": "EyeL_Sclera",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Iris",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Pupil",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Highlight_Main",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Highlight_Secondary",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Lid_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Lid_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Lashes_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeL_Lashes_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "05_Eyes_R",
+      "required": true,
+      "export": true,
+      "purpose": "Character-right eye from Ai's perspective.",
+      "layers": [
+        {
+          "id": "EyeR_Sclera",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Iris",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Pupil",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Highlight_Main",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Highlight_Secondary",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Lid_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Lid_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Lashes_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "EyeR_Lashes_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "06_Brows",
+      "required": true,
+      "export": true,
+      "purpose": "Independent eyebrow movement.",
+      "layers": [
+        {
+          "id": "Brow_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Brow_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "07_Mouth",
+      "required": true,
+      "export": true,
+      "purpose": "Mouth cavity and components for multiple mouth shapes.",
+      "layers": [
+        {
+          "id": "Mouth_Cavity",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_UpperLip",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_LowerLip",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_Teeth",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_Tongue",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_Corner_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Mouth_Corner_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "08_FrontHair",
+      "required": true,
+      "export": true,
+      "purpose": "Front fringe split into independently deformable clumps and face-framing locks.",
+      "layers": [
+        {
+          "id": "Bangs_Center_01",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Bangs_Center_02",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Bangs_Left_01",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Bangs_Left_02",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Bangs_Right_01",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Bangs_Right_02",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "FaceLock_Left_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "FaceLock_Left_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "FaceLock_Right_Upper",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "FaceLock_Right_Lower",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "HairStray_Left",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "HairStray_Right",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "09_Outfit",
+      "required": true,
+      "export": true,
+      "purpose": "Upper-body clothing, jacket panels, hardware and choker.",
+      "layers": [
+        {
+          "id": "Top_Burgundy",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Back",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Panel_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Panel_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Sleeve_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Sleeve_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Lapel_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Lapel_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Seams",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Jacket_Hardware",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Choker_Band",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Choker_Ring",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "10_LowerBody",
+      "required": true,
+      "export": true,
+      "purpose": "Proposed lower-body extension; not canonical until user approval.",
+      "approvalRequired": true,
+      "layers": [
+        {
+          "id": "Lower_Skirt_Front",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Skirt_Back",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Belt",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Chain",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Stocking_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Stocking_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Straps",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Boot_L",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        },
+        {
+          "id": "Lower_Boot_R",
+          "required": true,
+          "deformable": true,
+          "hiddenCoverageRequired": true
+        }
+      ]
+    },
+    {
+      "id": "11_Effects",
+      "required": false,
+      "export": true,
+      "purpose": "Optional butterflies, particles and glow kept separate from the deformable character.",
+      "layers": [
+        {
+          "id": "Effect_Butterflies",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        },
+        {
+          "id": "Effect_Particles",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        },
+        {
+          "id": "Effect_RedGlow",
+          "required": true,
+          "deformable": false,
+          "hiddenCoverageRequired": false
+        }
+      ]
+    }
+  ]
+}
