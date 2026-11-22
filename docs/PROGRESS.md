@@ -13,6 +13,7 @@ Last updated: 2026-11-23
 - Character runtime orchestrator: validates expression/motion inputs and composes tracking, motion fades, expression crossfades, audio, and physics into a complete parameter frame.
 - Parameter-frame adapter contract: validates a host adapter, writes all parameters once, clamps ranges, applies defaults for missing values, and calls update/draw once.
 - Optional VTube Studio WebSocket client: connection, user-approved token flow, authentication, parameter injection, explicit Cubism-to-VTS ID mapping, and mock tests.
+- Telegram media payload builder for static portraits, animations, and videos, plus expression-batch validation.
 - Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
 
 ## Latest implementation notes
@@ -32,7 +33,7 @@ Last updated: 2026-11-23
 - Cubism Editor project with ArtMeshes, deformers, physics, and exported motion/physics files.
 - Compiled .moc3 model and textures.
 - Real Cubism SDK adapter and model validation in VTube Studio.
-- Windows and Android native companion applications.
+- Windows and Android native companion applications (host requirements and acceptance criteria documented; code not implemented).
 - Telegram rendered-media bot integration.
 - Lower-body concept extension still requires approval before becoming canonical.
 
