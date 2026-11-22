@@ -14,6 +14,7 @@ Last updated: 2026-11-23
 - Parameter-frame adapter contract: validates a host adapter, writes all parameters once, clamps ranges, applies defaults for missing values, and calls update/draw once.
 - Optional VTube Studio WebSocket client: connection, user-approved token flow, authentication, parameter injection, explicit Cubism-to-VTS ID mapping, and mock tests.
 - Telegram media payload builder for static portraits, animations, and videos, plus expression-batch validation.
+- Motion-manifest preflight validator checks clip paths, parameter IDs, ranges, easing, keyframe order, and timeline boundaries; its four fixture tests passed locally.
 - Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
 
 ## Latest implementation notes
@@ -24,6 +25,9 @@ Last updated: 2026-11-23
 
 ## Validation status
 - VTube Studio bridge tests were executed locally against a mock WebSocket: 4/4 passed.
+- Telegram media helper tests were executed locally: 3/3 passed.
+- Motion-manifest validator fixture tests were executed locally: 4/4 passed.
+- All six committed motion clips passed a direct parameter/timeline consistency check.
 - The complete runtime-core Node test suite has not yet been executed in this environment; do not interpret unrun repository tests as passing.
 - Earlier rig-spec checks passed 4/4 and motion-player tests passed 6/6 before the latest runtime additions.
 - All current tests validate code/specification behavior only, not a real PSD or Cubism model.
