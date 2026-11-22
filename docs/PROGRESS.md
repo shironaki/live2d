@@ -3,7 +3,7 @@
 Last updated: 2026-11-23
 
 ## Completed in repository
-- Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and lower-body approval gate.
+- Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and lower-body full-body concept extension approved as the working design direction; production PSD still pending.
 - Eight expression templates and stable Cubism parameter manifest.
 - Renderer-neutral tracking, speech, audio-envelope, and physics input contract.
 - Stateful JavaScript parameter mapper and hardened contract validator.
@@ -18,7 +18,7 @@ Last updated: 2026-11-23
 - Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
 
 ## Latest implementation notes
-- Runtime core package version: 0.3.0.
+- Runtime core package version: 0.4.0.
 - Audio envelope input is explicit: `audio.mouthOpen`.
 - Expression transition validation occurs before runtime state mutation.
 - The renderer adapter is an injected host interface, not an implementation of official Cubism SDK methods.
@@ -39,7 +39,7 @@ Last updated: 2026-11-23
 - Real Cubism SDK adapter and model validation in VTube Studio.
 - Windows and Android native companion applications (host requirements and acceptance criteria documented; code not implemented).
 - Telegram rendered-media bot integration.
-- Lower-body concept extension still requires approval before becoming canonical.
+- Lower-body design is accepted as the working full-body direction; final production PSD still requires visual review.
 
 ## Honest status
 No production PSD, .cmo3, .moc3, or finished app is claimed complete. The current runtime is renderer-neutral and awaits actual artwork and Cubism exports.
