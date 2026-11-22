@@ -5,18 +5,13 @@ function isRange(value) {
     value.every(isFiniteNumber) && value[0] <= value[1];
 }
 
-/**
- * Validate repository input-contract JSON against parameter definitions.
- * Returns human-readable errors; an empty array means the contract is coherent.
- */
+/** Validate the complete renderer-neutral contract against parameter definitions. */
 export function validateCharacterContract(contract, parameterDefinitions) {
   const errors = [];
   if (!contract || typeof contract !== "object" || Array.isArray(contract)) {
     return ["Contract must be an object"];
   }
-  if (!Array.isArray(parameterDefinitions)) {
-    return ["Parameter definitions must be an array"];
-  }
+  if (!Array.isArray(parameterDefinitions)) return ["Parameter definitions must be an array"];
 
   const parameters = new Map();
   for (const [index, parameter] of parameterDefinitions.entries()) {
@@ -40,6 +35,7 @@ export function validateCharacterContract(contract, parameterDefinitions) {
     errors.push("Contract inputs must be an array");
   } else {
     const inputNames = new Set();
+    const mappedParameters = new Set();
     for (const [index, mapping] of contract.inputs.entries()) {
       if (!mapping || typeof mapping !== "object") {
         errors.push(`Input mapping #${index + 1} must be an object`);
@@ -53,18 +49,21 @@ export function validateCharacterContract(contract, parameterDefinitions) {
       } else {
         inputNames.add(input);
       }
-      const definition = parameters.get(parameter);
-      if (!definition) {
+      if (typeof parameter !== "string" || !parameters.has(parameter)) {
         errors.push(`Input ${String(input)} references unknown parameter: ${String(parameter)}`);
+      } else if (mappedParameters.has(parameter)) {
+        errors.push(`Duplicate parameter mapping: ${parameter}`);
+      } else {
+        mappedParameters.add(parameter);
       }
-      if (!isRange(inputRange)) {
-        errors.push(`Input ${String(input)} has an invalid inputRange`);
-      }
+      if (!isRange(inputRange)) errors.push(`Input ${String(input)} has an invalid inputRange`);
       if (!isRange(parameterRange)) {
         errors.push(`Input ${String(input)} has an invalid parameterRange`);
-      } else if (definition &&
-          (parameterRange[0] < definition.min || parameterRange[1] > definition.max)) {
-        errors.push(`Input ${String(input)} exceeds parameter range: ${parameter}`);
+      } else if (typeof parameter === "string" && parameters.has(parameter)) {
+        const definition = parameters.get(parameter);
+        if (parameterRange[0] < definition.min || parameterRange[1] > definition.max) {
+          errors.push(`Input ${String(input)} exceeds parameter range: ${parameter}`);
+        }
       }
     }
   }
@@ -74,9 +73,7 @@ export function validateCharacterContract(contract, parameterDefinitions) {
     errors.push("Contract smoothing must be an object");
   } else {
     for (const [key, value] of Object.entries(contract.smoothing)) {
-      if (!isFiniteNumber(value) || value < 0) {
-        errors.push(`Invalid smoothing time constant: ${key}`);
-      }
+      if (!isFiniteNumber(value) || value < 0) errors.push(`Invalid smoothing time constant: ${key}`);
     }
   }
 
