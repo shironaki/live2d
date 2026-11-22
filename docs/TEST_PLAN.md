@@ -4,6 +4,7 @@
 - Parse JSON manifests.
 - Validate parameter IDs are unique and min <= default <= max.
 - Validate expression names and referenced file naming.
+- Validate every motion manifest entry, parameter ID, timeline boundary, easing mode, and value range.
 - Verify required documentation and expected artwork paths.
 - Ensure no secret-like tokens are committed.
 
