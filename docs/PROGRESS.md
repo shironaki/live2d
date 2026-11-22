@@ -5,7 +5,8 @@ Last updated: 2026-11-23
 The full-body visual direction is accepted. A separate local art-reference archive contains the original portrait, full-body concept, and turnaround/expression sheet; these are reference images, not production layers.
 
 ## Completed in repository
-- Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and lower-body full-body concept extension approved as the working design direction; production PSD still pending.
+- Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and accepted full-body concept direction.
+- First rough art segmentation pass generated locally: 14 semantic cutout layers, PSD/ORA and separate PNGs. Original composite reconstruction checked against source; production repaint and overlap coverage remain outstanding.
 - Eight expression templates and stable Cubism parameter manifest.
 - Renderer-neutral tracking, speech, audio-envelope, and physics input contract.
 - Stateful JavaScript parameter mapper and hardened contract validator.
@@ -35,7 +36,7 @@ The full-body visual direction is accepted. A separate local art-reference archi
 - All current tests validate code/specification behavior only, not a real PSD or Cubism model.
 
 ## Production blockers
-- Actual editable full-body PSD with painted hidden overlap coverage.
+- Production editable full-body PSD with painted hidden overlap coverage. A rough polygon-based PSD/ORA cutout aid has been generated locally from the flattened reference; it is not rig-ready and is not committed as a production source.
 - Cubism Editor project with ArtMeshes, deformers, physics, and exported motion/physics files.
 - Compiled .moc3 model and textures.
 - Real Cubism SDK adapter and model validation in VTube Studio.
