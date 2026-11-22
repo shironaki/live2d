@@ -2,6 +2,8 @@
 
 Last updated: 2026-11-23
 
+The full-body visual direction is accepted. A separate local art-reference archive contains the original portrait, full-body concept, and turnaround/expression sheet; these are reference images, not production layers.
+
 ## Completed in repository
 - Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and lower-body full-body concept extension approved as the working design direction; production PSD still pending.
 - Eight expression templates and stable Cubism parameter manifest.
