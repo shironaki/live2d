@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1, "character": "Ai",
+  "status": "RIG_DESIGN_SPECIFICATION_NOT_CUBISM_PROJECT",
+  "coordinateConvention": "Left/right are from Ai's perspective; parameter IDs must match model/parameters.json exactly.",
+  "artworkPrerequisite": "Production layered PSD with hidden overlap coverage; the flattened concept is not a valid substitute.",
+  "meshGroups": [
+    {"id":"Face_Base","drawOrder":500,"deformers":["Head_Root","Face_Warp","Face_Rotate"],"parameters":["ParamAngleX","ParamAngleY","ParamAngleZ"]},
+    {"id":"EyeL","drawOrder":610,"deformers":["EyeL_Root","EyeL_Blink","EyeL_Gaze"],"parameters":["ParamEyeLOpen","ParamEyeBallX","ParamEyeBallY"]},
+    {"id":"EyeR","drawOrder":611,"deformers":["EyeR_Root","EyeR_Blink","EyeR_Gaze"],"parameters":["ParamEyeROpen","ParamEyeBallX","ParamEyeBallY"]},
+    {"id":"Brows","drawOrder":620,"deformers":["BrowL_Root","BrowR_Root"],"parameters":["ParamBrowLY","ParamBrowRY"]},
+    {"id":"Mouth","drawOrder":630,"deformers":["Mouth_Root","Mouth_Open","Mouth_Form"],"parameters":["ParamMouthOpenY","ParamMouthForm"]},
+    {"id":"FrontHair","drawOrder":700,"deformers":["FrontHair_Root","Bang_Clumps","FaceLocks_L","FaceLocks_R"],"parameters":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamHairFront"]},
+    {"id":"BackHair","drawOrder":200,"deformers":["BackHair_Root","BackHair_L_Tips","BackHair_R_Tips"],"parameters":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamHairSideL","ParamHairSideR"]},
+    {"id":"Torso","drawOrder":300,"deformers":["Body_Root","Body_Breath","Body_Rotate"],"parameters":["ParamBodyAngleX","ParamBodyAngleY","ParamBodyAngleZ","ParamBreath"]},
+    {"id":"Jacket","drawOrder":400,"deformers":["Jacket_Root","Jacket_L_Panel","Jacket_R_Panel","Sleeve_L","Sleeve_R"],"parameters":["ParamBodyAngleX","ParamBodyAngleY","ParamBodyAngleZ","ParamJacket"]},
+    {"id":"LowerBody","drawOrder":250,"deformers":["LowerBody_Root","Skirt_Fan","Leg_L","Leg_R"],"parameters":["ParamBodyAngleX","ParamBodyAngleY","ParamBodyAngleZ"]}
+  ],
+  "deformerOrder": ["Character_Root","Body_Root","Head_Root","Face_Warp","Face_Rotate","EyeL_Root","EyeR_Root","Mouth_Root","FrontHair_Root","BackHair_Root","Jacket_Root","LowerBody_Root"],
+  "physicsGroups": [
+    {"id":"HairFront_Physics","input":"ParamAngleX","output":"ParamHairFront","target":"Front hair tips","stiffness":0.32,"damping":0.78,"delay":0.18},
+    {"id":"HairLeft_Physics","input":"ParamAngleZ","output":"ParamHairSideL","target":"Left long hair tips","stiffness":0.28,"damping":0.82,"delay":0.22},
+    {"id":"HairRight_Physics","input":"ParamAngleZ","output":"ParamHairSideR","target":"Right long hair tips","stiffness":0.28,"damping":0.82,"delay":0.22},
+    {"id":"Jacket_Physics","input":"ParamBodyAngleX","output":"ParamJacket","target":"Jacket hem and lapel accents","stiffness":0.42,"damping":0.86,"delay":0.12}
+  ],
+  "drawOrderRules": [
+    "Back hair behind body and outfit.",
+    "Body behind top, jacket panels, sleeves, and hands; hands overlap sleeve cuffs.",
+    "Face above neck; eyes, brows, and mouth above face base.",
+    "Front hair above face and eyes; preserve hidden face/eye paint underneath.",
+    "Effects remain optional overlays, separate from deformable meshes."
+  ],
+  "releaseGates": [
+    "Every mesh has painted overlap coverage at tested deformation extremes.",
+    "No ArtMesh shows transparent holes at parameter min/default/max.",
+    "Eye gaze stays inside eyelid masks; blink does not squash iris highlights.",
+    "Physics settles without oscillation or intersections.",
+    "Parameter IDs and ranges match model/parameters.json.",
+    "Cubism project and compiled exports must be produced by Cubism Editor, not synthesized by this specification."
+  ]
+}
