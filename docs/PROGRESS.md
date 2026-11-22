@@ -8,24 +8,28 @@ Last updated: 2026-11-22
 - Rigging plan, parameter contract, expression manifest, and eight expression parameter templates.
 - Explicit neutral expression restores eye openness, gaze, brows, and mouth parameters.
 - Renderer-neutral input contract for head/body tracking, gaze, blinking, speech amplitude, expressions, and physics drivers.
-- SDK-independent JavaScript runtime core: normalized input mapping, clamping, range conversion, smoothing, expression lookup, and physics-driver metadata.
+- SDK-independent JavaScript runtime core with range mapping, clamping, smoothing, stateful frame updates, reset/get-state methods, expression lookup, and physics-driver metadata.
+- Public package entrypoint and one-time contract validation against the actual model parameter manifest.
+- Runtime contract validator checks duplicate input/parameter mappings, unknown IDs, invalid ranges, unsafe expression paths, duplicate triggers, physics ranges, audio mapping, and smoothing values.
+- Expanded Node test suite now reads the actual repository JSON manifests and exercises stateful lifecycle and invalid-contract cases.
+- Hardened Python preflight utility and manifest tests.
 - Runtime architecture, platform plan, integration contract, delivery matrix, test plan, and contribution notes.
-- Hardened Python preflight utility and expanded manifest tests.
 
-## Validation
-- Python manifest/preflight suite: 11/11 passed in a local validation mirror of the committed schemas and test cases.
-- Runtime-core Node test suite: 9/9 passed in a local validation mirror of the committed package files.
-- Preflight distinguishes manifest/schema errors from missing production deliverables and does not fabricate model binaries.
-- Full GitHub clone was unavailable in the local shell because outbound DNS/network access failed; repository writes and file re-reads were performed through the connected GitHub integration.
+## Validation status
+- Node test cases have been added for the real repository contract and mapper lifecycle; execution of this latest expanded suite is still pending in a Node 18+ environment.
+- Previous local validation mirror: 11/11 Python tests and 9/9 JavaScript tests passed before this latest expansion. Those earlier results do not certify the new tests or validator.
+- Repository files were reread after commits through the GitHub integration.
+- Full GitHub clone is unavailable in the local shell because outbound DNS/network access failed; no claim is made that the latest Node suite was executed here.
 
 ## Validation rules now enforced
 - Parameter IDs are unique; ranges/defaults are finite and ordered.
 - Expression IDs exist, values fit parameter ranges, paths are safe relative paths, and blend modes are valid.
-- Runtime input mappings reference declared parameters and fit model parameter ranges.
+- Runtime input mappings reference declared parameters, are unique, and fit model parameter ranges.
+- Expression triggers, physics drivers, audio mapping, and smoothing values are checked before stateful runtime use.
 - Missing PSD and Cubism exports are reported as pending, not as successful exports.
 
 ## Current artwork status
-A single full-body concept render and a multi-panel concept board exist as flattened visual references only. They do not contain independent body-part layers or hidden overlap coverage and are not production PSD source. The original user portrait remains the canonical face/upper-body reference. The proposed lower-body outfit still needs approval.
+The concept art available in the repository is flattened visual reference only. It does not contain independently editable body-part layers or hidden overlap coverage and is not production PSD source. The original user portrait remains the canonical face/upper-body reference. The proposed lower-body outfit still needs approval.
 
 ## Still required before a real Live2D model exists
 - Approve the proposed lower-body design extension.
