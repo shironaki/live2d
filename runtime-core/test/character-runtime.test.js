@@ -10,7 +10,9 @@ const root = resolve(here, "../../");
 const read = (path) => JSON.parse(readFileSync(resolve(root, path), "utf8"));
 const contract = read("model/input_contract.json");
 const parameterDefinitions = read("model/parameters.json").parameters;
-const motions = { idle: read("model/motions/idle.json"), greeting: read("model/motions/greeting.json") };
+const motions = Object.fromEntries(read("model/motions.json").clips.map(
+  ({ id, file }) => [id, read(`model/${file}`)]
+));
 const expressions = Object.fromEntries(["neutral","smile","happy","shy","surprised","sad","annoyed","sleepy"].map(
   (name) => [name, read(`model/expressions/${name}.exp3.json`)]
 ));
@@ -84,4 +86,12 @@ test("expression validation rejects duplicate parameter IDs", () => {
   const bad = structuredClone(expressions);
   bad.smile.Parameters.push({ ...bad.smile.Parameters[0] });
   assert.throws(() => createCharacterRuntime({ contract, parameterDefinitions, motions, expressions: bad }), /duplicate parameter/);
+});
+
+test("all six motion templates validate and can be started", () => {
+  const runtime = createCharacterRuntime({ contract, parameterDefinitions, motions, expressions });
+  for (const name of Object.keys(motions)) {
+    assert.doesNotThrow(() => runtime.playMotion(name));
+    assert.equal(runtime.getStatus().motion, name);
+  }
 });
