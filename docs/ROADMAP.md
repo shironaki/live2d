@@ -3,13 +3,13 @@
 ## Phase 0 — Runtime and production design
 - [x] Character identity and model parameter contract
 - [x] Eight expression templates
-- [x] Tracking, speech, and physics input contract
+- [x] Tracking, speech, audio, and physics input contract
 - [x] Stateful parameter mapper and contract validator
 - [x] PSD layer specification and validator
 - [x] Rig graph, deformer order, and physics design
 - [x] Idle/greeting keyframe clips and motion player
 - [x] Character runtime orchestrator with fades and frame composition
-- [x] Runtime integration contract and tests
+- [x] Renderer-neutral parameter-frame adapter contract and mock tests
 
 ## Phase 1 — Character artwork
 - [ ] Approve proposed lower-body extension beyond portrait reference
@@ -23,10 +23,11 @@
 - [ ] Tune head/body/eye/mouth parameters on actual geometry
 - [ ] Add hair and clothing physics
 - [ ] Tune expressions and motions on the real model
+- [ ] Implement the host adapter against a real Cubism SDK/runtime
 - [ ] Export .moc3, textures, physics, expressions, and motion3 assets
 
 ## Phase 3 — Platform adapters
-- [ ] Cubism SDK adapter and VTube Studio validation
+- [ ] VTube Studio validation
 - [ ] Windows desktop companion
 - [ ] Android companion
 - [ ] Telegram rendered media / external companion bridge
@@ -36,4 +37,4 @@
 - [ ] Final release archive and installation guides
 
 ## Current honest status
-The renderer-neutral runtime orchestration layer is implemented in source. The project is still not a working Live2D model because production PSD, Cubism authoring, compiled exports, and platform adapters are not present.
+Renderer-neutral runtime orchestration and the parameter-frame adapter contract are implemented. The project is still not a working Live2D model because production PSD, Cubism authoring, compiled exports, and platform adapters are not present.
