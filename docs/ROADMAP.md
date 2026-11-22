@@ -13,7 +13,7 @@
 - [x] Optional VTube Studio WebSocket authentication/injection bridge and mock tests
 
 ## Phase 1 — Character artwork
-- [ ] Approve proposed lower-body extension beyond portrait reference
+- [x] Accept proposed lower-body extension as the working full-body design direction
 - [ ] Create editable full-body PSD with 92 specified layers
 - [ ] Paint hidden overlap areas for face, hair, neck, torso, sleeves, hands, and lower body
 - [ ] Validate PSD structure and review rendered layer composites
