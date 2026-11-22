@@ -15,7 +15,7 @@
   },
   "namingConvention": "Left/right suffixes are from Ai's perspective. Preserve exact layer IDs; group IDs use numeric prefixes.",
   "approvalGates": {
-    "lowerBodyExtension": "REQUIRES_USER_APPROVAL",
+    "lowerBodyExtension": "APPROVED_AS_WORKING_CONCEPT_PRODUCTION_ART_PENDING",
     "artworkAcceptance": "docs/ARTWORK_ACCEPTANCE.md"
   },
   "requiredHiddenCoverage": [
@@ -640,7 +640,7 @@
       "required": true,
       "export": true,
       "purpose": "Proposed lower-body extension; not canonical until user approval.",
-      "approvalRequired": true,
+      "approvalRequired": false,
       "layers": [
         {
           "id": "Lower_Skirt_Front",
