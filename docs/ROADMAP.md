@@ -11,6 +11,9 @@
 - [x] Add stateful mapper lifecycle, package entrypoint, and contract validator against real manifests
 
 ## Phase 1 — Character artwork
+- [x] Define machine-readable layer specification (12 groups / 92 layer entries)
+- [x] Define hidden-overlap requirements and lower-body approval gate
+- [x] Add artwork manifest validator and tests
 - [ ] Approve full-body design extension beyond the supplied portrait
 - [ ] Create clean layered PSD with hidden overlap coverage
 - [ ] Review face, hair, outfit, and silhouette against reference
@@ -37,4 +40,4 @@
 - [ ] Release archive with model, runtimes, and documentation
 
 ## Current honest status
-The repository now contains a stateful renderer-neutral mapping core and a validator for its real JSON contracts. The project is **not** a working Live2D model yet: production layered PSD, Cubism authoring project, compiled model, motion files, and platform apps are still missing.
+The repository now contains a stateful renderer-neutral mapping core and machine-readable production artwork specification. The project is **not** a working Live2D model yet: actual layered PSD, Cubism authoring project, compiled model, motion files, and platform apps are still missing.
