@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "farewell",
+  "name": "Gentle farewell",
+  "description": "A small head tilt and warm smile for a short farewell; arm waving requires separate hand/arm rig tracks.",
+  "durationMs": 2200,
+  "loop": false,
+  "priority": 30,
+  "fadeInMs": 140,
+  "fadeOutMs": 300,
+  "tracks": [
+    {
+      "parameter": "ParamAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 500,
+          "value": 4,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1350,
+          "value": 3,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2200,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamMouthForm",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 400,
+          "value": 0.65,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1700,
+          "value": 0.65
+        },
+        {
+          "timeMs": 2200,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeLOpen",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 1
+        },
+        {
+          "timeMs": 900,
+          "value": 1
+        },
+        {
+          "timeMs": 980,
+          "value": 0.05,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1080,
+          "value": 1
+        },
+        {
+          "timeMs": 2200,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeROpen",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 1
+        },
+        {
+          "timeMs": 900,
+          "value": 1
+        },
+        {
+          "timeMs": 980,
+          "value": 0.05,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1080,
+          "value": 1
+        },
+        {
+          "timeMs": 2200,
+          "value": 1
+        }
+      ]
+    }
+  ]
+}
