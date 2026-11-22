@@ -11,7 +11,7 @@ Repository contains character/art specifications, a renderer-neutral JavaScript 
 - Burgundy off-shoulder top, black leather jacket, black choker with ring
 - Red butterflies and restrained particles as optional overlays
 
-Lower-body details are a proposed extension and remain subject to approval.
+The full-body extension (pleated skirt, dark stockings, straps, and platform boots) is accepted as the working design direction; the final PSD still requires visual review.
 
 ## Repository map
 - `artwork/layer_manifest.json` — 12-group / 92-layer PSD production plan, not artwork
