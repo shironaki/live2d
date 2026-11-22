@@ -7,9 +7,10 @@
 - [x] Stateful parameter mapper and contract validator
 - [x] PSD layer specification and validator
 - [x] Rig graph, deformer order, and physics design
-- [x] Idle/greeting keyframe clips and motion player
+- [x] Six keyframe clips (idle, greeting, blink, curious, laugh, farewell) and motion player
 - [x] Character runtime orchestrator with fades and frame composition
 - [x] Renderer-neutral parameter-frame adapter contract and mock tests
+- [x] Optional VTube Studio WebSocket authentication/injection bridge and mock tests
 
 ## Phase 1 — Character artwork
 - [ ] Approve proposed lower-body extension beyond portrait reference
@@ -27,7 +28,7 @@
 - [ ] Export .moc3, textures, physics, expressions, and motion3 assets
 
 ## Phase 3 — Platform adapters
-- [ ] VTube Studio validation
+- [ ] Validate the VTube Studio bridge against an actual imported Cubism model
 - [ ] Windows desktop companion
 - [ ] Android companion
 - [ ] Telegram rendered media / external companion bridge
