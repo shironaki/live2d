@@ -7,3 +7,4 @@ export { validateMotionClip, evaluateMotionClip, createMotionPlayer } from "./mo
 export { createCharacterRuntime } from "./character-runtime.js";
 export { applyParameterFrame } from "./parameter-frame-adapter.js";
 export { VTubeStudioError, createVTubeStudioClient, createVTubeStudioFrameAdapter } from "./vtube-studio.js";
+export { buildTelegramMediaRequest, buildTelegramExpressionRequests } from "./telegram-media.js";
