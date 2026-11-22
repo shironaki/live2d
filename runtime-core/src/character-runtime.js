@@ -1,6 +1,6 @@
 import { createCharacterMapper } from "./parameter-mapper.js";
 import { validateCharacterContract } from "./contract-validator.js";
-import { createMotionPlayer, evaluateMotionClip, validateMotionClip } from "./motion-player.js";
+import { createMotionPlayer, validateMotionClip } from "./motion-player.js";
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
