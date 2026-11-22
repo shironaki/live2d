@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Renderer-neutral parameter mapping core for the Ai Live2D character.",
+  "exports": {
+    ".": "./src/index.js"
+  },
   "scripts": {
     "test": "node --test"
   },
