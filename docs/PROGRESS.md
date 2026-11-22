@@ -3,28 +3,27 @@
 Last updated: 2026-11-23
 
 ## Completed in repository
-- Character identity specification, layered-art brief, acceptance checklist, and machine-readable 12-group / 92-layer PSD plan.
-- Hidden-overlap requirements and lower-body approval gate; artwork manifest validator and tests.
-- Stable Cubism parameter manifest, eight expression parameter templates, and renderer-neutral tracking/speech contract.
-- SDK-independent stateful JavaScript parameter mapper, contract validator, public API, and Node tests.
-- Rig design specification with 10 mesh groups, deformer ordering, draw-order intent, 4 physics-group targets, and release gates.
-- Two renderer-neutral motion clips: 4-second idle loop and 2.2-second greeting one-shot.
-- Motion clip validator/player with linear, smoothstep, and hold interpolation; loop/one-shot clock behavior and tests.
-- Python rig-spec validator and four focused tests.
-- Architecture, integration, platform, production, and delivery documentation.
+- Character identity, artwork brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and lower-body approval gate.
+- Eight expression templates and stable Cubism parameter manifest.
+- Renderer-neutral tracking, speech, and physics input contract.
+- Stateful JavaScript parameter mapper and contract validator.
+- Ten-mesh-group rig design, deformer ordering, draw-order rules, and four physics targets.
+- Idle breathing/hair sway loop and greeting head-tilt/blink one-shot clips.
+- Motion clip validator and stateful player.
+- **Character runtime orchestrator:** validates all supplied expressions/motions; combines tracking, motion fade, expression crossfade, audio envelope, and physics into a complete clamped parameter frame.
+- Runtime integration contract and eight orchestration tests.
 
-## Validation run for this block
-- Rig design validator: passed (10 mesh groups, 12 deformer-order entries, 4 physics groups).
-- Rig validator unit tests: 4/4 passed.
-- Motion player Node tests: 6/6 passed.
-- These tests validate specifications and runtime behavior only; they do not test artwork deformation or Cubism exports.
+## Latest validation
+- The runtime orchestrator tests are committed; execution is pending in an available Node 18+ environment.
+- Earlier rig-spec checks passed 4/4 and motion-player tests passed 6/6 before this block.
+- These are software/specification checks only, not tests on a real Cubism model.
 
-## Still required before a real Live2D model exists
-- Approve the proposed lower-body design extension.
-- Create clean editable full-body PSD using the 92-layer specification, with hidden overlap paint.
-- Import the PSD into Cubism Editor; create ArtMeshes, deformers, physics, expressions, and motions.
-- Export and test the .moc3 package in VTube Studio or another supported runtime.
-- Build and validate Windows, Android, and Telegram companion integrations.
+## Production blockers
+- Actual editable full-body PSD with painted hidden overlap coverage.
+- Cubism Editor project with ArtMeshes, deformers, physics, and exported motion/physics files.
+- Compiled .moc3 model and textures.
+- VTube Studio, Windows, Android, and Telegram companion adapters.
+- Lower-body concept extension still requires approval before it becomes canonical.
 
 ## Honest status
-No production layered PSD, .cmo3, .moc3, or platform app is claimed complete. The current rig and motion files are implementation specifications and renderer-neutral parameter clips, not Cubism exports.
+No production PSD, .cmo3, .moc3, or finished app is claimed complete. The current runtime is renderer-neutral and awaits actual art and Cubism exports.
