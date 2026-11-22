@@ -34,6 +34,8 @@ test("expression crossfade reaches the target and unknown names are rejected", (
   const finished = runtime.update({}, 50);
   assert.equal(finished.ParamMouthForm, 0.65);
   assert.throws(() => runtime.setExpression("missing"), /Unknown expression/);
+  assert.throws(() => runtime.setExpression("smile", { fadeMs: -1 }), /fadeMs must be finite/);
+  assert.equal(runtime.getStatus().expression, "smile");
 });
 test("idle motion fades in and contributes its breathing track", () => {
   const runtime = createCharacterRuntime({ contract, parameterDefinitions, motions, expressions });
@@ -76,4 +78,10 @@ test("invalid expression parameter IDs are rejected before runtime starts", () =
   const bad = structuredClone(expressions);
   bad.smile.Parameters[0].Id = "ParamMissing";
   assert.throws(() => createCharacterRuntime({ contract, parameterDefinitions, motions, expressions: bad }), /unknown ID/);
+});
+
+test("expression validation rejects duplicate parameter IDs", () => {
+  const bad = structuredClone(expressions);
+  bad.smile.Parameters.push({ ...bad.smile.Parameters[0] });
+  assert.throws(() => createCharacterRuntime({ contract, parameterDefinitions, motions, expressions: bad }), /duplicate parameter/);
 });
