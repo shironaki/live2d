@@ -10,11 +10,15 @@ function validateExpression(expression, definitions, name) {
   const errors = [];
   if (!expression || typeof expression !== "object" || Array.isArray(expression)) return ["expression must be an object"];
   if (!Array.isArray(expression.Parameters)) return ["expression.Parameters must be an array"];
+  const seen = new Set();
+  if (expression.Type !== "Live2D Expression") errors.push(`${name}: Type must be "Live2D Expression"`);
   for (const [index, parameter] of expression.Parameters.entries()) {
     if (!parameter || typeof parameter.Id !== "string" || !definitions.has(parameter.Id)) {
       errors.push(`${name}: parameter #${index + 1} references unknown ID`);
       continue;
     }
+    if (seen.has(parameter.Id)) errors.push(`${name}: duplicate parameter ${parameter.Id}`);
+    seen.add(parameter.Id);
     const definition = definitions.get(parameter.Id);
     if (!finite(parameter.Value) || parameter.Value < definition.min || parameter.Value > definition.max) {
       errors.push(`${name}: ${parameter.Id} value outside parameter range`);
@@ -67,6 +71,9 @@ export function createCharacterRuntime({
   const definitions = new Map(parameterDefinitions.map((item) => [item.id, item]));
   const mapper = createCharacterMapper({ contract, parameterDefinitions });
 
+  if (!motions || typeof motions !== "object" || Array.isArray(motions)) throw new TypeError("motions must be an object keyed by clip name");
+  if (!expressions || typeof expressions !== "object" || Array.isArray(expressions)) throw new TypeError("expressions must be an object keyed by expression name");
+
   for (const [name, clip] of Object.entries(motions)) {
     const errors = validateMotionClip(clip, parameterDefinitions);
     if (errors.length) throw new TypeError(`Invalid motion ${name}:\n- ${errors.join("\n- ")}`);
@@ -100,13 +107,14 @@ export function createCharacterRuntime({
 
   function setExpression(name, { fadeMs } = {}) {
     if (!Object.hasOwn(expressions, name)) throw new RangeError(`Unknown expression: ${name}`);
+    const defaultFade = expressions[name].FadeInTime ?? 0.25;
+    const nextDuration = fadeMs === undefined ? defaultFade * 1000 : fadeMs;
+    if (!finite(nextDuration) || nextDuration < 0) throw new TypeError("fadeMs must be finite and non-negative");
     const current = currentExpressionLayer();
     expressionFrom = current;
     expressionTo = expressionFrame(expressions[name]);
     expressionElapsed = 0;
-    const defaultFade = expressions[name].FadeInTime ?? 0.25;
-    expressionDuration = fadeMs === undefined ? defaultFade * 1000 : fadeMs;
-    if (!finite(expressionDuration) || expressionDuration < 0) throw new TypeError("fadeMs must be finite and non-negative");
+    expressionDuration = nextDuration;
     expressionWeight = expressionDuration === 0 ? 1 : 0;
     expressionName = name;
     return name;
