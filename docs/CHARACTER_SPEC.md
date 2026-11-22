@@ -17,7 +17,7 @@ The user-provided reference image is the visual authority for Ai's face, hairsty
 
 ## Full-body extension
 
-The supplied reference is a horizontal upper-body portrait. The lower body, legs, shoes, rear hair, hidden arm areas, and unseen clothing construction are not specified by the reference. These areas must be designed as conservative extensions consistent with the existing outfit and approved before final artwork is treated as canonical.
+The supplied reference is a horizontal upper-body portrait. The lower body, legs, shoes, rear hair, hidden arm areas, and unseen clothing construction are not specified by the reference. These areas follow the accepted working full-body concept direction and must be painted as conservative extensions consistent with the existing outfit. The final PSD still requires visual review before Cubism import.
 
 Recommended default extension: fitted dark skirt or shorts with opaque dark tights and simple dark boots; keep the silhouette understated so the face and hair remain the focus. This is a proposal, not established reference detail.
 
