@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 1,
+  "id": "curious",
+  "name": "Curious tilt",
+  "description": "A gentle head tilt with raised brows and gaze shift; tune on the actual rig.",
+  "durationMs": 2600,
+  "loop": false,
+  "priority": 20,
+  "fadeInMs": 180,
+  "fadeOutMs": 300,
+  "tracks": [
+    {
+      "parameter": "ParamAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 650,
+          "value": 5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1450,
+          "value": 4,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 650,
+          "value": -2,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1450,
+          "value": -1,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBrowLY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 650,
+          "value": 0.35,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1700,
+          "value": 0.2
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBrowRY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 650,
+          "value": 0.35,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1700,
+          "value": 0.2
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeBallX",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0
+        },
+        {
+          "timeMs": 650,
+          "value": 0.25,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1700,
+          "value": 0.2
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    }
+  ]
+}
