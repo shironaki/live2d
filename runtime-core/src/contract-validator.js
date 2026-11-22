@@ -132,6 +132,9 @@ export function validateCharacterContract(contract, parameterDefinitions) {
         typeof audio.parameter !== "string" || !parameters.has(audio.parameter)) {
       errors.push("Audio mapping references an unknown parameter");
     }
+    if (audio && audio.input !== undefined && (typeof audio.input !== "string" || !audio.input.trim())) {
+      errors.push("Audio mapping has an invalid input name");
+    }
     if (audio && audio.range !== undefined && !isRange(audio.range)) {
       errors.push("Audio mapping has an invalid range");
     }
