@@ -255,7 +255,8 @@
       1
     ],
     "parameter": "ParamMouthOpenY",
-    "note": "This is amplitude-driven mouth opening, not phoneme-level lip sync. Viseme art and a phoneme source are still needed for speech-quality lip sync."
+    "note": "This is amplitude-driven mouth opening, not phoneme-level lip sync. Viseme art and a phoneme source are still needed for speech-quality lip sync.",
+    "input": "audio.mouthOpen"
   },
   "physicsDrivers": [
     {
