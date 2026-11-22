@@ -2,7 +2,7 @@
 
 | Deliverable | Required files | Status |
 |---|---|---|
-| Source artwork | layered PSD, transparent preview, layer manifest | Not started |
+| Source artwork | layered PSD, transparent preview, layer manifest, turnaround reference | Concept references available; editable production PSD missing |
 | Cubism authoring project | `.cmo3`, textures, ArtMeshes, deformers | Not started |
 | Runtime model | `.moc3`, `.model3.json`, `.physics3.json`, expressions, textures | Not started |
 | VTube Studio | validated model import, hotkeys, tracking setup | Not started |
