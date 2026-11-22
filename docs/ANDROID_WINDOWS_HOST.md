@@ -52,3 +52,23 @@ Select and record the exact Cubism SDK version, license type, redistribution ter
 
 ## Current state
 The parameter runtime, renderer adapter contract, VTube Studio output bridge, and Telegram media payload helper exist. The Windows and Android native applications, SDK bindings, and production model exports remain unimplemented.
+
+## Official Cubism toolchain and export gate
+
+Use the official Live2D Cubism Editor to author the model and export embedded-use data. The required runtime package is not just a .moc3: the .model3.json links the model and texture assets, while physics and other model settings are exported as companion files. The repository must not fabricate these outputs.
+
+Official references (verify current versions before implementation):
+- Cubism SDK overview and supported SDK families: https://www.live2d.com/en/sdk/about/
+- Native model loading and .model3.json relationship: https://docs.live2d.com/en/cubism-sdk-manual/model/
+- Embedded-use export procedure: https://docs.live2d.com/en/cubism-editor-manual/export-moc3-motion3-files/
+- Cubism SDK release license: https://www.live2d.com/en/sdk/license/
+
+Cubism Core is distributed inside the official SDK packages and is not published on GitHub under the proprietary license. Do not copy Core binaries into this repository or redistribute them in the ZIP. The developer must obtain the SDK package directly from Live2D and follow the license applicable to the intended release. Individuals and small-scale enterprises may qualify for exemptions described by Live2D; confirm the exact plan before publication.
+
+## Production export checklist
+- [ ] Editable .cmo3 authoring project saved separately from the runtime export.
+- [ ] Export version matches the Cubism SDK runtime selected for the host.
+- [ ] .moc3 and .model3.json load together with every referenced texture.
+- [ ] .physics3.json is exported and verified with the final model.
+- [ ] Expression and motion files are exported from the authored Cubism project, not copied from renderer-neutral JSON templates.
+- [ ] VTube Studio imports the exported model and renders all required expressions/motions.
