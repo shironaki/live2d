@@ -1,7 +1,9 @@
 import json
 import tempfile
 import unittest
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from validate_motion_manifest import validate_motion_manifest
 
 
