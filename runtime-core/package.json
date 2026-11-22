@@ -1,16 +1,10 @@
 {
   "name": "@ai-living-character/runtime-core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Renderer-neutral parameter mapping core for the Ai Live2D character.",
-  "exports": {
-    ".": "./src/index.js"
-  },
-  "scripts": {
-    "test": "node --test"
-  },
-  "engines": {
-    "node": ">=18"
-  }
+  "description": "Renderer-neutral parameter and motion runtime for Ai Live2D.",
+  "exports": {".": "./src/index.js"},
+  "scripts": {"test": "node --test"},
+  "engines": {"node": ">=18"}
 }
