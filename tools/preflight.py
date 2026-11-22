@@ -172,6 +172,8 @@ def missing_production_files(root: Path) -> list[str]:
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     errors = validate_manifests(root)
+    from validate_motion_manifest import validate_motion_manifest
+    errors.extend(validate_motion_manifest(root))
     pending = missing_production_files(root)
     print("AI — Living Character preflight")
     for error in errors:
