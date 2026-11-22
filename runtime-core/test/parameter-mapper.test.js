@@ -8,6 +8,7 @@ import {
   resolveExpression, listPhysicsDrivers,
 } from "../src/parameter-mapper.js";
 import { validateCharacterContract } from "../src/contract-validator.js";
+import { createCharacterMapper } from "../src/parameter-mapper.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../../");
@@ -63,6 +64,25 @@ test("validator checks physics and audio parameter ranges", () => {
   const errors = validateCharacterContract(bad, smallDefinitions);
   assert.ok(errors.some((error) => error.includes("Physics driver exceeds")));
   assert.ok(errors.some((error) => error.includes("Audio mapping references")));
+});
+
+test("stateful mapper retains frame state and reset restores defaults", () => {
+  const mapper = createCharacterMapper({ contract, parameterDefinitions: definitions });
+  const moved = mapper.update({ "head.yawDegrees": 20 }, 10000);
+  assert.equal(moved.ParamAngleX, 20);
+  assert.equal(mapper.getState().ParamAngleX, 20);
+  const reset = mapper.reset();
+  assert.equal(reset.ParamAngleX, 0);
+  assert.equal(reset.ParamEyeLOpen, 1);
+});
+
+test("stateful mapper refuses an invalid contract before runtime use", () => {
+  const bad = structuredClone(contract);
+  bad.inputs[1].parameter = bad.inputs[0].parameter;
+  assert.throws(
+    () => createCharacterMapper({ contract: bad, parameterDefinitions: definitions }),
+    /Duplicate parameter mapping/,
+  );
 });
 
 test("clamp keeps values inside the declared range", () => {
