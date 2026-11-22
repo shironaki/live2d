@@ -30,6 +30,7 @@ Lower-body details are a proposed extension and remain subject to approval.
 python tools/preflight.py
 python tools/validate_artwork_manifest.py
 python tools/validate_rig_spec.py
+python tools/validate_motion_manifest.py
 python -m unittest discover -s tests -v
 cd runtime-core && npm test
 ```
