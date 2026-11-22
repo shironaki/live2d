@@ -5,3 +5,4 @@ export {
 export { validateCharacterContract } from "./contract-validator.js";
 export { validateMotionClip, evaluateMotionClip, createMotionPlayer } from "./motion-player.js";
 export { createCharacterRuntime } from "./character-runtime.js";
+export { applyParameterFrame } from "./parameter-frame-adapter.js";
