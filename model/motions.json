@@ -1,8 +1,44 @@
 {
-  "schemaVersion": 1, "character": "Ai", "format": "renderer-neutral-keyframe-clips",
+  "schemaVersion": 1,
+  "character": "Ai",
+  "format": "renderer-neutral-keyframe-clips",
   "clips": [
-    {"id":"idle","file":"motions/idle.json","kind":"loop","status":"parameter-template"},
-    {"id":"greeting","file":"motions/greeting.json","kind":"one-shot","status":"parameter-template"}
+    {
+      "id": "idle",
+      "file": "motions/idle.json",
+      "kind": "loop",
+      "status": "parameter-template"
+    },
+    {
+      "id": "greeting",
+      "file": "motions/greeting.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "blink",
+      "file": "motions/blink.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "curious",
+      "file": "motions/curious.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "laugh",
+      "file": "motions/laugh.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "farewell",
+      "file": "motions/farewell.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    }
   ],
   "runtimeNotes": [
     "Clips output Cubism parameter values; they are not Cubism motion3 exports.",
