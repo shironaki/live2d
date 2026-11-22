@@ -4,7 +4,7 @@ Cross-platform Live2D character project for Ai, preserving the identity of the u
 
 ## Current status
 
-Repository groundwork, parameter contract, eight expression templates, renderer-neutral input contract, a small JavaScript runtime-core package, production documentation, and automated checks are present. **This is not yet a working Live2D model.** There is no production layered PSD, Cubism authoring project, compiled `.moc3`, physics export, or platform application.
+Repository groundwork, parameter contract, eight expression templates, renderer-neutral input contract, stateful JavaScript runtime core, machine-readable artwork layer specification, production documentation, and automated checks are present. **This is not yet a working Live2D model.** There is no production layered PSD, Cubism authoring project, compiled `.moc3`, physics export, or platform application.
 
 ## Character identity
 
@@ -21,20 +21,23 @@ The reference is an upper-body portrait. Any lower-body outfit details are a pro
 - `model/parameters.json` — stable parameter IDs and ranges
 - `model/expressions.json` and `model/expressions/*.exp3.json` — eight expression templates
 - `model/input_contract.json` — renderer-neutral tracking, expression, and audio input mapping
-- `runtime-core/` — SDK-independent JavaScript parameter mapping and unit tests
-- `artwork/` — source artwork and layer manifest
-- `tools/preflight.py` — validates manifests and reports missing production inputs
-- `tests/` — Python tests for manifests, ranges, and production contracts
+- `runtime-core/` — SDK-independent stateful JavaScript parameter mapping, contract validation, and tests
+- `artwork/layer_manifest.json` — 12-group, 92-layer production specification; not artwork
+- `artwork/` — visual references and production layer specification
+- `tools/preflight.py` — validates model manifests and reports missing production inputs
+- `tools/validate_artwork_manifest.py` — validates the machine-readable artwork layer plan
+- `tests/` — Python and Node tests for manifests, ranges, runtime mapping, and production contracts
 
 ## Local validation
 
 ```bash
 python tools/preflight.py
+python tools/validate_artwork_manifest.py
 python -m unittest discover -s tests -v
 cd runtime-core && npm test
 ```
 
-Preflight currently reports missing PSD and Cubism exports by design. It must not fabricate placeholder model binaries. Expression templates must be visually tuned after the PSD is rigged.
+Preflight reports missing PSD and Cubism exports by design. The layer-manifest validator checks the specification only; it does not verify PSD pixels, editable layer contents, hidden paint, or Cubism import. Never fabricate placeholder model binaries.
 
 ## Platform targets
 
