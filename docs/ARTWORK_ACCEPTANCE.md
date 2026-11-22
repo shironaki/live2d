@@ -4,7 +4,7 @@ Use this checklist before importing the source PSD into Live2D Cubism.
 
 ## Identity match
 - [ ] Face silhouette, eye shape, iris color, bangs, hair length, choker, and outfit match the user's supplied portrait.
-- [ ] Full-body additions are documented as approved design extensions, not inferred from the cropped portrait.
+- [ ] Full-body additions follow the accepted full-body concept direction; the lower-body design is an extension, not a feature visible in the cropped portrait.
 - [ ] No poster typography, borders, UI cards, or decorative background are merged into the character artwork.
 
 ## Technical PSD checks
