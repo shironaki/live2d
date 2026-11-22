@@ -8,10 +8,11 @@ Last updated: 2026-11-23
 - Renderer-neutral tracking, speech, audio-envelope, and physics input contract.
 - Stateful JavaScript parameter mapper and hardened contract validator.
 - Ten-mesh-group rig design, deformer ordering, draw-order rules, and four physics targets.
-- Idle breathing/hair sway loop and greeting head-tilt/blink one-shot clips.
+- Six renderer-neutral motion templates: idle, greeting, blink, curious, laugh, and farewell.
 - Motion clip validator and stateful player.
 - Character runtime orchestrator: validates expression/motion inputs and composes tracking, motion fades, expression crossfades, audio, and physics into a complete parameter frame.
 - Parameter-frame adapter contract: validates a host adapter, writes all parameters once, clamps ranges, applies defaults for missing values, and calls update/draw once.
+- Optional VTube Studio WebSocket client: connection, user-approved token flow, authentication, parameter injection, explicit Cubism-to-VTS ID mapping, and mock tests.
 - Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
 
 ## Latest implementation notes
@@ -21,8 +22,8 @@ Last updated: 2026-11-23
 - The renderer adapter is an injected host interface, not an implementation of official Cubism SDK methods.
 
 ## Validation status
-- Test files are committed for the runtime orchestrator and frame adapter.
-- The current environment did not execute the Node test suite; do not interpret committed tests as passing.
+- VTube Studio bridge tests were executed locally against a mock WebSocket: 4/4 passed.
+- The complete runtime-core Node test suite has not yet been executed in this environment; do not interpret unrun repository tests as passing.
 - Earlier rig-spec checks passed 4/4 and motion-player tests passed 6/6 before the latest runtime additions.
 - All current tests validate code/specification behavior only, not a real PSD or Cubism model.
 
@@ -30,7 +31,9 @@ Last updated: 2026-11-23
 - Actual editable full-body PSD with painted hidden overlap coverage.
 - Cubism Editor project with ArtMeshes, deformers, physics, and exported motion/physics files.
 - Compiled .moc3 model and textures.
-- VTube Studio, Windows, Android, and Telegram companion adapters.
+- Real Cubism SDK adapter and model validation in VTube Studio.
+- Windows and Android native companion applications.
+- Telegram rendered-media bot integration.
 - Lower-body concept extension still requires approval before becoming canonical.
 
 ## Honest status
