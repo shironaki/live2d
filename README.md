@@ -18,12 +18,12 @@ Lower-body details are a proposed extension and remain subject to approval.
 - `model/parameters.json` — stable Cubism parameter IDs and ranges
 - `model/input_contract.json` — tracking, speech, expression, audio, and physics inputs
 - `model/rig_spec.json` — ten mesh-group rig design and physics targets
-- `model/motions/` — idle and greeting renderer-neutral keyframe clips
+- `model/motions/` — six renderer-neutral keyframe clips: idle, greeting, blink, curious, laugh, farewell
 - `model/expressions/` — eight expression templates
-- `runtime-core/src/` — parameter mapper, motion player, character runtime orchestrator, and parameter-frame adapter contract
+- `runtime-core/src/` — parameter mapper, motion player, character runtime orchestrator, parameter-frame adapter contract, and VTube Studio WebSocket bridge
 - `runtime-core/test/` — Node tests for mapping, motion, frame composition, and adapter writes
 - `tools/`, `tests/` — Python preflight and artwork/rig validators
-- `docs/` — art, rig, runtime, renderer-boundary, and release specifications
+- `docs/` — art, rig, runtime, renderer-boundary, VTube Studio, and release specifications
 
 ## Validate
 ```bash
@@ -34,7 +34,7 @@ python -m unittest discover -s tests -v
 cd runtime-core && npm test
 ```
 
-The runtime emits parameter frames only. A platform adapter must implement the documented host contract against the actual Cubism SDK. No placeholder binaries are presented as model exports.
+The runtime emits parameter frames only. The optional VTube Studio bridge can inject mapped parameters into a running VTS model after the user authorizes the plugin. A Cubism SDK adapter must still be implemented against the selected SDK version. No placeholder binaries are presented as model exports.
 
 ## Targets
 VTube Studio / Cubism, Windows, Android, and Telegram via rendered media or a separate companion bridge. Telegram messages themselves cannot host an interactive Cubism canvas.
