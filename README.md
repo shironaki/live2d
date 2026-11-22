@@ -23,7 +23,7 @@ Lower-body details are a proposed extension and remain subject to approval.
 - `runtime-core/src/` — parameter mapper, motion player, character runtime orchestrator, parameter-frame adapter contract, and VTube Studio WebSocket bridge
 - `runtime-core/test/` — Node tests for mapping, motion, frame composition, and adapter writes
 - `tools/`, `tests/` — Python preflight and artwork/rig validators
-- `docs/` — art, rig, runtime, renderer-boundary, VTube Studio, and release specifications
+- `docs/` — art, rig, runtime, renderer-boundary, VTube Studio, Telegram, native-host, and release specifications
 
 ## Validate
 ```bash
