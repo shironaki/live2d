@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1, "id": "greeting", "name": "Warm greeting",
+  "description": "Small head tilt, gentle smile, and blink; values are placeholders until the eye/face rig is tuned.",
+  "durationMs": 2200, "loop": false, "priority": 30, "fadeInMs": 120, "fadeOutMs": 280,
+  "tracks": [
+    {"parameter":"ParamAngleZ","keyframes":[{"timeMs":0,"value":0,"easing":"smoothstep"},{"timeMs":420,"value":-4,"easing":"smoothstep"},{"timeMs":1050,"value":-2,"easing":"smoothstep"},{"timeMs":2200,"value":0}]},
+    {"parameter":"ParamMouthForm","keyframes":[{"timeMs":0,"value":0,"easing":"smoothstep"},{"timeMs":550,"value":0.62,"easing":"smoothstep"},{"timeMs":1800,"value":0.62,"easing":"smoothstep"},{"timeMs":2200,"value":0}]},
+    {"parameter":"ParamEyeLOpen","keyframes":[{"timeMs":0,"value":1},{"timeMs":720,"value":1},{"timeMs":790,"value":0.05},{"timeMs":900,"value":1},{"timeMs":2200,"value":1}]},
+    {"parameter":"ParamEyeROpen","keyframes":[{"timeMs":0,"value":1},{"timeMs":720,"value":1},{"timeMs":790,"value":0.05},{"timeMs":900,"value":1},{"timeMs":2200,"value":1}]}
+  ]
+}

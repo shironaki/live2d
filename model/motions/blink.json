@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "blink",
+  "name": "Soft blink",
+  "description": "Short synchronized blink; validate lid and lash deformations on the final eye meshes.",
+  "durationMs": 900,
+  "loop": false,
+  "priority": 25,
+  "fadeInMs": 30,
+  "fadeOutMs": 80,
+  "tracks": [
+    {
+      "parameter": "ParamEyeLOpen",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 1
+        },
+        {
+          "timeMs": 330,
+          "value": 1
+        },
+        {
+          "timeMs": 410,
+          "value": 0.04,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 500,
+          "value": 0.04
+        },
+        {
+          "timeMs": 610,
+          "value": 1,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 900,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeROpen",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 1
+        },
+        {
+          "timeMs": 330,
+          "value": 1
+        },
+        {
+          "timeMs": 410,
+          "value": 0.04,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 500,
+          "value": 0.04
+        },
+        {
+          "timeMs": 610,
+          "value": 1,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 900,
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "coordinateConvention": "Live2D Cubism parameter IDs; left/right are character perspective",
+  "parameters": [
+    {"id":"ParamAngleX","name":"Head X","min":-30,"max":30,"default":0,"group":"head"},
+    {"id":"ParamAngleY","name":"Head Y","min":-30,"max":30,"default":0,"group":"head"},
+    {"id":"ParamAngleZ","name":"Head Z","min":-30,"max":30,"default":0,"group":"head"},
+    {"id":"ParamBodyAngleX","name":"Body X","min":-10,"max":10,"default":0,"group":"body"},
+    {"id":"ParamBodyAngleY","name":"Body Y","min":-10,"max":10,"default":0,"group":"body"},
+    {"id":"ParamBodyAngleZ","name":"Body Z","min":-10,"max":10,"default":0,"group":"body"},
+    {"id":"ParamEyeLOpen","name":"Left eye open","min":0,"max":1,"default":1,"group":"eyes"},
+    {"id":"ParamEyeROpen","name":"Right eye open","min":0,"max":1,"default":1,"group":"eyes"},
+    {"id":"ParamEyeBallX","name":"Eye tracking X","min":-1,"max":1,"default":0,"group":"eyes"},
+    {"id":"ParamEyeBallY","name":"Eye tracking Y","min":-1,"max":1,"default":0,"group":"eyes"},
+    {"id":"ParamBrowLY","name":"Left brow Y","min":-1,"max":1,"default":0,"group":"face"},
+    {"id":"ParamBrowRY","name":"Right brow Y","min":-1,"max":1,"default":0,"group":"face"},
+    {"id":"ParamMouthForm","name":"Mouth form","min":-1,"max":1,"default":0,"group":"mouth"},
+    {"id":"ParamMouthOpenY","name":"Mouth open","min":0,"max":1,"default":0,"group":"mouth"},
+    {"id":"ParamBreath","name":"Breathing","min":0,"max":1,"default":0,"group":"body"},
+    {"id":"ParamHairFront","name":"Front hair sway","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamHairSideL","name":"Left side hair sway","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamHairSideR","name":"Right side hair sway","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamJacket","name":"Jacket secondary motion","min":-1,"max":1,"default":0,"group":"physics"}
+  ]
+}

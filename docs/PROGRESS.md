@@ -1,0 +1,69 @@
+# Development progress
+
+Last updated: 2026-11-23
+
+The full-body visual direction is accepted. A separate local art-reference archive contains the original portrait, full-body concept, and turnaround/expression sheet; these are reference images, not production layers.
+
+## Completed in repository
+- Character identity, art brief, 12-group / 92-layer PSD specification, hidden-overlap requirements, and accepted full-body concept direction.
+- First rough art segmentation pass generated locally: 14 semantic cutout layers, PSD/ORA and separate PNGs. Original composite reconstruction checked against source; production repaint and overlap coverage remain outstanding.
+- Eight expression templates and stable Cubism parameter manifest.
+- Renderer-neutral tracking, speech, audio-envelope, and physics input contract.
+- Stateful JavaScript parameter mapper and hardened contract validator.
+- Ten-mesh-group rig design, deformer ordering, draw-order rules, and four physics targets.
+- Six renderer-neutral motion templates: idle, greeting, blink, curious, laugh, and farewell.
+- Motion clip validator and stateful player.
+- Character runtime orchestrator: validates expression/motion inputs and composes tracking, motion fades, expression crossfades, audio, and physics into a complete parameter frame.
+- Parameter-frame adapter contract: validates a host adapter, writes all parameters once, clamps ranges, applies defaults for missing values, and calls update/draw once.
+- Optional VTube Studio WebSocket client: connection, user-approved token flow, authentication, parameter injection, explicit Cubism-to-VTS ID mapping, and mock tests.
+- Telegram media payload builder for static portraits, animations, and videos, plus expression-batch validation.
+- Motion-manifest preflight validator checks clip paths, parameter IDs, ranges, easing, keyframe order, and timeline boundaries; its four fixture tests passed locally.
+- Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
+
+## Latest implementation notes
+- Runtime core package version: 0.4.0.
+- Audio envelope input is explicit: `audio.mouthOpen`.
+- Expression transition validation occurs before runtime state mutation.
+- The renderer adapter is an injected host interface, not an implementation of official Cubism SDK methods.
+
+## Validation status
+- VTube Studio bridge tests were executed locally against a mock WebSocket: 4/4 passed.
+- Telegram media helper tests were executed locally: 3/3 passed.
+- Motion-manifest validator fixture tests were executed locally: 4/4 passed.
+- All six committed motion clips passed a direct parameter/timeline consistency check.
+- The complete runtime-core Node test suite has not yet been executed in this environment; do not interpret unrun repository tests as passing.
+- Earlier rig-spec checks passed 4/4 and motion-player tests passed 6/6 before the latest runtime additions.
+- All current tests validate code/specification behavior only, not a real PSD or Cubism model.
+
+## Production blockers
+- Production editable full-body PSD with painted hidden overlap coverage. A rough polygon-based PSD/ORA cutout aid has been generated locally from the flattened reference; it is not rig-ready and is not committed as a production source.
+- Cubism Editor project with ArtMeshes, deformers, physics, and exported motion/physics files.
+- Compiled .moc3 model and textures.
+- Real Cubism SDK adapter and model validation in VTube Studio.
+- Windows and Android native companion applications (host requirements and acceptance criteria documented; code not implemented).
+- Telegram rendered-media bot integration.
+- Lower-body design is accepted as the working full-body direction; final production PSD still requires visual review.
+
+## Honest status
+No production PSD, .cmo3, .moc3, or finished app is claimed complete. The current runtime is renderer-neutral and awaits actual artwork and Cubism exports.
+
+
+## Base-model adaptation path (2026-11-23)
+- Added `docs/BASE_MODEL_ADAPTATION.md` describing candidate intake, license checks, editable-source requirements, Cubism PSD re-import, and what can/cannot be reused.
+- No third-party model has been downloaded or modified. The Kudos list is a discovery index, not a blanket license grant; each creator's terms must be checked individually.
+- Next input needed for a concrete adaptation: a selected model download/package and its creator license. Prefer .cmo3 plus layered PSD.
+
+
+## PSD adaptation preparation (2026-11-23)
+- Verified Xethael Eotres BOOTH listing: free 1.71 MB layered PSD; creator explicitly permits editing/tracing/use and prohibits resale. Public redistribution of donor/derivative files is not expressly granted by the listing, so the source remains private pending permission.
+- Added read-only PSD layer inventory utility: `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency).
+- Added inspector unit tests and `docs/AI_ARTWORK_ADAPTATION.md` with Ai-specific layer map, overlap requirements, Cubism phases, and acceptance gates.
+- The actual candidate PSD has not yet been supplied or inspected. No donor artwork has been copied into this repository and no Cubism export is claimed.
+
+## Consolidated production specification pass (2026-11-23)
+- Added `docs/AI_CUBISM_PARAMETER_MAP.md`: canonical parameter intent, optional future controls, influence rules, and calibration sequence.
+- Added `docs/AI_LAYER_NAMING_AND_OVERLAP.md`: PSD group/layer naming and mandatory hidden-paint coverage for every deformation boundary.
+- Added `docs/AI_EXPRESSION_MOTION_CATALOG.md`: performance direction and acceptance criteria for the eight expressions and six existing motion templates.
+- Added `docs/AI_RUNTIME_INTEGRATION_MATRIX.md`: explicit VTube Studio, Windows, Android and Telegram boundaries; clarifies that Bot API chat messages deliver rendered media, not a live interactive model.
+- Added `docs/AI_QA_RELEASE_GATES.md`: evidence-based gates from source artwork through platform release.
+- These are implementation specifications, not a finished PSD, Cubism project, compiled model, or platform app. The supplied PSD is still awaiting inspection; the analysis-tool limit has not been bypassed.

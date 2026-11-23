@@ -1,0 +1,162 @@
+# Ai Live2D — handoff for continuing in a new ChatGPT conversation
+
+Last updated: 2026-11-23 (Europe/Prague)
+
+This document is the canonical handoff for continuing work on Ai without asking the user to repeat the project history. Read it before making changes.
+
+## 1. Repository and working rules
+
+- Repository: https://github.com/shironaki/live2d
+- Active work branch: `feature/ai-living-character`
+- Keep all project changes on this branch. Do not modify `main`.
+- User works primarily from an Android phone.
+- User prefers substantial, consolidated progress in the repository rather than many tiny chat patches or ZIP archives.
+- Do not create ZIP deliverables unless explicitly requested.
+- Do not add GitHub Actions or CI workflows; user explicitly does not want GitHub Actions.
+- User has authorized repository changes on the feature branch.
+- Be concise, report actual commits and tests, and do not claim work is complete unless the corresponding artifact exists and has been verified.
+
+## 2. Project goal
+
+Create a reusable, full-body Live2D model of the character **Аи (Ai)**, with a production-quality editable source and runtime exports. The intended use spans VTube Studio, Windows, Android, and Telegram-compatible rendered media.
+
+### Accepted visual direction
+
+- Long straight black hair with crimson highlights.
+- Red eyes; pale neutral skin; delicate face.
+- Black choker with a small circular metal accent.
+- Burgundy top and black leather jacket with metal details.
+- Working full-body extension: dark pleated skirt, dark tights, black platform boots.
+- Expressions: neutral, smile, shy, curious, laugh, surprised, sad, angry.
+- Motions: idle breathing, blink, head turns, hair/cloth physics, greeting, laugh, farewell.
+
+The supplied portrait is cropped. The lower-body design is a concept extension and still needs visual review. Do not silently change the character identity or outfit.
+
+## 3. Critical distinction: what exists and what does not
+
+### Existing repository assets/specifications
+
+- Renderer-neutral JavaScript runtime core and input/parameter contracts.
+- Expression parameter templates and motion templates.
+- Parameter mapping, motion player, runtime orchestration, adapter contract.
+- VTube Studio WebSocket bridge (not yet verified against a real production Ai model).
+- Telegram rendered-media payload helper (not a complete bot integration or renderer).
+- PSD layer inspector utility and its unit tests.
+- Artwork manifest, rig specification, validators, and documentation.
+- Production planning documents listed below.
+
+### Not yet delivered
+
+- Verified production layered PSD with painted hidden overlap coverage.
+- Completed Cubism Editor authoring project (`.cmo3`).
+- Compiled model (`.moc3`), `.model3.json`, textures and physics exports.
+- Cubism-exported expression and motion files.
+- Verified VTube Studio import of the final Ai model.
+- Windows native companion app.
+- Android native companion app.
+- Telegram rendering service/bot integration.
+
+Never present a JSON parameter template as an exported Cubism motion or expression. Never synthesize or invent `.moc3`/`.cmo3` files.
+
+## 4. Key project files
+
+### Core specifications
+- `docs/CHARACTER_SPEC.md` — character identity and visual specification.
+- `docs/ART_PRODUCTION_BRIEF.md` — production art brief.
+- `docs/ARTWORK_ACCEPTANCE.md` — art acceptance criteria.
+- `docs/AI_ARTWORK_ADAPTATION.md` — adaptation process for an existing base model.
+- `docs/AI_CUBISM_PARAMETER_MAP.md` — parameter definitions and calibration.
+- `docs/AI_LAYER_NAMING_AND_OVERLAP.md` — PSD layer hierarchy and hidden overlap requirements.
+- `docs/AI_EXPRESSION_MOTION_CATALOG.md` — expression and motion intent.
+- `docs/AI_RUNTIME_INTEGRATION_MATRIX.md` — platform integration boundaries.
+- `docs/AI_QA_RELEASE_GATES.md` — evidence-based release checklist.
+- `docs/BASE_MODEL_CANDIDATES.md` — free base-model discovery and license cautions.
+- `docs/BASE_MODEL_ADAPTATION.md` — base model intake/adaptation process.
+- `docs/PROGRESS.md` — current status and blockers.
+- `docs/ROADMAP.md` — project roadmap.
+- `docs/ANDROID_WINDOWS_HOST.md` — native host architecture and SDK gate.
+- `docs/VTUBE_STUDIO.md` — VTube Studio bridge notes.
+- `docs/TELEGRAM_DELIVERY.md` — Telegram rendered media boundary.
+
+### Machine-readable specs and runtime
+- `model/parameters.json`
+- `model/rig_spec.json`
+- `model/expressions.json` and `model/expressions/*.exp3.json`
+- `model/motions.json` and `model/motions/*.json`
+- `model/input_contract.json`
+- `runtime-core/src/`
+- `tools/inspect_live2d_psd.py`
+- `tests/test_inspect_live2d_psd.py`
+
+Note: files named `.exp3.json` in this repository currently contain parameter templates, not verified Cubism Editor exports.
+
+## 5. User-supplied PSD and analysis limitation
+
+The user supplied a PSD in the previous conversation, with local runtime path previously observed as:
+
+`/mnt/data/Vtuber_Base_-_Alta_Frost.psd`
+
+The user said: “Держи и продолжай”.
+
+**The PSD has not yet been inspected.** An attempt to run the data-analysis tool was denied by a temporary usage limit, with a displayed estimate of approximately 20 hours. That estimate was not a guarantee. Do not claim the PSD structure, number of layers, visual contents, or compatibility until it has actually been inspected.
+
+When analysis tools become available normally:
+1. Confirm the attachment is present and verify its exact path; do not assume the old path is still mounted in a new environment.
+2. Use `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency) or an appropriate PSD viewer to inventory canvas dimensions, groups, layer names, visibility and bounds.
+3. Inspect visual previews and representative layers, not only the textual layer tree.
+4. Compare the donor artwork with Ai's accepted visual specification.
+5. Report which elements can be retained, repainted, split, or must be recreated.
+6. Check the donor creator's license before modifying, publishing or redistributing any source/derivative files.
+7. Do not commit the donor PSD or derivative artwork unless the license clearly permits it.
+
+Do not attempt to evade a temporary tool restriction by routing the same prohibited analysis through another executor. While waiting, continue independent GitHub documentation/runtime work only.
+
+## 6. Base-model license cautions
+
+Previously identified candidates are recorded in `docs/BASE_MODEL_CANDIDATES.md`. The key caution is that permission to edit or personally rig a free model does not automatically permit public redistribution of its PSD or derivatives.
+
+A previously researched candidate:
+- Xethael Eotres BOOTH layered PSD: https://booth.pm/en/items/3256975
+- Listing was described as free and editable, with resale prohibited; public redistribution permission was not clear.
+- Treat this as private adaptation only until the current creator terms are verified or explicit permission is obtained.
+
+Other candidate links and their limitations are documented in the candidate file. Re-check current creator terms at the point of use. Do not treat “free download” as an unrestricted license.
+
+## 7. Current runtime and testing notes
+
+The runtime-core package version was previously recorded as 0.4.0.
+
+Prior reported test results:
+- VTube Studio bridge mock tests: 4/4 passed.
+- Telegram media helper tests: 3/3 passed.
+- Motion-manifest validator fixture tests: 4/4 passed.
+- Rig-spec checks: 4/4 passed at an earlier point.
+- Motion-player tests: 6/6 passed at an earlier point.
+- The complete runtime-core Node test suite had not been executed at the time of the last progress update.
+
+These are historical reports, not a guarantee that the current branch still passes. Re-run tests when an appropriate execution environment is available and report exact commands/results. Do not infer tests pass from their presence.
+
+## 8. Platform reality
+
+- **VTube Studio:** can load a properly exported Cubism model package. The bridge exists, but final model compatibility is unverified.
+- **Windows:** requires a native host and compatible official Cubism SDK integration; not implemented.
+- **Android:** requires a native host (planned Kotlin/OpenGL ES) and compatible official Cubism SDK integration; not implemented.
+- **Telegram Bot API:** chat messages can carry rendered PNG/GIF/video media. It does not host an always-running interactive native Live2D model inside an ordinary chat. An interactive embedded surface would require a separate Mini App/web runtime, which is not in the current baseline.
+- Do not bundle proprietary Cubism Core/SDK binaries or redistribute them without checking Live2D's current license and terms.
+
+## 9. Recommended next work sequence
+
+1. **PSD inspection** — first inspect the supplied PSD when the analysis tool is available; this is the key input blocker.
+2. **Adaptation decision** — determine whether the donor PSD is a suitable base or whether a repaint/new layered source is safer.
+3. **Ai art production** — create/commission/repaint a proper full-body layered PSD, preserving the approved face, red eyes, hair, choker and outfit; add hidden overlap coverage.
+4. **Cubism authoring** — import PSD into Live2D Cubism Editor, build ArtMeshes/deformers/physics, and save editable `.cmo3`.
+5. **Model export and QA** — export real runtime assets, validate parameter IDs and test deformation extremes.
+6. **VTube Studio verification** — import the production model and test expressions, motion, tracking and physics.
+7. **Host implementations** — Windows and Android companion apps.
+8. **Telegram pipeline** — render PNG first, then GIF/video; integrate with bot after renderer is proven.
+
+## 10. How the next assistant should begin
+
+Start by reading this handoff and `docs/PROGRESS.md`. Then inspect the current branch tree and relevant files before editing. If the PSD is still unavailable or the analysis tool remains restricted, state that plainly and proceed with independent implementation work; do not ask the user to repeat project requirements already documented here.
+
+The user asked to continue the work in a new chat. Keep this handoff as the single entry point and update it whenever the actual project state materially changes.

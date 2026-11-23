@@ -1,0 +1,53 @@
+{
+  "character": "Ai",
+  "expressions": [
+    {
+      "name": "neutral",
+      "file": "expressions/neutral.exp3.json",
+      "description": "Soft, calm resting expression",
+      "status": "parameter-template"
+    },
+    {
+      "name": "smile",
+      "file": "expressions/smile.exp3.json",
+      "description": "Warm gentle smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "happy",
+      "file": "expressions/happy.exp3.json",
+      "description": "Bright cheerful eyes and smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "shy",
+      "file": "expressions/shy.exp3.json",
+      "description": "Subtle blush and averted gaze",
+      "status": "parameter-template"
+    },
+    {
+      "name": "surprised",
+      "file": "expressions/surprised.exp3.json",
+      "description": "Raised brows and widened eyes",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sad",
+      "file": "expressions/sad.exp3.json",
+      "description": "Softened brows and subdued mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "annoyed",
+      "file": "expressions/annoyed.exp3.json",
+      "description": "Slightly narrowed eyes and restrained frown",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sleepy",
+      "file": "expressions/sleepy.exp3.json",
+      "description": "Half-lidded relaxed eyes",
+      "status": "parameter-template"
+    }
+  ]
+}

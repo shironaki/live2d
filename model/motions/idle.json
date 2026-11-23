@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1, "id": "idle", "name": "Idle breathing",
+  "description": "Low-amplitude breathing and restrained hair movement. Timing requires tuning on the real rig.",
+  "durationMs": 4000, "loop": true, "priority": 10, "fadeInMs": 700, "fadeOutMs": 700,
+  "tracks": [
+    {"parameter":"ParamBreath","keyframes":[{"timeMs":0,"value":0.12,"easing":"smoothstep"},{"timeMs":2000,"value":0.58,"easing":"smoothstep"},{"timeMs":4000,"value":0.12}]},
+    {"parameter":"ParamHairFront","keyframes":[{"timeMs":0,"value":-0.08,"easing":"smoothstep"},{"timeMs":2000,"value":0.08,"easing":"smoothstep"},{"timeMs":4000,"value":-0.08}]},
+    {"parameter":"ParamHairSideL","keyframes":[{"timeMs":0,"value":0.05,"easing":"smoothstep"},{"timeMs":2000,"value":-0.05,"easing":"smoothstep"},{"timeMs":4000,"value":0.05}]},
+    {"parameter":"ParamHairSideR","keyframes":[{"timeMs":0,"value":-0.04,"easing":"smoothstep"},{"timeMs":2000,"value":0.04,"easing":"smoothstep"},{"timeMs":4000,"value":-0.04}]},
+    {"parameter":"ParamJacket","keyframes":[{"timeMs":0,"value":-0.025,"easing":"smoothstep"},{"timeMs":2000,"value":0.025,"easing":"smoothstep"},{"timeMs":4000,"value":-0.025}]}
+  ]
+}
