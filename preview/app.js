@@ -1,7 +1,7 @@
 import {
   createAudioLipSyncDetector,
   createCharacterRuntime,
-} from "/runtime-core/src/index.js";
+} from "../runtime-core/src/index.js";
 
 const CAMERAS = {
   portrait: { cx: 540, cy: 430, scale: 2.35 },
@@ -56,8 +56,12 @@ async function init() {
 
   try {
     [rigBundle, modelBundle] = await Promise.all([
-      fetch("./assets/rig_bundle.json").then((r) => r.json()),
-      fetch("/api/model-bundle").then((r) => r.json()),
+      fetch("./assets/rig_bundle.json").then((r) => {
+        if (!r.ok) throw new Error("rig_bundle missing");
+        return r.json();
+      }),
+      fetch("./assets/model_bundle.json")
+        .then((r) => (r.ok ? r.json() : fetch("/api/model-bundle").then((r2) => r2.json()))),
     ]);
 
     loadedLayers = await Promise.all(

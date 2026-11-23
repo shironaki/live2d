@@ -63,12 +63,26 @@ public partial class MainWindow : Window
         try
         {
             await RigWebView.EnsureCoreWebView2Async();
-            var hostUrl = Environment.GetEnvironmentVariable("AI_STUDIO_URL") ?? "http://127.0.0.1:4173/";
             RigWebView.CoreWebView2.NavigationCompleted += (_, navArgs) =>
             {
                 if (!navArgs.IsSuccess) ActivateStaticPortraitFallback();
             };
-            RigWebView.Source = new Uri(hostUrl);
+
+            var customUrl = Environment.GetEnvironmentVariable("AI_STUDIO_URL");
+            var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
+            if (string.IsNullOrWhiteSpace(customUrl) && Directory.Exists(Path.Combine(repoRoot, "preview")))
+            {
+                // Standalone zero-server mode: map local repository directly into WebView2 virtual host
+                RigWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                    "ai.studio.local",
+                    repoRoot,
+                    Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
+                RigWebView.Source = new Uri("https://ai.studio.local/preview/index.html");
+            }
+            else
+            {
+                RigWebView.Source = new Uri(customUrl ?? "http://127.0.0.1:4173/");
+            }
         }
         catch
         {

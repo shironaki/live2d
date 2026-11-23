@@ -182,23 +182,67 @@ export function createAiTelegramBotService({
   };
 }
 
-// Optional standalone polling runner when invoked directly with BOT_TOKEN
+// Optional standalone polling runner when invoked directly with BOT_TOKEN.
+// Works out-of-the-box WITHOUT needing any external CDN: if PUBLIC_MEDIA_BASE_URL
+// is omitted, uploads local files from `artwork/renders/telegram/` via FormData
+// and caches Telegram `file_id`s in memory for instant repeat sends!
 if (import.meta.url === `file://${process.argv[1]}`) {
   const token = process.env.BOT_TOKEN;
-  const publicBase = process.env.PUBLIC_MEDIA_BASE_URL;
+  const publicBase = process.env.PUBLIC_MEDIA_BASE_URL || "local://pack";
   const miniAppUrl = process.env.MINI_APP_URL || null;
 
-  if (!token || !publicBase) {
+  if (!token) {
     console.error(
-      "Usage: BOT_TOKEN=<secret> PUBLIC_MEDIA_BASE_URL=https://<host>/renders [MINI_APP_URL=https://<host>] node platforms/telegram/bot-service.mjs",
+      "Usage: BOT_TOKEN=<secret> [MINI_APP_URL=https://<host>] [PUBLIC_MEDIA_BASE_URL=https://<cdn>] node platforms/telegram/bot-service.mjs",
     );
     process.exit(2);
   }
+
+  const fileIdCache = new Map();
 
   const service = createAiTelegramBotService({
     publicMediaBaseUrl: publicBase,
     miniAppUrl,
     callTelegramApi: async (method, payload) => {
+      const mediaField =
+        method === "sendPhoto" ? "photo" : method === "sendAnimation" ? "animation" : null;
+      const mediaRef = mediaField ? payload[mediaField] : null;
+
+      if (mediaField && typeof mediaRef === "string" && mediaRef.startsWith("local://pack/")) {
+        const relFile = mediaRef.slice("local://pack/".length);
+        if (fileIdCache.has(relFile)) {
+          const cachedPayload = { ...payload, [mediaField]: fileIdCache.get(relFile) };
+          const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cachedPayload),
+          });
+          return res.json();
+        }
+
+        const absPath = resolve(DEFAULT_PACK_DIR, relFile);
+        const bytes = readFileSync(absPath);
+        const mime = relFile.endsWith(".gif") ? "image/gif" : "image/png";
+        const form = new FormData();
+        for (const [k, v] of Object.entries(payload)) {
+          if (k === mediaField || v === undefined) continue;
+          form.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+        }
+        form.append(mediaField, new Blob([bytes], { type: mime }), relFile.split("/").pop());
+
+        const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          method: "POST",
+          body: form,
+        });
+        const json = await res.json();
+        const returnedId =
+          json?.result?.animation?.file_id ||
+          json?.result?.document?.file_id ||
+          json?.result?.photo?.at?.(-1)?.file_id;
+        if (returnedId) fileIdCache.set(relFile, returnedId);
+        return json;
+      }
+
       const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -209,7 +253,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   });
 
   console.log(
-    `Ai Telegram Bot polling started (${ Object.keys(service.pack.manifest.expressions).length } expressions, ${ Object.keys(service.pack.manifest.motions).length } animations ready).`,
+    `Ai Telegram Bot polling started (${Object.keys(service.pack.manifest.expressions).length} expressions, ${Object.keys(service.pack.manifest.motions).length} animations, mode=${publicBase === "local://pack" ? "direct-local-upload" : "cdn-url"}).`,
   );
 
   let offset = 0;

@@ -28,8 +28,8 @@ The full-body design (pleated skirt with silver buckle and heart chain, dark sto
 - `model/expressions/` — eleven expression parameter templates (all eight canonical Ai expressions plus `happy`, `annoyed`, `sleepy`)
 - `runtime-core/src/` — parameter mapper, motion player, blink controller, secondary physics solver, PCM voice-envelope lip-sync detector, character runtime orchestrator (`0.6.0`), Cubism SDK host bridge with static portrait fallback, `.model3.json` validator, parameter-frame adapter contract, Telegram media helpers, and VTube Studio WebSocket bridge
 - `runtime-core/test/` — 62 Node tests covering mapping, motion, blink, secondary physics, PCM lip-sync, Cubism SDK host fallback, `.model3.json` validation, Telegram Gate E pack & Bot service, and VTube Studio session streaming
-- `tools/`, `tests/` — Python preflight, artwork/rig/motion/Cubism-package validators, zero-dependency PSD binary layer inspector, `3000×5000` 92-layer Ai PSD builder (`build_ai_fullbody_psd.py`), Telegram media batch renderer (`render_telegram_pack.py`), and 41 unit tests
-- `docs/` — Cubism Editor authoring blueprint (`CUBISM_EDITOR_AUTHORING_GUIDE.md`), art, donor PSD inspection (`ALTA_FROST_PSD_INSPECTION.md`), rig, runtime, VTube Studio, Telegram, Windows/Android host, and release specifications
+- `tools/`, `tests/` — Python preflight, artwork/rig/motion/Cubism-package validators, zero-dependency PSD binary layer inspector, `3000×5000` 92-layer Ai PSD builder (`build_ai_fullbody_psd.py`), Telegram media batch renderer (`render_telegram_pack.py`), offline Android/static bundler (`prepare_offline_bundles.py`), one-command post-Cubism release finalizer & VTube Studio packager (`finalize_cubism_release.py`), and 43 unit tests
+- `docs/` — step-by-step Russian owner runbook (`USER_STEP_BY_STEP_RU.md`), Cubism Editor authoring blueprint (`CUBISM_EDITOR_AUTHORING_GUIDE.md`), art, donor PSD inspection (`ALTA_FROST_PSD_INSPECTION.md`), rig, runtime, VTube Studio, Telegram, Windows/Android host, and release specifications
 
 ## Validate & Preview
 ```bash

@@ -11,8 +11,10 @@ import android.view.Gravity
 import android.view.View
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -61,12 +63,24 @@ class AiCharacterActivity : AppCompatActivity() {
             setBackgroundColor(Color.parseColor("#0D0812"))
         }
 
+        val assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .addPathHandler("/private/", WebViewAssetLoader.InternalStoragePathHandler(this, privateModelDir))
+            .build()
+
         rigWebView = WebView(this).apply {
             setBackgroundColor(Color.TRANSPARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.allowFileAccess = true
+            settings.allowFileAccess = false
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): WebResourceResponse? {
+                    return assetLoader.shouldInterceptRequest(request.url)
+                }
+
                 override fun onReceivedError(
                     view: WebView?,
                     request: WebResourceRequest?,
@@ -142,13 +156,22 @@ class AiCharacterActivity : AppCompatActivity() {
             }
         }
 
-        // Load offline bundle from app-private storage if installed, else studio URL
+        // 1. App-private versioned bundle (`filesDir/model/preview/index.html`),
+        // 2. Bundled APK offline assets (`assets/ai_studio/preview/index.html`),
+        // 3. Optional remote studio URL.
         val offlineEntry = File(privateModelDir, "preview/index.html")
-        if (offlineEntry.isFile) {
-            rigWebView.loadUrl("file://${offlineEntry.absolutePath}")
-        } else {
-            val studioUrl = intent?.getStringExtra("studio_url") ?: "http://10.0.2.2:4173/?tgWebApp=1"
-            rigWebView.loadUrl(studioUrl)
+        val hasBundledAssets = try {
+            assets.list("ai_studio/preview")?.contains("index.html") == true
+        } catch (_: Exception) {
+            false
+        }
+        when {
+            offlineEntry.isFile -> rigWebView.loadUrl("https://appassets.androidplatform.net/private/preview/index.html?tgWebApp=1")
+            hasBundledAssets -> rigWebView.loadUrl("https://appassets.androidplatform.net/assets/ai_studio/preview/index.html?tgWebApp=1")
+            else -> {
+                val studioUrl = intent?.getStringExtra("studio_url") ?: "http://10.0.2.2:4173/?tgWebApp=1"
+                rigWebView.loadUrl(studioUrl)
+            }
         }
     }
 

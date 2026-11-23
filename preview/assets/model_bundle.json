@@ -1,0 +1,1643 @@
+{
+  "contract": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "coordinateConvention": "Left/right are from Ai's perspective. Runtime adapters must calibrate camera axis signs before release.",
+    "normalization": {
+      "clampBeforeApply": true,
+      "unknownInputs": "ignore",
+      "missingTracking": "return to neutral over 350ms",
+      "missingAudio": "mouthOpen=0"
+    },
+    "smoothing": {
+      "headMs": 120,
+      "gazeMs": 80,
+      "mouthMs": 45,
+      "bodyMs": 220,
+      "expressionMs": 180
+    },
+    "inputs": [
+      {
+        "input": "head.yawDegrees",
+        "parameter": "ParamAngleX",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees",
+        "note": "Calibrate sign against the actual camera/runtime."
+      },
+      {
+        "input": "head.pitchDegrees",
+        "parameter": "ParamAngleY",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees",
+        "note": "Positive direction must be verified on device."
+      },
+      {
+        "input": "head.rollDegrees",
+        "parameter": "ParamAngleZ",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees"
+      },
+      {
+        "input": "body.yawNormalized",
+        "parameter": "ParamBodyAngleX",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "body.pitchNormalized",
+        "parameter": "ParamBodyAngleY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "body.rollNormalized",
+        "parameter": "ParamBodyAngleZ",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "gaze.x",
+        "parameter": "ParamEyeBallX",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "gaze.y",
+        "parameter": "ParamEyeBallY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "blink.leftOpen",
+        "parameter": "ParamEyeLOpen",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "blink.rightOpen",
+        "parameter": "ParamEyeROpen",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "face.leftBrow",
+        "parameter": "ParamBrowLY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "face.rightBrow",
+        "parameter": "ParamBrowRY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "speech.mouthOpen",
+        "parameter": "ParamMouthOpenY",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "emotion.mouthForm",
+        "parameter": "ParamMouthForm",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "idle.breath",
+        "parameter": "ParamBreath",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      }
+    ],
+    "expressionTriggers": [
+      {
+        "event": "neutral",
+        "file": "expressions/neutral.exp3.json"
+      },
+      {
+        "event": "smile",
+        "file": "expressions/smile.exp3.json"
+      },
+      {
+        "event": "happy",
+        "file": "expressions/happy.exp3.json"
+      },
+      {
+        "event": "shy",
+        "file": "expressions/shy.exp3.json"
+      },
+      {
+        "event": "curious",
+        "file": "expressions/curious.exp3.json"
+      },
+      {
+        "event": "laugh",
+        "file": "expressions/laugh.exp3.json"
+      },
+      {
+        "event": "surprised",
+        "file": "expressions/surprised.exp3.json"
+      },
+      {
+        "event": "sad",
+        "file": "expressions/sad.exp3.json"
+      },
+      {
+        "event": "angry",
+        "file": "expressions/angry.exp3.json"
+      },
+      {
+        "event": "annoyed",
+        "file": "expressions/annoyed.exp3.json"
+      },
+      {
+        "event": "sleepy",
+        "file": "expressions/sleepy.exp3.json"
+      }
+    ],
+    "audio": {
+      "source": "normalized speech envelope",
+      "range": [
+        0,
+        1
+      ],
+      "parameter": "ParamMouthOpenY",
+      "note": "This is amplitude-driven mouth opening, not phoneme-level lip sync. Viseme art and a phoneme source are still needed for speech-quality lip sync.",
+      "input": "audio.mouthOpen"
+    },
+    "physicsDrivers": [
+      {
+        "parameter": "ParamHairFront",
+        "source": "frontHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamHairSideL",
+        "source": "leftHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamHairSideR",
+        "source": "rightHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamJacket",
+        "source": "jacketPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      }
+    ]
+  },
+  "parameterDefinitions": [
+    {
+      "id": "ParamAngleX",
+      "name": "Head X",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamAngleY",
+      "name": "Head Y",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamAngleZ",
+      "name": "Head Z",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamBodyAngleX",
+      "name": "Body X",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamBodyAngleY",
+      "name": "Body Y",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamBodyAngleZ",
+      "name": "Body Z",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamEyeLOpen",
+      "name": "Left eye open",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeROpen",
+      "name": "Right eye open",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeBallX",
+      "name": "Eye tracking X",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeBallY",
+      "name": "Eye tracking Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamBrowLY",
+      "name": "Left brow Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamBrowRY",
+      "name": "Right brow Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamMouthForm",
+      "name": "Mouth form",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "mouth"
+    },
+    {
+      "id": "ParamMouthOpenY",
+      "name": "Mouth open",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "mouth"
+    },
+    {
+      "id": "ParamBreath",
+      "name": "Breathing",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamHairFront",
+      "name": "Front hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamHairSideL",
+      "name": "Left side hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamHairSideR",
+      "name": "Right side hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamJacket",
+      "name": "Jacket secondary motion",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    }
+  ],
+  "physicsGroups": [
+    {
+      "id": "HairFront_Physics",
+      "input": "ParamAngleX",
+      "output": "ParamHairFront",
+      "target": "Front hair tips",
+      "stiffness": 0.32,
+      "damping": 0.78,
+      "delay": 0.18
+    },
+    {
+      "id": "HairLeft_Physics",
+      "input": "ParamAngleZ",
+      "output": "ParamHairSideL",
+      "target": "Left long hair tips",
+      "stiffness": 0.28,
+      "damping": 0.82,
+      "delay": 0.22
+    },
+    {
+      "id": "HairRight_Physics",
+      "input": "ParamAngleZ",
+      "output": "ParamHairSideR",
+      "target": "Right long hair tips",
+      "stiffness": 0.28,
+      "damping": 0.82,
+      "delay": 0.22
+    },
+    {
+      "id": "Jacket_Physics",
+      "input": "ParamBodyAngleX",
+      "output": "ParamJacket",
+      "target": "Jacket hem and lapel accents",
+      "stiffness": 0.42,
+      "damping": 0.86,
+      "delay": 0.12
+    }
+  ],
+  "motionsIndex": [
+    {
+      "id": "idle",
+      "file": "motions/idle.json",
+      "kind": "loop",
+      "status": "parameter-template"
+    },
+    {
+      "id": "greeting",
+      "file": "motions/greeting.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "blink",
+      "file": "motions/blink.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "curious",
+      "file": "motions/curious.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "laugh",
+      "file": "motions/laugh.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "farewell",
+      "file": "motions/farewell.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    }
+  ],
+  "expressionsIndex": [
+    {
+      "name": "neutral",
+      "file": "expressions/neutral.exp3.json",
+      "description": "Soft, calm resting expression",
+      "status": "parameter-template"
+    },
+    {
+      "name": "smile",
+      "file": "expressions/smile.exp3.json",
+      "description": "Warm gentle smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "happy",
+      "file": "expressions/happy.exp3.json",
+      "description": "Bright cheerful eyes and smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "shy",
+      "file": "expressions/shy.exp3.json",
+      "description": "Subtle blush and averted gaze",
+      "status": "parameter-template"
+    },
+    {
+      "name": "curious",
+      "file": "expressions/curious.exp3.json",
+      "description": "Attentive gaze, asymmetric brow lift, and slightly parted mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "laugh",
+      "file": "expressions/laugh.exp3.json",
+      "description": "Crescent eyes, lifted brows, and open smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "surprised",
+      "file": "expressions/surprised.exp3.json",
+      "description": "Raised brows and widened eyes",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sad",
+      "file": "expressions/sad.exp3.json",
+      "description": "Softened brows and subdued mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "angry",
+      "file": "expressions/angry.exp3.json",
+      "description": "Controlled narrowed eyes, lowered brows, and firm frown",
+      "status": "parameter-template"
+    },
+    {
+      "name": "annoyed",
+      "file": "expressions/annoyed.exp3.json",
+      "description": "Slightly narrowed eyes and restrained frown",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sleepy",
+      "file": "expressions/sleepy.exp3.json",
+      "description": "Half-lidded relaxed eyes",
+      "status": "parameter-template"
+    }
+  ],
+  "motions": {
+    "idle": {
+      "schemaVersion": 1,
+      "id": "idle",
+      "name": "Idle breathing",
+      "description": "Low-amplitude breathing and restrained hair movement. Timing requires tuning on the real rig.",
+      "durationMs": 4000,
+      "loop": true,
+      "priority": 10,
+      "fadeInMs": 700,
+      "fadeOutMs": 700,
+      "tracks": [
+        {
+          "parameter": "ParamBreath",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": 0.58,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4000,
+              "value": 0.12
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairFront",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.08,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": 0.08,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4000,
+              "value": -0.08
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairSideL",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0.05,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": -0.05,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4000,
+              "value": 0.05
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairSideR",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": 0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4000,
+              "value": -0.04
+            }
+          ]
+        },
+        {
+          "parameter": "ParamJacket",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.025,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": 0.025,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4000,
+              "value": -0.025
+            }
+          ]
+        }
+      ]
+    },
+    "greeting": {
+      "schemaVersion": 1,
+      "id": "greeting",
+      "name": "Warm greeting",
+      "description": "Small head tilt, gentle smile, and blink; values are placeholders until the eye/face rig is tuned.",
+      "durationMs": 2200,
+      "loop": false,
+      "priority": 30,
+      "fadeInMs": 120,
+      "fadeOutMs": 280,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": -4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1050,
+              "value": -2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 550,
+              "value": 0.62,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 0.62,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 720,
+              "value": 1
+            },
+            {
+              "timeMs": 790,
+              "value": 0.05
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 720,
+              "value": 1
+            },
+            {
+              "timeMs": 790,
+              "value": 0.05
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "blink": {
+      "schemaVersion": 1,
+      "id": "blink",
+      "name": "Soft blink",
+      "description": "Short synchronized blink; validate lid and lash deformations on the final eye meshes.",
+      "durationMs": 900,
+      "loop": false,
+      "priority": 25,
+      "fadeInMs": 30,
+      "fadeOutMs": 80,
+      "tracks": [
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 330,
+              "value": 1
+            },
+            {
+              "timeMs": 410,
+              "value": 0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 500,
+              "value": 0.04
+            },
+            {
+              "timeMs": 610,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 330,
+              "value": 1
+            },
+            {
+              "timeMs": 410,
+              "value": 0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 500,
+              "value": 0.04
+            },
+            {
+              "timeMs": 610,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "curious": {
+      "schemaVersion": 1,
+      "id": "curious",
+      "name": "Curious tilt",
+      "description": "A gentle head tilt with raised brows and gaze shift; tune on the actual rig.",
+      "durationMs": 2600,
+      "loop": false,
+      "priority": 20,
+      "fadeInMs": 180,
+      "fadeOutMs": 300,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 650,
+              "value": 5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1450,
+              "value": 4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 650,
+              "value": -2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1450,
+              "value": -1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBrowLY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 650,
+              "value": 0.35,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1700,
+              "value": 0.2
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBrowRY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 650,
+              "value": 0.35,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1700,
+              "value": 0.2
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeBallX",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 650,
+              "value": 0.25,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1700,
+              "value": 0.2
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    "laugh": {
+      "schemaVersion": 1,
+      "id": "laugh",
+      "name": "Warm laugh",
+      "description": "Brief smiling laugh with soft eye squeeze and head movement; needs mouth-shape artwork and rig calibration.",
+      "durationMs": 2800,
+      "loop": false,
+      "priority": 35,
+      "fadeInMs": 120,
+      "fadeOutMs": 360,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 500,
+              "value": -3,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1150,
+              "value": 2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1850,
+              "value": -1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 420,
+              "value": 0.85,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2150,
+              "value": 0.85
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthOpenY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 420,
+              "value": 0.35,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 900,
+              "value": 0.65
+            },
+            {
+              "timeMs": 1350,
+              "value": 0.3
+            },
+            {
+              "timeMs": 1800,
+              "value": 0.65
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.2
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 700,
+              "value": 0.45,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1900,
+              "value": 0.45
+            },
+            {
+              "timeMs": 2300,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 700,
+              "value": 0.45,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1900,
+              "value": 0.45
+            },
+            {
+              "timeMs": 2300,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "farewell": {
+      "schemaVersion": 1,
+      "id": "farewell",
+      "name": "Gentle farewell",
+      "description": "A small head tilt and warm smile for a short farewell; arm waving requires separate hand/arm rig tracks.",
+      "durationMs": 2200,
+      "loop": false,
+      "priority": 30,
+      "fadeInMs": 140,
+      "fadeOutMs": 300,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 500,
+              "value": 4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1350,
+              "value": 3,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 400,
+              "value": 0.65,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1700,
+              "value": 0.65
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            },
+            {
+              "timeMs": 980,
+              "value": 0.05,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1080,
+              "value": 1
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 900,
+              "value": 1
+            },
+            {
+              "timeMs": 980,
+              "value": 0.05,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1080,
+              "value": 1
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expressions": {
+    "neutral": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallX",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "smile": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.65,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.92,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.92,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "happy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.22,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.82,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.82,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "shy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.25,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallX",
+          "Value": -0.25,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.15,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.15,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "curious": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.3,
+      "Parameters": [
+        {
+          "Id": "ParamEyeBallX",
+          "Value": 0.2,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.15,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.12,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "laugh": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.2,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.95,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.68,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.68,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.4,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.4,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "surprised": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.2,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.75,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.8,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.8,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "sad": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.75,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.65,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.65,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "angry": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.2,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.85,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.7,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.7,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.7,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.7,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "annoyed": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.8,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.55,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.55,
+          "Blend": "Overwrite"
+        }
+      ]
+    },
+    "sleepy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.05,
+          "Blend": "Overwrite"
+        }
+      ]
+    }
+  }
+}
