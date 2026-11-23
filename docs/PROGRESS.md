@@ -46,3 +46,9 @@ The full-body visual direction is accepted. A separate local art-reference archi
 
 ## Honest status
 No production PSD, .cmo3, .moc3, or finished app is claimed complete. The current runtime is renderer-neutral and awaits actual artwork and Cubism exports.
+
+
+## Base-model adaptation path (2026-11-23)
+- Added `docs/BASE_MODEL_ADAPTATION.md` describing candidate intake, license checks, editable-source requirements, Cubism PSD re-import, and what can/cannot be reused.
+- No third-party model has been downloaded or modified. The Kudos list is a discovery index, not a blanket license grant; each creator's terms must be checked individually.
+- Next input needed for a concrete adaptation: a selected model download/package and its creator license. Prefer .cmo3 plus layered PSD.
