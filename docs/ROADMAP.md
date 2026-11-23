@@ -2,15 +2,15 @@
 
 ## Phase 0 — Runtime and production design
 - [x] Character identity and model parameter contract
-- [x] Eight expression templates
+- [x] Eleven expression templates (all eight canonical Ai expressions + three supplementary presets)
 - [x] Tracking, speech, audio, and physics input contract
 - [x] Stateful parameter mapper and contract validator
-- [x] PSD layer specification and validator
+- [x] PSD layer specification, zero-dependency PSD binary inspector, and Ai adaptation mapper
 - [x] Rig graph, deformer order, and physics design
 - [x] Six keyframe clips (idle, greeting, blink, curious, laugh, farewell) and motion player
-- [x] Character runtime orchestrator with fades and frame composition
-- [x] Renderer-neutral parameter-frame adapter contract and mock tests
-- [x] Optional VTube Studio WebSocket authentication/injection bridge and mock tests
+- [x] Character runtime 0.5.0 orchestrator with idle auto-resume, priority, temporary expression hold, blink controller, and secondary physics solver
+- [x] Renderer-neutral parameter-frame adapter contract and Gate C Cubism export validator
+- [x] Optional VTube Studio WebSocket inspection/authentication/injection bridge and Telegram Gate E fallback helpers
 
 ## Phase 1 — Character artwork
 - [x] Accept proposed lower-body extension as the working full-body design direction

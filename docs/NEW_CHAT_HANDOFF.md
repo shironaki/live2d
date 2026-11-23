@@ -36,13 +36,13 @@ The supplied portrait is cropped. The lower-body design is a concept extension a
 
 ### Existing repository assets/specifications
 
-- Renderer-neutral JavaScript runtime core and input/parameter contracts.
-- Expression parameter templates and motion templates.
-- Parameter mapping, motion player, runtime orchestration, adapter contract.
-- VTube Studio WebSocket bridge (not yet verified against a real production Ai model).
-- Telegram rendered-media payload helper (not a complete bot integration or renderer).
-- PSD layer inspector utility and its unit tests.
-- Artwork manifest, rig specification, validators, and documentation.
+- Renderer-neutral JavaScript runtime core (`0.5.0`) and input/parameter contracts.
+- Eleven expression parameter templates (covering all eight canonical Ai expressions: `neutral`, `smile`, `shy`, `curious`, `laugh`, `surprised`, `sad`, `angry`, plus `happy`, `annoyed`, `sleepy`) and six motion templates.
+- Parameter mapping, motion player with priority/idle-resume, blink controller, deterministic secondary physics solver, temporary expression hold/return, live gaze/blink/speech coexistence, and adapter contract.
+- VTube Studio WebSocket bridge with model/parameter/hotkey inspection, custom parameter registration, and target range validation (not yet verified against a real production Ai model).
+- Telegram rendered-media payload helper with Gate E size/dimension checks, static PNG fallback, and 429 rate-limit classification (not a complete bot integration or renderer).
+- Zero-dependency PSD/PSB binary layer inspector utility (`tools/inspect_live2d_psd.py`, optional `psd-tools` + built-in binary fallback + `--compare-manifest` Ai adaptation mapper) and Gate C Cubism export validator (`tools/validate_cubism_package.py` + JS `validateModel3Manifest`).
+- Artwork manifest, rig specification, unified preflight validator, and documentation.
 - Production planning documents listed below.
 
 ### Not yet delivered
@@ -86,7 +86,10 @@ Never present a JSON parameter template as an exported Cubism motion or expressi
 - `model/input_contract.json`
 - `runtime-core/src/`
 - `tools/inspect_live2d_psd.py`
+- `tools/validate_cubism_package.py`
+- `tools/preflight.py`
 - `tests/test_inspect_live2d_psd.py`
+- `tests/test_cubism_package.py`
 
 Note: files named `.exp3.json` in this repository currently contain parameter templates, not verified Cubism Editor exports.
 
@@ -124,17 +127,15 @@ Other candidate links and their limitations are documented in the candidate file
 
 ## 7. Current runtime and testing notes
 
-The runtime-core package version was previously recorded as 0.4.0.
+The runtime-core package version is **0.5.0**.
 
-Prior reported test results:
-- VTube Studio bridge mock tests: 4/4 passed.
-- Telegram media helper tests: 3/3 passed.
-- Motion-manifest validator fixture tests: 4/4 passed.
-- Rig-spec checks: 4/4 passed at an earlier point.
-- Motion-player tests: 6/6 passed at an earlier point.
-- The complete runtime-core Node test suite had not been executed at the time of the last progress update.
+Verified test results executed on 2026-11-23:
+- `npm --prefix runtime-core test`: **56/56 passed** (blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Telegram Gate E media/fallback/rate-limit helpers, VTube Studio inspection/injection/range checks).
+- `python3 -m unittest discover -s tests -v`: **34/34 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + Ai adaptation assessment, model/expression/input manifests, motion manifest, rig spec).
+- `python3 tools/validate_artwork_manifest.py`, `validate_rig_spec.py`, `validate_motion_manifest.py`: **PASS**.
+- `python3 tools/preflight.py`: **0 manifest/schema errors**; exits `2` (`NOT EXPORT-READY`) solely because `artwork/source/ai_fullbody.psd`, `artwork/source/ai_reference.jpg`, `model/Ai.moc3`, `model/Ai.model3.json`, and `model/Ai.physics3.json` are not yet delivered.
 
-These are historical reports, not a guarantee that the current branch still passes. Re-run tests when an appropriate execution environment is available and report exact commands/results. Do not infer tests pass from their presence.
+Note: In this new environment `/mnt/data/Vtuber_Base_-_Alta_Frost.psd` is not mounted; attach the PSD file directly in chat so `python3 tools/inspect_live2d_psd.py <path.psd> --compare-manifest artwork/layer_manifest.json` can inspect it immediately without external dependencies.
 
 ## 8. Platform reality
 

@@ -21,19 +21,21 @@ The full-body visual direction is accepted. A separate local art-reference archi
 - Expanded tests for expression transitions, motion lifecycle, adapter writes, and invalid data.
 
 ## Latest implementation notes
-- Runtime core package version: 0.4.0.
+- Runtime core package version: 0.5.0.
 - Audio envelope input is explicit: `audio.mouthOpen`.
-- Expression transition validation occurs before runtime state mutation.
+- Expression transition validation occurs before runtime state mutation; temporary expressions (`holdMs`) return automatically to the selected base expression.
+- Background looping `idle` resumes automatically after foreground one-shot clips finish, and `respectPriority` prevents lower-priority clips from interrupting higher-priority ones.
+- Live gaze, live blink closure, and live speech mouth-open remain active alongside expressions (`neutral`, `smile`, `sleepy`, etc.).
+- Optional `createBlinkController` and `createSecondaryPhysicsSolver` provide deterministic blink scheduling and `rig_spec.json`-driven damped spring hair/jacket sway without claiming to replace Cubism `.physics3.json`.
+- `tools/inspect_live2d_psd.py` now includes a zero-dependency stdlib PSD/PSB binary fallback parser and `--compare-manifest` Ai adaptation compatibility mapper.
+- `tools/validate_cubism_package.py` and `validateModel3Manifest` enforce Gate C export integrity (`.model3.json`, `MOC3` binary header, PNG signatures, `.physics3.json` parameter bindings, and rejection of template JSONs in `.motion3.json` slots).
 - The renderer adapter is an injected host interface, not an implementation of official Cubism SDK methods.
 
 ## Validation status
-- VTube Studio bridge tests were executed locally against a mock WebSocket: 4/4 passed.
-- Telegram media helper tests were executed locally: 3/3 passed.
-- Motion-manifest validator fixture tests were executed locally: 4/4 passed.
-- All six committed motion clips passed a direct parameter/timeline consistency check.
-- The complete runtime-core Node test suite has not yet been executed in this environment; do not interpret unrun repository tests as passing.
-- Earlier rig-spec checks passed 4/4 and motion-player tests passed 6/6 before the latest runtime additions.
-- All current tests validate code/specification behavior only, not a real PSD or Cubism model.
+- Full Node runtime-core test suite executed (`npm --prefix runtime-core test`): **56/56 passed**.
+- Full Python validator & inspector test suite executed (`python3 -m unittest discover -s tests -v`): **34/34 passed**.
+- CLI validators executed: `validate_artwork_manifest.py` (PASS, 12 groups / 92 layers), `validate_rig_spec.py` (PASS, 10 mesh groups / 4 physics groups), `validate_motion_manifest.py` (PASS, 6 clips), `preflight.py` (0 schema errors; exits 2 as expected because production PSD and Cubism exports are still pending).
+- All current tests validate code/specification behavior and synthetic temporary test fixtures only, not a real production PSD or Cubism model.
 
 ## Production blockers
 - Production editable full-body PSD with painted hidden overlap coverage. A rough polygon-based PSD/ORA cutout aid has been generated locally from the flattened reference; it is not rig-ready and is not committed as a production source.
@@ -67,3 +69,10 @@ No production PSD, .cmo3, .moc3, or finished app is claimed complete. The curren
 - Added `docs/AI_RUNTIME_INTEGRATION_MATRIX.md`: explicit VTube Studio, Windows, Android and Telegram boundaries; clarifies that Bot API chat messages deliver rendered media, not a live interactive model.
 - Added `docs/AI_QA_RELEASE_GATES.md`: evidence-based gates from source artwork through platform release.
 - These are implementation specifications, not a finished PSD, Cubism project, compiled model, or platform app. The supplied PSD is still awaiting inspection; the analysis-tool limit has not been bypassed.
+
+## Runtime 0.5.0, PSD binary inspector, and Gate C/D/E readiness pass (2026-11-23)
+- Fixed two regressions uncovered by running the full test suites: reconciled `validate_artwork_manifest.py` / `artwork/layer_manifest.json` with the accepted lower-body working concept while keeping `visualReviewRequired=true`, and eliminated IEEE-754 identity-range drift in `mapRange`.
+- Completed all eight canonical expression templates (`curious`, `laugh`, `angry` added alongside `neutral`, `smile`, `shy`, `surprised`, `sad`, plus supplementary `happy`, `annoyed`, `sleepy`) across `model/expressions.json` and `model/input_contract.json`, cross-checked in `tools/preflight.py`.
+- Upgraded `@ai-living-character/runtime-core` to `0.5.0`: background `idle` loop preservation & auto-resume after one-shots, `respectPriority` motion gating, temporary `holdMs` expression auto-return, live gaze/blink/speech coexistence with expressions, `createBlinkController`, `createSecondaryPhysicsSolver`, `validateModel3Manifest`, VTube Studio model/parameter/hotkey inspection + `validateVTubeStudioMapping`, and Telegram Gate E descriptor validation + static PNG fallback + rate-limit classification.
+- Upgraded `tools/inspect_live2d_psd.py` with a built-in zero-dependency PSD/PSB binary layer-hierarchy parser fallback and `--compare-manifest` Ai adaptation assessment; added `tools/validate_cubism_package.py` for Gate C Cubism export verification.
+- Donor PSD (`Vtuber_Base_-_Alta_Frost.psd`) was not attached in the new environment (`/mnt/data` absent), so PSD inspection remains pending user attachment. No `.psd`, `.cmo3`, or `.moc3` is claimed complete.

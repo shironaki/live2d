@@ -19,20 +19,21 @@ The full-body extension (pleated skirt, dark stockings, straps, and platform boo
 - `model/input_contract.json` — tracking, speech, expression, audio, and physics inputs
 - `model/rig_spec.json` — ten mesh-group rig design and physics targets
 - `model/motions/` — six renderer-neutral keyframe clips: idle, greeting, blink, curious, laugh, farewell
-- `model/expressions/` — eight expression templates
-- `runtime-core/src/` — parameter mapper, motion player, character runtime orchestrator, parameter-frame adapter contract, and VTube Studio WebSocket bridge
-- `runtime-core/test/` — Node tests for mapping, motion, frame composition, and adapter writes
-- `tools/`, `tests/` — Python preflight and artwork/rig validators
+- `model/expressions/` — eleven expression parameter templates (all eight canonical Ai expressions plus `happy`, `annoyed`, `sleepy`)
+- `runtime-core/src/` — parameter mapper, motion player, blink controller, secondary physics solver, character runtime orchestrator (`0.5.0`), `.model3.json` validator, parameter-frame adapter contract, Telegram media helpers, and VTube Studio WebSocket bridge
+- `runtime-core/test/` — 56 Node tests for mapping, motion, blink, secondary physics, frame composition, `.model3.json` validation, Telegram Gate E fallbacks, and VTube Studio inspection/injection
+- `tools/`, `tests/` — Python preflight, artwork/rig/motion/Cubism-package validators, zero-dependency PSD binary layer inspector + Ai adaptation mapper, and 34 unit tests
 - `docs/` — art, rig, runtime, renderer-boundary, VTube Studio, Telegram, native-host, and release specifications
 
 ## Validate
 ```bash
-python tools/preflight.py
-python tools/validate_artwork_manifest.py
-python tools/validate_rig_spec.py
-python tools/validate_motion_manifest.py
-python -m unittest discover -s tests -v
-cd runtime-core && npm test
+python3 tools/preflight.py
+python3 tools/validate_artwork_manifest.py
+python3 tools/validate_rig_spec.py
+python3 tools/validate_motion_manifest.py
+python3 tools/validate_cubism_package.py
+python3 -m unittest discover -s tests -v
+npm --prefix runtime-core test
 ```
 
 The runtime emits parameter frames only. The optional VTube Studio bridge can inject mapped parameters into a running VTS model after the user authorizes the plugin. A Cubism SDK adapter must still be implemented against the selected SDK version. No placeholder binaries are presented as model exports.

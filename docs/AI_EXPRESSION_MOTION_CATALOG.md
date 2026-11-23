@@ -15,7 +15,12 @@ Status: behavioural design catalogue. Existing renderer-neutral expression and m
 | Sad | softened/downcast | inner brows raised | downturned | slower blink |
 | Angry | narrowed | lowered/inward | firm frown | controlled, not exaggerated |
 
-Expressions are mutually cross-faded, not stacked as independent absolute poses. Blink and gaze remain live controls. A temporary expression must return to the selected base expression after its fade-out.
+Supplementary parameter templates retained in `model/expressions.json`:
+- `happy` — bright cheerful eyes and open smile (`expressions/happy.exp3.json`).
+- `annoyed` — milder restrained frown (`expressions/annoyed.exp3.json`).
+- `sleepy` — half-lidded relaxed eyes (`expressions/sleepy.exp3.json`).
+
+Expressions are mutually cross-faded, not stacked as independent absolute poses. Blink and gaze remain live controls. A temporary expression (`setExpression(name, { holdMs })`) automatically cross-fades back to the selected base expression after its hold duration.
 
 ## Motion clips
 

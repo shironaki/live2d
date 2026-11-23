@@ -28,7 +28,9 @@ export function mapRange(value, inputRange, outputRange) {
     throw new TypeError("Ranges and value must be finite and ordered");
   }
   if (inMin === inMax) return outMin;
-  const ratio = (clamp(value, inMin, inMax) - inMin) / (inMax - inMin);
+  const clamped = clamp(value, inMin, inMax);
+  if (inMin === outMin && inMax === outMax) return clamped;
+  const ratio = (clamped - inMin) / (inMax - inMin);
   return outMin + ratio * (outMax - outMin);
 }
 

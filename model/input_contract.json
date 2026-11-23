@@ -232,12 +232,24 @@
       "file": "expressions/shy.exp3.json"
     },
     {
+      "event": "curious",
+      "file": "expressions/curious.exp3.json"
+    },
+    {
+      "event": "laugh",
+      "file": "expressions/laugh.exp3.json"
+    },
+    {
       "event": "surprised",
       "file": "expressions/surprised.exp3.json"
     },
     {
       "event": "sad",
       "file": "expressions/sad.exp3.json"
+    },
+    {
+      "event": "angry",
+      "file": "expressions/angry.exp3.json"
     },
     {
       "event": "annoyed",

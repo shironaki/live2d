@@ -6,6 +6,7 @@
 *.cdi3.json
 *.model3.json
 *.exp3.json
+!model/expressions/*.exp3.json
 *.can3
 *.userdata3.json
 

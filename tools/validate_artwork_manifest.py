@@ -93,8 +93,35 @@ def validate_manifest(data: Any) -> list[str]:
                     errors.append(f"hidden coverage pattern matches no declared layer: {pattern!r}")
 
     gates = data.get("approvalGates")
-    if not isinstance(gates, dict) or gates.get("lowerBodyExtension") != "REQUIRES_USER_APPROVAL":
-        errors.append("lower-body extension must remain gated on explicit user approval")
+    lower_group = next(
+        (group for group in groups if isinstance(group, dict) and group.get("id") == "10_LowerBody"),
+        None,
+    )
+    if not isinstance(gates, dict):
+        errors.append("approvalGates must be an object")
+    else:
+        lower_state = gates.get("lowerBodyExtension")
+        if lower_state == "REQUIRES_USER_APPROVAL":
+            if not isinstance(lower_group, dict) or lower_group.get("approvalRequired") is not True:
+                errors.append("10_LowerBody must set approvalRequired=true while lowerBodyExtension requires approval")
+        elif lower_state == "APPROVED_AS_WORKING_CONCEPT_PRODUCTION_ART_PENDING":
+            if not isinstance(lower_group, dict) or lower_group.get("approvalRequired") is not False:
+                errors.append("10_LowerBody must set approvalRequired=false for accepted working concept")
+            if not isinstance(lower_group, dict) or lower_group.get("visualReviewRequired") is not True:
+                errors.append("10_LowerBody must keep visualReviewRequired=true until final PSD review")
+        else:
+            errors.append(
+                "approvalGates.lowerBodyExtension must be REQUIRES_USER_APPROVAL or "
+                "APPROVED_AS_WORKING_CONCEPT_PRODUCTION_ART_PENDING"
+            )
+        acceptance_doc = gates.get("artworkAcceptance")
+        if (
+            not isinstance(acceptance_doc, str)
+            or not acceptance_doc.endswith(".md")
+            or Path(acceptance_doc).is_absolute()
+            or ".." in Path(acceptance_doc).parts
+        ):
+            errors.append("approvalGates.artworkAcceptance must be a safe relative .md path")
     return errors
 
 

@@ -26,6 +26,18 @@
       "status": "parameter-template"
     },
     {
+      "name": "curious",
+      "file": "expressions/curious.exp3.json",
+      "description": "Attentive gaze, asymmetric brow lift, and slightly parted mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "laugh",
+      "file": "expressions/laugh.exp3.json",
+      "description": "Crescent eyes, lifted brows, and open smile",
+      "status": "parameter-template"
+    },
+    {
       "name": "surprised",
       "file": "expressions/surprised.exp3.json",
       "description": "Raised brows and widened eyes",
@@ -35,6 +47,12 @@
       "name": "sad",
       "file": "expressions/sad.exp3.json",
       "description": "Softened brows and subdued mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "angry",
+      "file": "expressions/angry.exp3.json",
+      "description": "Controlled narrowed eyes, lowered brows, and firm frown",
       "status": "parameter-template"
     },
     {
