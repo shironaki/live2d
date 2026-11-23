@@ -1,5 +1,8 @@
 import unittest
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from unittest.mock import patch
 
 from inspect_live2d_psd import layer_record
