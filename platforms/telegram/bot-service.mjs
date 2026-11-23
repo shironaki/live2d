@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   buildTelegramMediaRequest,
   buildTelegramReactionWithFallback,
@@ -65,10 +65,11 @@ export function createAiTelegramBotService({
   function buildMainKeyboard() {
     const exprRow1 = expressionNames.slice(0, 4).map((n) => ({ text: n, callback_data: `expr:${n}` }));
     const exprRow2 = expressionNames.slice(4, 8).map((n) => ({ text: n, callback_data: `expr:${n}` }));
+    const exprRow3 = expressionNames.slice(8, 11).map((n) => ({ text: n, callback_data: `expr:${n}` }));
     const motionRow = motionIds.slice(0, 3).map((m) => ({ text: `▶ ${m}`, callback_data: `mot:${m}` }));
     const motionRow2 = motionIds.slice(3, 6).map((m) => ({ text: `▶ ${m}`, callback_data: `mot:${m}` }));
 
-    const inline_keyboard = [exprRow1, exprRow2, motionRow, motionRow2];
+    const inline_keyboard = [exprRow1, exprRow2, exprRow3, motionRow, motionRow2].filter((r) => r.length > 0);
     if (typeof miniAppUrl === "string" && /^https:\/\//i.test(miniAppUrl)) {
       inline_keyboard.unshift([
         {
@@ -186,8 +187,18 @@ export function createAiTelegramBotService({
 // Works out-of-the-box WITHOUT needing any external CDN: if PUBLIC_MEDIA_BASE_URL
 // is omitted, uploads local files from `artwork/renders/telegram/` via FormData
 // and caches Telegram `file_id`s in memory for instant repeat sends!
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const token = process.env.BOT_TOKEN;
+const invokedMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+  }
+})();
+
+if (invokedMain) {
+  const token = (process.env.BOT_TOKEN || "").trim();
+  const apiOrigin = (process.env.TELEGRAM_API_ORIGIN || "https://api.telegram.org").replace(/\/+$/, "");
   const publicBase = process.env.PUBLIC_MEDIA_BASE_URL || "local://pack";
   const miniAppUrl = process.env.MINI_APP_URL || null;
 
@@ -198,6 +209,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(2);
   }
 
+  const botApiUrl = (method) => `${apiOrigin}/bot${token}/${method}`;
   const fileIdCache = new Map();
 
   const service = createAiTelegramBotService({
@@ -212,12 +224,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         const relFile = mediaRef.slice("local://pack/".length);
         if (fileIdCache.has(relFile)) {
           const cachedPayload = { ...payload, [mediaField]: fileIdCache.get(relFile) };
-          const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+          const res = await fetch(botApiUrl(method), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(cachedPayload),
           });
-          return res.json();
+          const json = await res.json();
+          console.log(`[AiBot] ${method} (${relFile}, cached file_id) -> ok=${Boolean(json?.ok)}`);
+          return json;
         }
 
         const absPath = resolve(DEFAULT_PACK_DIR, relFile);
@@ -230,7 +244,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         }
         form.append(mediaField, new Blob([bytes], { type: mime }), relFile.split("/").pop());
 
-        const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        const res = await fetch(botApiUrl(method), {
           method: "POST",
           body: form,
         });
@@ -240,10 +254,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           json?.result?.document?.file_id ||
           json?.result?.photo?.at?.(-1)?.file_id;
         if (returnedId) fileIdCache.set(relFile, returnedId);
+        console.log(
+          `[AiBot] ${method} (${relFile}, uploaded ${Math.round(bytes.length / 1024)} KB) -> ok=${Boolean(json?.ok)}${json?.ok ? "" : ` (${json?.description || "error"})`}`,
+        );
         return json;
       }
 
-      const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      const res = await fetch(botApiUrl(method), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -252,14 +269,26 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     },
   });
 
+  // Verify token via getMe and clear any stale webhook so getUpdates never hits 409 Conflict
+  const meRes = await fetch(botApiUrl("getMe")).then((r) => r.json());
+  if (!meRes?.ok) {
+    console.error(`[AiBot] Invalid BOT_TOKEN or Telegram API unreachable: ${meRes?.description || "auth failed"}`);
+    process.exit(1);
+  }
+  await fetch(botApiUrl("deleteWebhook"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ drop_pending_updates: false }),
+  }).catch(() => {});
+
   console.log(
-    `Ai Telegram Bot polling started (${Object.keys(service.pack.manifest.expressions).length} expressions, ${Object.keys(service.pack.manifest.motions).length} animations, mode=${publicBase === "local://pack" ? "direct-local-upload" : "cdn-url"}).`,
+    `[AiBot] Ready as @${meRes.result.username} — ${Object.keys(service.pack.manifest.expressions).length} expressions, ${Object.keys(service.pack.manifest.motions).length} animations (${publicBase === "local://pack" ? "direct local upload + file_id cache" : "CDN mode"}). Send /start in Telegram!`,
   );
 
   let offset = 0;
   while (true) {
     try {
-      const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates`, {
+      const res = await fetch(botApiUrl("getUpdates"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ offset, timeout: 25 }),
@@ -270,8 +299,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           offset = upd.update_id + 1;
           await service.handleUpdate(upd);
         }
+      } else if (data && data.ok === false) {
+        console.error(`[AiBot] getUpdates warning: ${data.description || data.error_code}`);
+        await new Promise((r) => setTimeout(r, 3000));
       }
-    } catch {
+    } catch (err) {
+      console.error(`[AiBot] Network retry in 3s (${err.message})`);
       await new Promise((r) => setTimeout(r, 3000));
     }
   }
