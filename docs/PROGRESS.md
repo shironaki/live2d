@@ -52,3 +52,10 @@ No production PSD, .cmo3, .moc3, or finished app is claimed complete. The curren
 - Added `docs/BASE_MODEL_ADAPTATION.md` describing candidate intake, license checks, editable-source requirements, Cubism PSD re-import, and what can/cannot be reused.
 - No third-party model has been downloaded or modified. The Kudos list is a discovery index, not a blanket license grant; each creator's terms must be checked individually.
 - Next input needed for a concrete adaptation: a selected model download/package and its creator license. Prefer .cmo3 plus layered PSD.
+
+
+## PSD adaptation preparation (2026-11-23)
+- Verified Xethael Eotres BOOTH listing: free 1.71 MB layered PSD; creator explicitly permits editing/tracing/use and prohibits resale. Public redistribution of donor/derivative files is not expressly granted by the listing, so the source remains private pending permission.
+- Added read-only PSD layer inventory utility: `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency).
+- Added inspector unit tests and `docs/AI_ARTWORK_ADAPTATION.md` with Ai-specific layer map, overlap requirements, Cubism phases, and acceptance gates.
+- The actual candidate PSD has not yet been supplied or inspected. No donor artwork has been copied into this repository and no Cubism export is claimed.
