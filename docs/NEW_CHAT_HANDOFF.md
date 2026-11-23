@@ -117,11 +117,11 @@ Other candidate links and their limitations are documented in the candidate file
 
 ## 7. Current runtime and testing notes
 
-The runtime-core package version is **0.5.0**.
+The runtime-core package version is **0.6.0**.
 
 Verified test results executed on 2026-11-23:
-- `npm --prefix runtime-core test`: **56/56 passed** (blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Telegram Gate E media/fallback/rate-limit helpers, VTube Studio inspection/injection/range checks).
-- `python3 -m unittest discover -s tests -v`: **38/38 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, verified `artwork/source/ai_fullbody.psd` 92-layer binary/pixel/preview checks, model/expression/input manifests, motion manifest, rig spec).
+- `npm --prefix runtime-core test`: **62/62 passed** (PCM voice-envelope lip-sync detector, Cubism SDK host bridge with static portrait fallback, blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Gate E rendered Telegram pack + Bot service, and VTube Studio 16-parameter session runner).
+- `python3 -m unittest discover -s tests -v`: **41/41 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, verified `artwork/source/ai_fullbody.psd` 92-layer binary/pixel/preview checks, Telegram PNG/GIF pack & Windows/Android/Cubism-guide contract checks, model/expression/input manifests, motion manifest, rig spec).
 - `python3 tools/validate_artwork_manifest.py`, `validate_rig_spec.py`, `validate_motion_manifest.py`: **PASS**.
 - `python3 tools/preflight.py`: **0 manifest/schema errors**, `artwork/source/ai_reference.jpg` and `artwork/source/ai_fullbody.psd` verified present; exits `2` (`NOT EXPORT-READY`) solely because downstream Cubism Editor exports (`model/Ai.moc3`, `model/Ai.model3.json`, `model/Ai.physics3.json`) are pending.
 

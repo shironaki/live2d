@@ -2,27 +2,28 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Ai — Living Character · 92-Layer Live2D Rig & Runtime Preview</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ai — Living Character · 92-Layer Live2D Rig &amp; Runtime Studio</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="studio-shell">
     <!-- Left Control Panel -->
-    <aside class="panel">
+    <aside class="panel left-drawer" id="left-drawer">
       <div class="brand">
         <div class="brand-title">
           Ai · Living Character
-          <span class="badge">92 Layers</span>
+          <span class="badge">92 Layers · v0.6.0</span>
         </div>
         <div class="brand-sub">
-          Original 3000×5000 PSD rig preview driven live by <code>@ai-living-character/runtime-core@0.5.0</code>
+          Original 3000×5000 PSD rig studio driven live by <code>@ai-living-character/runtime-core@0.6.0</code>
         </div>
       </div>
 
       <section class="section">
         <div class="section-header">
           <span>Camera &amp; Matte</span>
+          <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">Telegram Pack (17)</button>
         </div>
         <div class="chip-grid" id="camera-chips">
           <button class="chip active" data-cam="portrait">Portrait</button>
@@ -38,16 +39,19 @@
 
       <section class="section">
         <div class="section-header">
-          <span>Interactive Tracking &amp; Speech</span>
+          <span>Tracking &amp; Live Audio Lip-Sync</span>
         </div>
         <div class="chip-grid">
           <button class="chip active" id="btn-pointer-track">Mouse Gaze: ON</button>
+          <button class="chip" id="btn-mic-sync">Mic Lip-Sync: OFF</button>
+          <button class="chip" id="btn-audio-file">Load Audio</button>
           <button class="chip" id="btn-talk-sim">Speech Demo: OFF</button>
-          <button class="chip" id="btn-blink-now">Trigger Blink</button>
+          <button class="chip" id="btn-blink-now">Blink</button>
         </div>
+        <input type="file" id="audio-file-input" accept="audio/*" hidden />
         <div class="slider-row">
           <div class="slider-label">
-            <span>Manual Mouth Open</span>
+            <span>Mouth / Voice Envelope</span>
             <span id="mouth-slider-val">0.00</span>
           </div>
           <input type="range" id="mouth-slider" min="0" max="1" step="0.01" value="0" />
@@ -91,10 +95,11 @@
         <div class="hud-pill" id="hud-expr">Expression: neutral · Motion: idle</div>
       </div>
       <canvas id="rig-canvas" width="1080" height="1800"></canvas>
+      <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
 
     <!-- Right Telemetry & Layer Tree Drawer -->
-    <aside class="panel right-drawer">
+    <aside class="panel right-drawer" id="right-drawer">
       <section class="section">
         <div class="section-header">
           <span>Live2D Parameter Telemetry (19)</span>
@@ -109,6 +114,28 @@
         <div class="group-tree" id="group-tree"></div>
       </section>
     </aside>
+  </div>
+
+  <!-- Mobile / Telegram Mini App Bottom Nav -->
+  <nav class="mobile-nav" id="mobile-nav">
+    <button class="chip active" data-mview="stage">Stage</button>
+    <button class="chip" data-mview="controls">Controls</button>
+    <button class="chip" data-mview="layers">92 Layers</button>
+    <button class="chip" data-mview="gallery">TG Pack</button>
+  </nav>
+
+  <!-- Rendered Telegram Media Pack Gallery Modal -->
+  <div class="modal-backdrop" id="gallery-modal">
+    <div class="modal-card">
+      <div class="section-header" style="font-size:13px;color:#fff;">
+        <span>Telegram Gate E Rendered Media Pack (11 PNG Portraits · 6 Motion GIFs)</span>
+        <button class="chip" id="btn-close-gallery">Close</button>
+      </div>
+      <div class="section-header"><span>Animated Reactions (GIF · 15 fps)</span></div>
+      <div class="media-grid" id="gallery-motions"></div>
+      <div class="section-header"><span>Expression Portraits (720×900 PNG)</span></div>
+      <div class="media-grid" id="gallery-expressions"></div>
+    </div>
   </div>
 
   <script type="module" src="./app.js"></script>

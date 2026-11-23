@@ -9,6 +9,8 @@ const PREVIEW_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const REPO_ROOT = resolve(PREVIEW_ROOT, "..");
 const RUNTIME_ROOT = resolve(REPO_ROOT, "runtime-core");
 const MODEL_ROOT = resolve(REPO_ROOT, "model");
+const RENDERS_ROOT = resolve(REPO_ROOT, "artwork/renders/telegram");
+const ARTWORK_SOURCE_ROOT = resolve(REPO_ROOT, "artwork/source");
 
 const PORT = Number(process.env.PORT || 4173);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -20,6 +22,7 @@ const MIME_TYPES = {
   ".mjs": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
+  ".gif": "image/gif",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
@@ -90,6 +93,10 @@ const server = createServer(async (req, res) => {
     let filePath = null;
     if (pathname.startsWith("/runtime-core/")) {
       filePath = safeJoin(RUNTIME_ROOT, pathname.slice("/runtime-core/".length));
+    } else if (pathname.startsWith("/renders/")) {
+      filePath = safeJoin(RENDERS_ROOT, pathname.slice("/renders/".length));
+    } else if (pathname === "/fallback-portrait.jpg") {
+      filePath = resolve(ARTWORK_SOURCE_ROOT, "ai_reference.jpg");
     } else {
       const target = pathname === "/" ? "/index.html" : pathname;
       filePath = safeJoin(PREVIEW_ROOT, target);

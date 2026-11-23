@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "pluginName": "Ai Living Character Bridge",
+  "pluginDeveloper": "shironaki",
+  "endpoint": "ws://127.0.0.1:8001",
+  "standardMapping": {
+    "ParamAngleX": "FaceAngleX",
+    "ParamAngleY": "FaceAngleY",
+    "ParamAngleZ": "FaceAngleZ",
+    "ParamEyeLOpen": "EyeOpenLeft",
+    "ParamEyeROpen": "EyeOpenRight",
+    "ParamEyeBallX": "EyeRightX",
+    "ParamEyeBallY": "EyeRightY",
+    "ParamBrowLY": "Brows",
+    "ParamMouthForm": "MouthSmile",
+    "ParamMouthOpenY": "MouthOpen"
+  },
+  "customParameters": [
+    { "name": "AiBodyAngleX", "source": "ParamBodyAngleX", "min": -10, "max": 10, "defaultValue": 0, "explanation": "Ai body yaw" },
+    { "name": "AiBreath", "source": "ParamBreath", "min": 0, "max": 1, "defaultValue": 0, "explanation": "Ai breathing cycle" },
+    { "name": "AiHairFront", "source": "ParamHairFront", "min": -1, "max": 1, "defaultValue": 0, "explanation": "Ai bangs sway" },
+    { "name": "AiHairSideL", "source": "ParamHairSideL", "min": -1, "max": 1, "defaultValue": 0, "explanation": "Ai left hair sway" },
+    { "name": "AiHairSideR", "source": "ParamHairSideR", "min": -1, "max": 1, "defaultValue": 0, "explanation": "Ai right hair sway" },
+    { "name": "AiJacket", "source": "ParamJacket", "min": -1, "max": 1, "defaultValue": 0, "explanation": "Ai leather jacket sway" }
+  ]
+}

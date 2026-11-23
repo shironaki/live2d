@@ -1,4 +1,7 @@
-import { createCharacterRuntime } from "/runtime-core/src/index.js";
+import {
+  createAudioLipSyncDetector,
+  createCharacterRuntime,
+} from "/runtime-core/src/index.js";
 
 const CAMERAS = {
   portrait: { cx: 540, cy: 430, scale: 2.35 },
@@ -21,6 +24,16 @@ const BODY_SWAY_GROUPS = new Set([
   "10_LowerBody",
 ]);
 
+// Telegram Mini App integration when embedded inside Telegram WebApp
+if (window.Telegram?.WebApp) {
+  try {
+    window.Telegram.WebApp.ready();
+    window.Telegram.WebApp.expand();
+  } catch {
+    // Ignore outside Telegram client
+  }
+}
+
 async function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -34,26 +47,37 @@ async function init() {
   const hudStatus = document.getElementById("hud-status");
   const hudExpr = document.getElementById("hud-expr");
   const canvas = document.getElementById("rig-canvas");
+  const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d");
 
-  const [rigBundle, modelBundle] = await Promise.all([
-    fetch("./assets/rig_bundle.json").then((r) => r.json()),
-    fetch("/api/model-bundle").then((r) => r.json()),
-  ]);
+  let rigBundle;
+  let modelBundle;
+  let loadedLayers;
 
-  // Load all 92 layer PNGs concurrently
-  const loadedLayers = await Promise.all(
-    rigBundle.layers.map(async (layer) => {
-      const img = await loadImage(`./assets/${layer.file}`);
-      return {
-        ...layer,
-        img,
-        visible: layer.group !== "00_Guides",
-      };
-    }),
-  );
+  try {
+    [rigBundle, modelBundle] = await Promise.all([
+      fetch("./assets/rig_bundle.json").then((r) => r.json()),
+      fetch("/api/model-bundle").then((r) => r.json()),
+    ]);
 
-  // Instantiate our actual @ai-living-character/runtime-core@0.5.0 engine!
+    loadedLayers = await Promise.all(
+      rigBundle.layers.map(async (layer) => {
+        const img = await loadImage(`./assets/${layer.file}`);
+        return {
+          ...layer,
+          img,
+          visible: layer.group !== "00_Guides",
+        };
+      }),
+    );
+  } catch (err) {
+    // Requirement #6: Clean fallback to approved static portrait if model load fails
+    canvas.hidden = true;
+    fallbackPortrait.hidden = false;
+    hudStatus.textContent = `Fallback Portrait Active (${err.message})`;
+    return;
+  }
+
   const runtime = createCharacterRuntime({
     contract: modelBundle.contract,
     parameterDefinitions: modelBundle.parameterDefinitions,
@@ -65,6 +89,44 @@ async function init() {
 
   runtime.setIdleMotion("idle");
   runtime.setExpression("neutral", { fadeMs: 0 });
+
+  const lipSyncDetector = createAudioLipSyncDetector({
+    noiseFloor: 0.016,
+    ceiling: 0.22,
+    attackMs: 32,
+    releaseMs: 115,
+  });
+
+  let audioCtx = null;
+  let analyser = null;
+  let pcmBuffer = null;
+  let micStream = null;
+  let activeAudioElement = null;
+
+  function ensureAudioAnalyser() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+      pcmBuffer = new Float32Array(analyser.fftSize);
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    return analyser;
+  }
+
+  function stopMicCapture() {
+    if (micStream) {
+      for (const track of micStream.getTracks()) track.stop();
+      micStream = null;
+    }
+    lipSyncDetector.reset();
+    const btnMic = document.getElementById("btn-mic-sync");
+    btnMic.classList.remove("active");
+    btnMic.textContent = "Mic Lip-Sync: OFF";
+  }
 
   let currentCamera = { ...CAMERAS.portrait };
   let targetCamera = { ...CAMERAS.portrait };
@@ -124,6 +186,56 @@ async function init() {
     pointerTracking = !pointerTracking;
     btnPointer.classList.toggle("active", pointerTracking);
     btnPointer.textContent = `Mouse Gaze: ${pointerTracking ? "ON" : "OFF"}`;
+  });
+
+  // Live Microphone Lip-Sync (permission requested strictly on explicit click)
+  const btnMic = document.getElementById("btn-mic-sync");
+  btnMic.addEventListener("click", async () => {
+    if (micStream) {
+      stopMicCapture();
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true },
+        video: false,
+      });
+      const an = ensureAudioAnalyser();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      src.connect(an);
+      btnMic.classList.add("active");
+      btnMic.textContent = "Mic Lip-Sync: LIVE";
+    } catch {
+      hudStatus.textContent = "Microphone permission denied or unavailable";
+    }
+  });
+
+  // Audio file lip-sync
+  const audioInput = document.getElementById("audio-file-input");
+  document.getElementById("btn-audio-file").addEventListener("click", () => {
+    audioInput.click();
+  });
+  audioInput.addEventListener("change", () => {
+    const file = audioInput.files?.[0];
+    if (!file) return;
+    if (activeAudioElement) {
+      activeAudioElement.pause();
+    }
+    const url = URL.createObjectURL(file);
+    const audio = new Audio(url);
+    const an = ensureAudioAnalyser();
+    const src = audioCtx.createMediaElementSource(audio);
+    src.connect(an);
+    an.connect(audioCtx.destination);
+    activeAudioElement = audio;
+    audio.play();
+  });
+
+  // Lifecycle safety: release mic immediately when page is backgrounded
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && micStream) {
+      stopMicCapture();
+    }
   });
 
   const btnTalk = document.getElementById("btn-talk-sim");
@@ -284,27 +396,94 @@ async function init() {
     }
   });
 
-  hudStatus.textContent = `92/92 PSD Layers Ready · 3000×5000 Source · Runtime v0.5.0`;
+  // Mobile bottom navigation + Telegram Media Pack Gallery Modal
+  const leftDrawer = document.getElementById("left-drawer");
+  const rightDrawer = document.getElementById("right-drawer");
+  const galleryModal = document.getElementById("gallery-modal");
+  let galleryLoaded = false;
 
-  // Render & kinematics loop
+  async function openGalleryModal() {
+    galleryModal.classList.add("open");
+    if (galleryLoaded) return;
+    try {
+      const pack = await fetch("/renders/manifest.json").then((r) => r.json());
+      const motGrid = document.getElementById("gallery-motions");
+      const expGrid = document.getElementById("gallery-expressions");
+
+      for (const [id, info] of Object.entries(pack.motions)) {
+        const card = document.createElement("div");
+        card.className = "media-item";
+        card.innerHTML = `
+          <img src="/renders/${info.file}" alt="${id}" loading="lazy" />
+          <div class="media-caption"><span>▶ ${id}.gif</span><span>${Math.round(info.sizeBytes / 1024)} KB</span></div>
+        `;
+        motGrid.appendChild(card);
+      }
+
+      for (const [name, info] of Object.entries(pack.expressions)) {
+        const card = document.createElement("div");
+        card.className = "media-item";
+        card.innerHTML = `
+          <img src="/renders/${info.file}" alt="${name}" loading="lazy" />
+          <div class="media-caption"><span>${name}.png</span><span>${Math.round(info.sizeBytes / 1024)} KB</span></div>
+        `;
+        expGrid.appendChild(card);
+      }
+      galleryLoaded = true;
+    } catch {
+      // Ignore if renders not built
+    }
+  }
+
+  document.getElementById("btn-open-gallery").addEventListener("click", openGalleryModal);
+  document.getElementById("btn-close-gallery").addEventListener("click", () => {
+    galleryModal.classList.remove("open");
+  });
+
+  document.getElementById("mobile-nav").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-mview]");
+    if (!btn) return;
+    for (const b of e.currentTarget.querySelectorAll("button")) b.classList.remove("active");
+    btn.classList.add("active");
+    const view = btn.dataset.mview;
+    leftDrawer.classList.toggle("mobile-open", view === "controls");
+    rightDrawer.classList.toggle("mobile-open", view === "layers");
+    if (view === "gallery") openGalleryModal();
+    else galleryModal.classList.remove("open");
+  });
+
+  hudStatus.textContent = `92/92 PSD Layers Ready · 3000×5000 Source · Runtime v0.6.0`;
+
   let lastTime = performance.now();
   const [headPx, headPy] = rigBundle.pivots.head;
   const [bodyPx, bodyPy] = rigBundle.pivots.body;
 
   function renderFrame(now) {
+    // Throttle rendering when tab is hidden
+    if (document.hidden) {
+      setTimeout(() => requestAnimationFrame(renderFrame), 250);
+      return;
+    }
+
     const dt = Math.min(50, Math.max(1, now - lastTime));
     lastTime = now;
 
-    // Smooth camera interpolation
     const camAlpha = 1 - Math.exp(-dt * 0.012);
     currentCamera.cx += (targetCamera.cx - currentCamera.cx) * camAlpha;
     currentCamera.cy += (targetCamera.cy - currentCamera.cy) * camAlpha;
     currentCamera.scale += (targetCamera.scale - currentCamera.scale) * camAlpha;
 
+    let liveAudioEnvelope = 0;
+    if (analyser && (micStream || (activeAudioElement && !activeAudioElement.paused))) {
+      analyser.getFloatTimeDomainData(pcmBuffer);
+      liveAudioEnvelope = lipSyncDetector.updateFromSamples(pcmBuffer, dt);
+      mouthSliderVal.textContent = liveAudioEnvelope.toFixed(2);
+    }
+
     const speechWave = talkDemo
       ? Math.max(0, 0.48 + 0.42 * Math.sin(now * 0.014) * Math.cos(now * 0.0063))
       : 0;
-    const mouthOpenInput = Math.max(manualMouthOpen, speechWave);
+    const mouthOpenInput = Math.max(manualMouthOpen, speechWave, liveAudioEnvelope);
 
     const inputs = {};
     if (pointerTracking) {
@@ -324,7 +503,6 @@ async function init() {
     const status = runtime.getStatus();
     hudExpr.textContent = `Expression: ${status.expression || "neutral"} · Motion: ${status.motion || "idle"}`;
 
-    // Update parameter telemetry UI
     for (const [id, entry] of paramDom.entries()) {
       const val = frame[id] ?? entry.def.default;
       const pct = ((val - entry.def.min) / (entry.def.max - entry.def.min)) * 100;
@@ -332,11 +510,9 @@ async function init() {
       entry.val.textContent = val.toFixed(2);
     }
 
-    // Clear stage
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Apply camera transform
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(currentCamera.scale, currentCamera.scale);
@@ -370,19 +546,16 @@ async function init() {
       const id = layer.id;
       const group = layer.group;
 
-      // Ambient effects gentle float
       if (group === "11_Effects") {
         dy += Math.sin(now * 0.002 + layer.x * 0.02) * 3.0;
         dx += Math.cos(now * 0.0015 + layer.y * 0.01) * 2.0;
       }
 
-      // BackHair secondary physics
       if (group === "01_BackHair") {
         dx += headYawX * 0.45 + (id.includes("Left") ? hairSideL * 5.0 : id.includes("Right") ? hairSideR * 5.0 : (hairSideL + hairSideR) * 2.2);
         dy += breathY * 0.6;
       }
 
-      // Body / Outfit / LowerBody sway & breathing
       if (BODY_SWAY_GROUPS.has(group)) {
         const isLower = group === "10_LowerBody" || id.includes("Leg") || id.includes("Foot") || id === "Body_LowerBody";
         if (!isLower) {
@@ -398,7 +571,6 @@ async function init() {
         }
       }
 
-      // Head-attached layers
       const isHeadLayer = HEAD_GROUPS.has(group);
       ctx.save();
       if (isHeadLayer) {
@@ -411,7 +583,6 @@ async function init() {
         ctx.translate(-bodyPx, -bodyPy);
       }
 
-      // Per-organ facial rig deformations
       if (group === "04_Eyes_L" || group === "05_Eyes_R") {
         const open = group === "04_Eyes_L" ? eyeLOpen : eyeROpen;
         const closed = 1 - Math.max(0, Math.min(1, open));
@@ -431,16 +602,16 @@ async function init() {
         }
       } else if (group === "06_Brows") {
         const browVal = id === "Brow_L" ? (frame.ParamBrowLY ?? 0) : (frame.ParamBrowRY ?? 0);
-        dy += -browVal * 3.5;
+        dy += -browVal * 5.0;
       } else if (group === "07_Mouth") {
         if (id === "Mouth_UpperLip") {
-          dy += -mouthOpen * 3.0;
+          dy += -mouthOpen * 4.5;
         } else if (id === "Mouth_LowerLip") {
-          dy += mouthOpen * 4.6;
+          dy += mouthOpen * 7.0;
         } else if (id === "Mouth_Corner_L" || id === "Mouth_Corner_R") {
-          dy += -mouthForm * 1.7 + mouthOpen * 1.4;
+          dy += -mouthForm * 2.4 + mouthOpen * 1.6;
         } else if (id === "Mouth_Tongue") {
-          dy += mouthOpen * 1.6;
+          dy += mouthOpen * 1.9;
         }
       } else if (group === "08_FrontHair") {
         if (id.startsWith("Bangs_")) {

@@ -22,3 +22,10 @@ export {
   buildTelegramReactionWithFallback,
   classifyTelegramApiError,
 } from "./telegram-media.js";
+export {
+  computeRmsEnvelope,
+  createAudioLipSyncDetector,
+} from "./audio-envelope.js";
+export {
+  createCubismSdkHostAdapter,
+} from "./cubism-host-bridge.js";
