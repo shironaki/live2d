@@ -1,0 +1,834 @@
+{
+  "canvas": {
+    "width": 1080,
+    "height": 1800,
+    "sourceWidth": 3000,
+    "sourceHeight": 5000,
+    "scale": 0.36
+  },
+  "pivots": {
+    "head": [
+      540,
+      305
+    ],
+    "body": [
+      540,
+      619
+    ],
+    "eyeL": [
+      570,
+      242
+    ],
+    "eyeR": [
+      507,
+      243
+    ],
+    "mouth": [
+      540,
+      282
+    ]
+  },
+  "layers": [
+    {
+      "id": "BackHair_LeftTips",
+      "group": "01_BackHair",
+      "x": 528,
+      "y": 589,
+      "w": 319,
+      "h": 382,
+      "file": "layers/BackHair_LeftTips.png"
+    },
+    {
+      "id": "BackHair_RightTips",
+      "group": "01_BackHair",
+      "x": 204,
+      "y": 589,
+      "w": 348,
+      "h": 397,
+      "file": "layers/BackHair_RightTips.png"
+    },
+    {
+      "id": "BackHair_Main",
+      "group": "01_BackHair",
+      "x": 210,
+      "y": 102,
+      "w": 621,
+      "h": 751,
+      "file": "layers/BackHair_Main.png"
+    },
+    {
+      "id": "BackHair_Shadow",
+      "group": "01_BackHair",
+      "x": 446,
+      "y": 255,
+      "w": 189,
+      "h": 167,
+      "file": "layers/BackHair_Shadow.png"
+    },
+    {
+      "id": "Body_LowerBody",
+      "group": "02_Body",
+      "x": 446,
+      "y": 624,
+      "w": 188,
+      "h": 159,
+      "file": "layers/Body_LowerBody.png"
+    },
+    {
+      "id": "Body_Foot_L",
+      "group": "02_Body",
+      "x": 568,
+      "y": 1389,
+      "w": 30,
+      "h": 210,
+      "file": "layers/Body_Foot_L.png"
+    },
+    {
+      "id": "Body_Foot_R",
+      "group": "02_Body",
+      "x": 462,
+      "y": 1389,
+      "w": 30,
+      "h": 210,
+      "file": "layers/Body_Foot_R.png"
+    },
+    {
+      "id": "Body_Leg_L",
+      "group": "02_Body",
+      "x": 560,
+      "y": 751,
+      "w": 60,
+      "h": 665,
+      "file": "layers/Body_Leg_L.png"
+    },
+    {
+      "id": "Body_Leg_R",
+      "group": "02_Body",
+      "x": 461,
+      "y": 751,
+      "w": 60,
+      "h": 665,
+      "file": "layers/Body_Leg_R.png"
+    },
+    {
+      "id": "Body_Neck",
+      "group": "02_Body",
+      "x": 505,
+      "y": 273,
+      "w": 70,
+      "h": 88,
+      "file": "layers/Body_Neck.png"
+    },
+    {
+      "id": "Body_UpperArm_L",
+      "group": "02_Body",
+      "x": 633,
+      "y": 393,
+      "w": 89,
+      "h": 222,
+      "file": "layers/Body_UpperArm_L.png"
+    },
+    {
+      "id": "Body_UpperArm_R",
+      "group": "02_Body",
+      "x": 359,
+      "y": 393,
+      "w": 89,
+      "h": 222,
+      "file": "layers/Body_UpperArm_R.png"
+    },
+    {
+      "id": "Body_Forearm_L",
+      "group": "02_Body",
+      "x": 687,
+      "y": 581,
+      "w": 78,
+      "h": 244,
+      "file": "layers/Body_Forearm_L.png"
+    },
+    {
+      "id": "Body_Forearm_R",
+      "group": "02_Body",
+      "x": 315,
+      "y": 581,
+      "w": 78,
+      "h": 244,
+      "file": "layers/Body_Forearm_R.png"
+    },
+    {
+      "id": "Body_Torso",
+      "group": "02_Body",
+      "x": 415,
+      "y": 335,
+      "w": 249,
+      "h": 330,
+      "file": "layers/Body_Torso.png"
+    },
+    {
+      "id": "Body_Shoulder_L",
+      "group": "02_Body",
+      "x": 594,
+      "y": 331,
+      "w": 94,
+      "h": 98,
+      "file": "layers/Body_Shoulder_L.png"
+    },
+    {
+      "id": "Body_Shoulder_R",
+      "group": "02_Body",
+      "x": 390,
+      "y": 331,
+      "w": 95,
+      "h": 98,
+      "file": "layers/Body_Shoulder_R.png"
+    },
+    {
+      "id": "Body_Hand_L",
+      "group": "02_Body",
+      "x": 721,
+      "y": 790,
+      "w": 86,
+      "h": 118,
+      "file": "layers/Body_Hand_L.png"
+    },
+    {
+      "id": "Body_Hand_R",
+      "group": "02_Body",
+      "x": 268,
+      "y": 786,
+      "w": 84,
+      "h": 118,
+      "file": "layers/Body_Hand_R.png"
+    },
+    {
+      "id": "Lower_Skirt_Back",
+      "group": "10_LowerBody",
+      "x": 380,
+      "y": 660,
+      "w": 321,
+      "h": 150,
+      "file": "layers/Lower_Skirt_Back.png"
+    },
+    {
+      "id": "Lower_Stocking_L",
+      "group": "10_LowerBody",
+      "x": 535,
+      "y": 711,
+      "w": 148,
+      "h": 703,
+      "file": "layers/Lower_Stocking_L.png"
+    },
+    {
+      "id": "Lower_Stocking_R",
+      "group": "10_LowerBody",
+      "x": 401,
+      "y": 711,
+      "w": 147,
+      "h": 701,
+      "file": "layers/Lower_Stocking_R.png"
+    },
+    {
+      "id": "Lower_Straps",
+      "group": "10_LowerBody",
+      "x": 414,
+      "y": 786,
+      "w": 125,
+      "h": 95,
+      "file": "layers/Lower_Straps.png"
+    },
+    {
+      "id": "Lower_Boot_L",
+      "group": "10_LowerBody",
+      "x": 531,
+      "y": 1388,
+      "w": 83,
+      "h": 278,
+      "file": "layers/Lower_Boot_L.png"
+    },
+    {
+      "id": "Lower_Boot_R",
+      "group": "10_LowerBody",
+      "x": 430,
+      "y": 1383,
+      "w": 101,
+      "h": 282,
+      "file": "layers/Lower_Boot_R.png"
+    },
+    {
+      "id": "Lower_Skirt_Front",
+      "group": "10_LowerBody",
+      "x": 359,
+      "y": 596,
+      "w": 363,
+      "h": 210,
+      "file": "layers/Lower_Skirt_Front.png"
+    },
+    {
+      "id": "Lower_Belt",
+      "group": "10_LowerBody",
+      "x": 422,
+      "y": 604,
+      "w": 238,
+      "h": 58,
+      "file": "layers/Lower_Belt.png"
+    },
+    {
+      "id": "Lower_Chain",
+      "group": "10_LowerBody",
+      "x": 512,
+      "y": 638,
+      "w": 150,
+      "h": 99,
+      "file": "layers/Lower_Chain.png"
+    },
+    {
+      "id": "Jacket_Back",
+      "group": "09_Outfit",
+      "x": 341,
+      "y": 408,
+      "w": 398,
+      "h": 336,
+      "file": "layers/Jacket_Back.png"
+    },
+    {
+      "id": "Top_Burgundy",
+      "group": "09_Outfit",
+      "x": 395,
+      "y": 381,
+      "w": 289,
+      "h": 170,
+      "file": "layers/Top_Burgundy.png"
+    },
+    {
+      "id": "Choker_Band",
+      "group": "09_Outfit",
+      "x": 510,
+      "y": 303,
+      "w": 59,
+      "h": 24,
+      "file": "layers/Choker_Band.png"
+    },
+    {
+      "id": "Choker_Ring",
+      "group": "09_Outfit",
+      "x": 528,
+      "y": 317,
+      "w": 23,
+      "h": 29,
+      "file": "layers/Choker_Ring.png"
+    },
+    {
+      "id": "Jacket_Sleeve_L",
+      "group": "09_Outfit",
+      "x": 670,
+      "y": 421,
+      "w": 129,
+      "h": 418,
+      "file": "layers/Jacket_Sleeve_L.png"
+    },
+    {
+      "id": "Jacket_Sleeve_R",
+      "group": "09_Outfit",
+      "x": 273,
+      "y": 421,
+      "w": 139,
+      "h": 410,
+      "file": "layers/Jacket_Sleeve_R.png"
+    },
+    {
+      "id": "Jacket_Panel_L",
+      "group": "09_Outfit",
+      "x": 595,
+      "y": 472,
+      "w": 152,
+      "h": 301,
+      "file": "layers/Jacket_Panel_L.png"
+    },
+    {
+      "id": "Jacket_Panel_R",
+      "group": "09_Outfit",
+      "x": 330,
+      "y": 472,
+      "w": 153,
+      "h": 301,
+      "file": "layers/Jacket_Panel_R.png"
+    },
+    {
+      "id": "Jacket_Lapel_L",
+      "group": "09_Outfit",
+      "x": 595,
+      "y": 411,
+      "w": 150,
+      "h": 177,
+      "file": "layers/Jacket_Lapel_L.png"
+    },
+    {
+      "id": "Jacket_Lapel_R",
+      "group": "09_Outfit",
+      "x": 333,
+      "y": 406,
+      "w": 150,
+      "h": 177,
+      "file": "layers/Jacket_Lapel_R.png"
+    },
+    {
+      "id": "Jacket_Seams",
+      "group": "09_Outfit",
+      "x": 351,
+      "y": 483,
+      "w": 374,
+      "h": 237,
+      "file": "layers/Jacket_Seams.png"
+    },
+    {
+      "id": "Jacket_Hardware",
+      "group": "09_Outfit",
+      "x": 351,
+      "y": 458,
+      "w": 366,
+      "h": 68,
+      "file": "layers/Jacket_Hardware.png"
+    },
+    {
+      "id": "Face_Ear_L",
+      "group": "03_Face",
+      "x": 591,
+      "y": 228,
+      "w": 22,
+      "h": 35,
+      "file": "layers/Face_Ear_L.png"
+    },
+    {
+      "id": "Face_Ear_R",
+      "group": "03_Face",
+      "x": 467,
+      "y": 228,
+      "w": 22,
+      "h": 35,
+      "file": "layers/Face_Ear_R.png"
+    },
+    {
+      "id": "Face_Base",
+      "group": "03_Face",
+      "x": 476,
+      "y": 153,
+      "w": 128,
+      "h": 154,
+      "file": "layers/Face_Base.png"
+    },
+    {
+      "id": "Face_Blush_L",
+      "group": "03_Face",
+      "x": 548,
+      "y": 249,
+      "w": 56,
+      "h": 38,
+      "file": "layers/Face_Blush_L.png"
+    },
+    {
+      "id": "Face_Blush_R",
+      "group": "03_Face",
+      "x": 477,
+      "y": 249,
+      "w": 56,
+      "h": 38,
+      "file": "layers/Face_Blush_R.png"
+    },
+    {
+      "id": "Face_NoseShade",
+      "group": "03_Face",
+      "x": 536,
+      "y": 253,
+      "w": 7,
+      "h": 18,
+      "file": "layers/Face_NoseShade.png"
+    },
+    {
+      "id": "Face_Shadow",
+      "group": "03_Face",
+      "x": 477,
+      "y": 155,
+      "w": 126,
+      "h": 68,
+      "file": "layers/Face_Shadow.png"
+    },
+    {
+      "id": "EyeL_Sclera",
+      "group": "04_Eyes_L",
+      "x": 554,
+      "y": 234,
+      "w": 33,
+      "h": 16,
+      "file": "layers/EyeL_Sclera.png"
+    },
+    {
+      "id": "EyeL_Iris",
+      "group": "04_Eyes_L",
+      "x": 561,
+      "y": 234,
+      "w": 17,
+      "h": 16,
+      "file": "layers/EyeL_Iris.png"
+    },
+    {
+      "id": "EyeL_Pupil",
+      "group": "04_Eyes_L",
+      "x": 563,
+      "y": 234,
+      "w": 12,
+      "h": 14,
+      "file": "layers/EyeL_Pupil.png"
+    },
+    {
+      "id": "EyeL_Highlight_Secondary",
+      "group": "04_Eyes_L",
+      "x": 568,
+      "y": 243,
+      "w": 6,
+      "h": 4,
+      "file": "layers/EyeL_Highlight_Secondary.png"
+    },
+    {
+      "id": "EyeL_Highlight_Main",
+      "group": "04_Eyes_L",
+      "x": 563,
+      "y": 236,
+      "w": 6,
+      "h": 5,
+      "file": "layers/EyeL_Highlight_Main.png"
+    },
+    {
+      "id": "EyeL_Lid_Lower",
+      "group": "04_Eyes_L",
+      "x": 547,
+      "y": 243,
+      "w": 47,
+      "h": 25,
+      "file": "layers/EyeL_Lid_Lower.png"
+    },
+    {
+      "id": "EyeL_Lid_Upper",
+      "group": "04_Eyes_L",
+      "x": 545,
+      "y": 216,
+      "w": 50,
+      "h": 28,
+      "file": "layers/EyeL_Lid_Upper.png"
+    },
+    {
+      "id": "EyeL_Lashes_Lower",
+      "group": "04_Eyes_L",
+      "x": 561,
+      "y": 246,
+      "w": 23,
+      "h": 5,
+      "file": "layers/EyeL_Lashes_Lower.png"
+    },
+    {
+      "id": "EyeL_Lashes_Upper",
+      "group": "04_Eyes_L",
+      "x": 554,
+      "y": 231,
+      "w": 39,
+      "h": 13,
+      "file": "layers/EyeL_Lashes_Upper.png"
+    },
+    {
+      "id": "EyeR_Sclera",
+      "group": "05_Eyes_R",
+      "x": 490,
+      "y": 235,
+      "w": 33,
+      "h": 16,
+      "file": "layers/EyeR_Sclera.png"
+    },
+    {
+      "id": "EyeR_Iris",
+      "group": "05_Eyes_R",
+      "x": 499,
+      "y": 235,
+      "w": 17,
+      "h": 16,
+      "file": "layers/EyeR_Iris.png"
+    },
+    {
+      "id": "EyeR_Pupil",
+      "group": "05_Eyes_R",
+      "x": 501,
+      "y": 235,
+      "w": 12,
+      "h": 14,
+      "file": "layers/EyeR_Pupil.png"
+    },
+    {
+      "id": "EyeR_Highlight_Secondary",
+      "group": "05_Eyes_R",
+      "x": 506,
+      "y": 244,
+      "w": 6,
+      "h": 4,
+      "file": "layers/EyeR_Highlight_Secondary.png"
+    },
+    {
+      "id": "EyeR_Highlight_Main",
+      "group": "05_Eyes_R",
+      "x": 501,
+      "y": 237,
+      "w": 6,
+      "h": 5,
+      "file": "layers/EyeR_Highlight_Main.png"
+    },
+    {
+      "id": "EyeR_Lid_Lower",
+      "group": "05_Eyes_R",
+      "x": 483,
+      "y": 244,
+      "w": 47,
+      "h": 25,
+      "file": "layers/EyeR_Lid_Lower.png"
+    },
+    {
+      "id": "EyeR_Lid_Upper",
+      "group": "05_Eyes_R",
+      "x": 482,
+      "y": 217,
+      "w": 50,
+      "h": 28,
+      "file": "layers/EyeR_Lid_Upper.png"
+    },
+    {
+      "id": "EyeR_Lashes_Lower",
+      "group": "05_Eyes_R",
+      "x": 493,
+      "y": 247,
+      "w": 23,
+      "h": 5,
+      "file": "layers/EyeR_Lashes_Lower.png"
+    },
+    {
+      "id": "EyeR_Lashes_Upper",
+      "group": "05_Eyes_R",
+      "x": 485,
+      "y": 232,
+      "w": 39,
+      "h": 13,
+      "file": "layers/EyeR_Lashes_Upper.png"
+    },
+    {
+      "id": "Brow_L",
+      "group": "06_Brows",
+      "x": 553,
+      "y": 214,
+      "w": 35,
+      "h": 5,
+      "file": "layers/Brow_L.png"
+    },
+    {
+      "id": "Brow_R",
+      "group": "06_Brows",
+      "x": 489,
+      "y": 215,
+      "w": 35,
+      "h": 5,
+      "file": "layers/Brow_R.png"
+    },
+    {
+      "id": "Mouth_Cavity",
+      "group": "07_Mouth",
+      "x": 530,
+      "y": 276,
+      "w": 21,
+      "h": 15,
+      "file": "layers/Mouth_Cavity.png"
+    },
+    {
+      "id": "Mouth_Tongue",
+      "group": "07_Mouth",
+      "x": 532,
+      "y": 282,
+      "w": 16,
+      "h": 8,
+      "file": "layers/Mouth_Tongue.png"
+    },
+    {
+      "id": "Mouth_Teeth",
+      "group": "07_Mouth",
+      "x": 532,
+      "y": 276,
+      "w": 15,
+      "h": 4,
+      "file": "layers/Mouth_Teeth.png"
+    },
+    {
+      "id": "Mouth_LowerLip",
+      "group": "07_Mouth",
+      "x": 521,
+      "y": 281,
+      "w": 39,
+      "h": 14,
+      "file": "layers/Mouth_LowerLip.png"
+    },
+    {
+      "id": "Mouth_UpperLip",
+      "group": "07_Mouth",
+      "x": 521,
+      "y": 270,
+      "w": 39,
+      "h": 14,
+      "file": "layers/Mouth_UpperLip.png"
+    },
+    {
+      "id": "Mouth_Corner_L",
+      "group": "07_Mouth",
+      "x": 549,
+      "y": 280,
+      "w": 4,
+      "h": 3,
+      "file": "layers/Mouth_Corner_L.png"
+    },
+    {
+      "id": "Mouth_Corner_R",
+      "group": "07_Mouth",
+      "x": 528,
+      "y": 280,
+      "w": 4,
+      "h": 3,
+      "file": "layers/Mouth_Corner_R.png"
+    },
+    {
+      "id": "HairStray_Left",
+      "group": "08_FrontHair",
+      "x": 611,
+      "y": 155,
+      "w": 94,
+      "h": 250,
+      "file": "layers/HairStray_Left.png"
+    },
+    {
+      "id": "HairStray_Right",
+      "group": "08_FrontHair",
+      "x": 354,
+      "y": 173,
+      "w": 107,
+      "h": 232,
+      "file": "layers/HairStray_Right.png"
+    },
+    {
+      "id": "FaceLock_Left_Lower",
+      "group": "08_FrontHair",
+      "x": 587,
+      "y": 321,
+      "w": 97,
+      "h": 135,
+      "file": "layers/FaceLock_Left_Lower.png"
+    },
+    {
+      "id": "FaceLock_Right_Lower",
+      "group": "08_FrontHair",
+      "x": 407,
+      "y": 321,
+      "w": 95,
+      "h": 135,
+      "file": "layers/FaceLock_Right_Lower.png"
+    },
+    {
+      "id": "FaceLock_Left_Upper",
+      "group": "08_FrontHair",
+      "x": 577,
+      "y": 166,
+      "w": 60,
+      "h": 181,
+      "file": "layers/FaceLock_Left_Upper.png"
+    },
+    {
+      "id": "FaceLock_Right_Upper",
+      "group": "08_FrontHair",
+      "x": 444,
+      "y": 166,
+      "w": 55,
+      "h": 180,
+      "file": "layers/FaceLock_Right_Upper.png"
+    },
+    {
+      "id": "Bangs_Left_02",
+      "group": "08_FrontHair",
+      "x": 572,
+      "y": 118,
+      "w": 31,
+      "h": 115,
+      "file": "layers/Bangs_Left_02.png"
+    },
+    {
+      "id": "Bangs_Right_02",
+      "group": "08_FrontHair",
+      "x": 469,
+      "y": 118,
+      "w": 30,
+      "h": 120,
+      "file": "layers/Bangs_Right_02.png"
+    },
+    {
+      "id": "Bangs_Left_01",
+      "group": "08_FrontHair",
+      "x": 554,
+      "y": 112,
+      "w": 26,
+      "h": 122,
+      "file": "layers/Bangs_Left_01.png"
+    },
+    {
+      "id": "Bangs_Right_01",
+      "group": "08_FrontHair",
+      "x": 491,
+      "y": 112,
+      "w": 27,
+      "h": 125,
+      "file": "layers/Bangs_Right_01.png"
+    },
+    {
+      "id": "Bangs_Center_02",
+      "group": "08_FrontHair",
+      "x": 535,
+      "y": 108,
+      "w": 26,
+      "h": 128,
+      "file": "layers/Bangs_Center_02.png"
+    },
+    {
+      "id": "Bangs_Center_01",
+      "group": "08_FrontHair",
+      "x": 512,
+      "y": 108,
+      "w": 31,
+      "h": 130,
+      "file": "layers/Bangs_Center_01.png"
+    },
+    {
+      "id": "Effect_RedGlow",
+      "group": "11_Effects",
+      "x": 202,
+      "y": 75,
+      "w": 678,
+      "h": 1644,
+      "file": "layers/Effect_RedGlow.png"
+    },
+    {
+      "id": "Effect_Particles",
+      "group": "11_Effects",
+      "x": 201,
+      "y": 175,
+      "w": 672,
+      "h": 1272,
+      "file": "layers/Effect_Particles.png"
+    },
+    {
+      "id": "Effect_Butterflies",
+      "group": "11_Effects",
+      "x": 217,
+      "y": 225,
+      "w": 630,
+      "h": 579,
+      "file": "layers/Effect_Butterflies.png"
+    }
+  ]
+}

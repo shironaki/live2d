@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ai — Living Character · 92-Layer Live2D Rig & Runtime Preview</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Left Control Panel -->
+    <aside class="panel">
+      <div class="brand">
+        <div class="brand-title">
+          Ai · Living Character
+          <span class="badge">92 Layers</span>
+        </div>
+        <div class="brand-sub">
+          Original 3000×5000 PSD rig preview driven live by <code>@ai-living-character/runtime-core@0.5.0</code>
+        </div>
+      </div>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Camera &amp; Matte</span>
+        </div>
+        <div class="chip-grid" id="camera-chips">
+          <button class="chip active" data-cam="portrait">Portrait</button>
+          <button class="chip" data-cam="face">Face Close-Up</button>
+          <button class="chip" data-cam="full">Full Body</button>
+        </div>
+        <div class="chip-grid" id="bg-chips">
+          <button class="chip active" data-bg="bg-dark">Obsidian</button>
+          <button class="chip" data-bg="bg-light">Light Studio</button>
+          <button class="chip" data-bg="bg-checker">Alpha Grid</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Interactive Tracking &amp; Speech</span>
+        </div>
+        <div class="chip-grid">
+          <button class="chip active" id="btn-pointer-track">Mouse Gaze: ON</button>
+          <button class="chip" id="btn-talk-sim">Speech Demo: OFF</button>
+          <button class="chip" id="btn-blink-now">Trigger Blink</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Manual Mouth Open</span>
+            <span id="mouth-slider-val">0.00</span>
+          </div>
+          <input type="range" id="mouth-slider" min="0" max="1" step="0.01" value="0" />
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Expressions (11 .exp3.json)</span>
+        </div>
+        <div class="chip-grid" id="expression-chips"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Motions (6 Keyframe Clips)</span>
+        </div>
+        <div class="chip-grid" id="motion-chips"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Overlap Proof Presets</span>
+        </div>
+        <div class="chip-grid" id="overlap-chips">
+          <button class="chip active" data-preset="all">All Layers</button>
+          <button class="chip" data-preset="no-bangs">Hide Bangs (Forehead/Brows)</button>
+          <button class="chip" data-preset="no-jacket">Hide Jacket (Shoulders/Arms)</button>
+          <button class="chip" data-preset="no-outfit">Body Base Only</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center Rig Stage -->
+    <main class="viewport-wrap bg-dark" id="viewport">
+      <div class="hud-bar">
+        <div class="hud-pill">
+          <span class="status-dot"></span>
+          <span id="hud-status">Loading 92 PSD layers &amp; runtime-core…</span>
+        </div>
+        <div class="hud-pill" id="hud-expr">Expression: neutral · Motion: idle</div>
+      </div>
+      <canvas id="rig-canvas" width="1080" height="1800"></canvas>
+    </main>
+
+    <!-- Right Telemetry & Layer Tree Drawer -->
+    <aside class="panel right-drawer">
+      <section class="section">
+        <div class="section-header">
+          <span>Live2D Parameter Telemetry (19)</span>
+        </div>
+        <div class="param-list" id="param-list"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>PSD Layer Tree (12 Groups · 92 Layers)</span>
+        </div>
+        <div class="group-tree" id="group-tree"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -42,14 +42,15 @@ The supplied portrait is cropped. The lower-body design is a concept extension a
 - VTube Studio WebSocket bridge with model/parameter/hotkey inspection, custom parameter registration, and target range validation (not yet verified against a real production Ai model).
 - Telegram rendered-media payload helper with Gate E size/dimension checks, static PNG fallback, and 429 rate-limit classification (not a complete bot integration or renderer).
 - Zero-dependency PSD/PSB binary layer inspector utility (`tools/inspect_live2d_psd.py`, optional `psd-tools` + built-in binary fallback + `--compare-manifest` Ai adaptation mapper) and Gate C Cubism export validator (`tools/validate_cubism_package.py` + JS `validateModel3Manifest`).
+- Canonical Ai artwork references (`artwork/source/ai_reference.jpg`, `ai_character_sheet.png`, `ai_fullbody_concept.png`), reproducible 92-layer PSD generator (`tools/build_ai_fullbody_psd.py`), verified `3000×5000` 12-group / 92-layer PSD (`artwork/source/ai_fullbody.psd`, `49.45 MB`, `92/92` non-empty painted layers), visual verification proofs (`artwork/previews/`), and inspection report (`artwork/inspections/ai_fullbody_psd_report.json`).
+- Interactive HTML5 2D Rig & 92-Layer Preview Studio (`preview/server.mjs`, `preview/index.html`, `preview/app.js`, `preview/assets/`) running `@ai-living-character/runtime-core@0.5.0` live at 60 fps.
 - Artwork manifest, rig specification, unified preflight validator, and documentation.
 - Production planning documents listed below.
 
 ### Not yet delivered
 
-- Verified production layered PSD with painted hidden overlap coverage.
-- Completed Cubism Editor authoring project (`.cmo3`).
-- Compiled model (`.moc3`), `.model3.json`, textures and physics exports.
+- Completed Cubism Editor authoring project (`.cmo3`) built from `artwork/source/ai_fullbody.psd`.
+- Compiled model (`.moc3`), `.model3.json`, textures and `.physics3.json` exports.
 - Cubism-exported expression and motion files.
 - Verified VTube Studio import of the final Ai model.
 - Windows native companion app.
@@ -120,9 +121,9 @@ The runtime-core package version is **0.5.0**.
 
 Verified test results executed on 2026-11-23:
 - `npm --prefix runtime-core test`: **56/56 passed** (blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Telegram Gate E media/fallback/rate-limit helpers, VTube Studio inspection/injection/range checks).
-- `python3 -m unittest discover -s tests -v`: **35/35 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, model/expression/input manifests, motion manifest, rig spec).
+- `python3 -m unittest discover -s tests -v`: **38/38 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, verified `artwork/source/ai_fullbody.psd` 92-layer binary/pixel/preview checks, model/expression/input manifests, motion manifest, rig spec).
 - `python3 tools/validate_artwork_manifest.py`, `validate_rig_spec.py`, `validate_motion_manifest.py`: **PASS**.
-- `python3 tools/preflight.py`: **0 manifest/schema errors**; exits `2` (`NOT EXPORT-READY`) solely because `artwork/source/ai_fullbody.psd`, `artwork/source/ai_reference.jpg`, `model/Ai.moc3`, `model/Ai.model3.json`, and `model/Ai.physics3.json` are not yet delivered.
+- `python3 tools/preflight.py`: **0 manifest/schema errors**, `artwork/source/ai_reference.jpg` and `artwork/source/ai_fullbody.psd` verified present; exits `2` (`NOT EXPORT-READY`) solely because downstream Cubism Editor exports (`model/Ai.moc3`, `model/Ai.model3.json`, `model/Ai.physics3.json`) are pending.
 
 ## 8. Platform reality
 
@@ -135,9 +136,9 @@ Verified test results executed on 2026-11-23:
 ## 9. Recommended next work sequence
 
 1. ~~**PSD inspection**~~ — **Completed** (`docs/ALTA_FROST_PSD_INSPECTION.md`, `artwork/inspections/alta_frost_psd_report.json`).
-2. ~~**Adaptation decision**~~ — **Completed**: Alta Frost is an uncolored `1048×2048` lineart mannequin kit (`PROPORTION_GUIDE_ONLY_UNCOLORED_LINEART_KIT`); use it only inside `00_Guides/PoseGuide` on a fresh `3000×5000` 92-layer scaffold (`tools/build_ai_psd_scaffold.py`).
-3. **Ai art production** — generate working scaffold via `tools/build_ai_psd_scaffold.py` and illustrate/paint the full-body 92-layer Ai PSD (`artwork/source/ai_fullbody.psd`), preserving the approved face, red eyes, long straight black hair with crimson highlights, choker, burgundy top, leather jacket, and pleated skirt/tights/boots with full hidden overlap coverage.
-4. **Cubism authoring** — import PSD into Live2D Cubism Editor, build ArtMeshes/deformers/physics, and save editable `.cmo3`.
+2. ~~**Adaptation decision**~~ — **Completed**: removed third-party BOOTH donor PSD (`Vtuber_Base_-_Alta_Frost.psd`) from the branch and moved to an original Ai artwork pipeline.
+3. ~~**Ai art production**~~ — **Completed**: built `artwork/source/ai_fullbody.psd` (`3000×5000`, 12 groups / 92 painted layers, `49.45 MB`) via `tools/build_ai_fullbody_psd.py` with visual proof renders (`artwork/previews/`) and interactive HTML5 2D rig preview (`preview/`).
+4. **Cubism authoring** — import `artwork/source/ai_fullbody.psd` into Live2D Cubism Editor, build ArtMeshes/deformers/physics per `model/rig_spec.json`, and save editable `.cmo3`.
 5. **Model export and QA** — export real runtime assets, validate parameter IDs and test deformation extremes.
 6. **VTube Studio verification** — import the production model and test expressions, motion, tracking and physics.
 7. **Host implementations** — Windows and Android companion apps.

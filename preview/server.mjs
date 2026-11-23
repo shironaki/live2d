@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+import { createServer } from "node:http";
+import { readFile, stat } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const PREVIEW_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const REPO_ROOT = resolve(PREVIEW_ROOT, "..");
+const RUNTIME_ROOT = resolve(REPO_ROOT, "runtime-core");
+const MODEL_ROOT = resolve(REPO_ROOT, "model");
+
+const PORT = Number(process.env.PORT || 4173);
+const HOST = process.env.HOST || "0.0.0.0";
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".svg": "image/svg+xml",
+};
+
+function readJsonSync(relPath) {
+  return JSON.parse(readFileSync(resolve(MODEL_ROOT, relPath), "utf8"));
+}
+
+function buildModelBundle() {
+  const contract = readJsonSync("input_contract.json");
+  const parameterDefinitions = readJsonSync("parameters.json").parameters;
+  const rigSpec = readJsonSync("rig_spec.json");
+  const motionsIndex = readJsonSync("motions.json");
+  const expressionsIndex = readJsonSync("expressions.json");
+
+  const motions = Object.fromEntries(
+    motionsIndex.clips.map(({ id, file }) => [id, readJsonSync(file)]),
+  );
+  const expressions = Object.fromEntries(
+    expressionsIndex.expressions.map(({ name, file }) => [name, readJsonSync(file)]),
+  );
+
+  return {
+    contract,
+    parameterDefinitions,
+    physicsGroups: rigSpec.physicsGroups,
+    motionsIndex: motionsIndex.clips,
+    expressionsIndex: expressionsIndex.expressions,
+    motions,
+    expressions,
+  };
+}
+
+function safeJoin(baseDir, reqPathname) {
+  const decoded = decodeURIComponent(reqPathname);
+  const cleaned = normalize(decoded).replace(/^(\.\.(\/|\\|$))+/, "");
+  const full = resolve(baseDir, "." + (cleaned.startsWith("/") ? cleaned : "/" + cleaned));
+  if (!full.startsWith(baseDir)) return null;
+  return full;
+}
+
+const server = createServer(async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const pathname = url.pathname;
+
+  try {
+    if (pathname === "/api/model-bundle") {
+      const payload = JSON.stringify(buildModelBundle());
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+      res.end(payload);
+      return;
+    }
+
+    let filePath = null;
+    if (pathname.startsWith("/runtime-core/")) {
+      filePath = safeJoin(RUNTIME_ROOT, pathname.slice("/runtime-core/".length));
+    } else {
+      const target = pathname === "/" ? "/index.html" : pathname;
+      filePath = safeJoin(PREVIEW_ROOT, target);
+    }
+
+    if (!filePath) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Forbidden");
+      return;
+    }
+
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("Not found");
+      return;
+    }
+
+    const ext = extname(filePath).toLowerCase();
+    const contentType = MIME_TYPES[ext] || "application/octet-stream";
+    const body = await readFile(filePath);
+    res.writeHead(200, {
+      "Content-Type": contentType,
+      "Cache-Control": ext === ".png" ? "public, max-age=300" : "no-cache",
+    });
+    res.end(req.method === "HEAD" ? undefined : body);
+  } catch (err) {
+    const status = err && err.code === "ENOENT" ? 404 : 500;
+    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end(status === 404 ? "Not found" : `Server error: ${err.message}`);
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Ai Live2D Rig & Layer Preview listening on http://${HOST}:${PORT}`);
+});

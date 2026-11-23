@@ -12,6 +12,7 @@
 
 # Artwork working files (add deliberately when ready)
 *.psd
+!artwork/source/ai_fullbody.psd
 *.clip
 *.kra
 *.blend
