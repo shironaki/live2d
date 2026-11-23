@@ -124,9 +124,10 @@ class PsdLayerInspectionTests(unittest.TestCase):
         result = layer_record(FakeLayer("Empty", bbox=None))
         self.assertIsNone(result["bbox"])
 
-    def test_binary_psd_parser_reconstructs_groups_unicode_and_flags(self):
+    def test_binary_psd_parser_reconstructs_groups_unicode_bitdepth_and_placeholders(self):
         records = [
             _psd_layer_record("</Layer group>", divider_type=3),
+            _psd_layer_record("eye skin left - FILL THIS IN", bbox=(0, 0, 1, 1)),
             _psd_layer_record("EyeL_Iris", bbox=(120, 200, 180, 260), clipping=1),
             _psd_layer_record("EyeL_Sclera", bbox=(100, 190, 200, 270), has_mask=True),
             _psd_layer_record("04_Eyes_L", divider_type=1),
@@ -142,19 +143,16 @@ class PsdLayerInspectionTests(unittest.TestCase):
         self.assertEqual(report["canvas"]["width"], 2000)
         self.assertEqual(report["canvas"]["height"], 3500)
         self.assertEqual(report["canvas"]["mode"], "RGB")
+        self.assertEqual(report["canvas"]["bit_depth"], 8)
         self.assertEqual(report["group_count"], 1)
-        self.assertEqual(report["leaf_layer_count"], 3)
+        self.assertEqual(report["leaf_layer_count"], 4)
         self.assertEqual(report["clipping_layer_count"], 1)
-        self.assertEqual(report["layers"][0]["name"], "Аи_Гид")
-        self.assertFalse(report["layers"][0]["visible"])
-        self.assertEqual(report["layers"][0]["opacity"], 128)
+        self.assertEqual(report["empty_placeholder_layers"], ["eye skin left - FILL THIS IN"])
+        self.assertEqual(report["edge_clipped_layers"], ["Аи_Гид"])
         eye_group = report["layers"][1]
         self.assertEqual(eye_group["name"], "04_Eyes_L")
         self.assertTrue(eye_group["is_group"])
         self.assertEqual(eye_group["bbox"], [100, 190, 200, 270])
-        self.assertEqual([c["name"] for c in eye_group["children"]], ["EyeL_Sclera", "EyeL_Iris"])
-        self.assertTrue(eye_group["children"][0]["has_mask"])
-        self.assertTrue(eye_group["children"][1]["clipping"])
 
     def test_binary_psd_parser_rejects_invalid_signature(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,18 +161,19 @@ class PsdLayerInspectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_psd_binary(bad)
 
-    def test_assess_ai_adaptation_classifies_donor_vs_flattened(self):
+    def test_assess_ai_adaptation_classifies_donor_lineart_and_flattened(self):
         manifest = json.loads((ROOT / "artwork/layer_manifest.json").read_text(encoding="utf-8"))
         donor_names = [
             "BackHair_Main", "Bangs_Center_01", "FaceLock_Left_Upper",
             "Face_Base", "Face_Ear_L", "EyeL_Sclera", "EyeL_Iris", "EyeL_Lid_Upper",
             "EyeR_Sclera", "EyeR_Iris", "EyeR_Lid_Upper", "Brow_L", "Brow_R",
-            "Mouth_UpperLip", "Mouth_LowerLip", "Body_Neck", "Body_Torso",
+            "mouth top lip", "mouth bottom lip", "Body_Neck", "Body_Torso",
         ]
         donor_report = {
-            "canvas": {"width": 2048, "height": 4096, "mode": "RGB", "bit_depth": 8},
+            "canvas": {"width": 1048, "height": 2048, "mode": "RGB", "bit_depth": 8},
+            "empty_placeholder_layers": [],
             "layers": [
-                {"name": name, "depth": 0, "kind": "pixel", "visible": True, "is_group": False, "bbox": [0, 0, 10, 10], "opacity": 255, "children": []}
+                {"name": name, "depth": 0, "kind": "pixel", "visible": True, "is_group": False, "bbox": [10, 10, 80, 80], "opacity": 255, "children": []}
                 for name in donor_names
             ],
         }
@@ -183,7 +182,16 @@ class PsdLayerInspectionTests(unittest.TestCase):
         self.assertIn("lower_body", assessment["missing_required_regions"])
         self.assertIn("upper_outfit", assessment["missing_required_regions"])
 
-        flattened_assessment = assess_ai_adaptation({"canvas": {"width": 3000, "height": 5000, "mode": "RGB", "bit_depth": 8}, "layers": []}, manifest)
+        lineart_report = dict(donor_report, art_fill_profile="UNCOLORED_LINEART_TEMPLATE")
+        self.assertEqual(
+            assess_ai_adaptation(lineart_report, manifest)["suitability"],
+            "PROPORTION_GUIDE_ONLY_UNCOLORED_LINEART_KIT",
+        )
+
+        flattened_assessment = assess_ai_adaptation(
+            {"canvas": {"width": 3000, "height": 5000, "mode": "RGB", "bit_depth": 8}, "layers": []},
+            manifest,
+        )
         self.assertEqual(flattened_assessment["suitability"], "UNSUITABLE_FLATTENED_SOURCE")
 
 

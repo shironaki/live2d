@@ -1,0 +1,1237 @@
+{
+  "source": "Vtuber_Base_-_Alta_Frost.psd",
+  "inspector_backend": "psd-tools",
+  "canvas": {
+    "width": 1048,
+    "height": 2048,
+    "mode": "RGB",
+    "bit_depth": 8,
+    "channels": 4
+  },
+  "layer_count": 69,
+  "group_count": 10,
+  "leaf_layer_count": 59,
+  "clipping_layer_count": 0,
+  "empty_placeholder_layers": [
+    "eye skin left - FILL THIS IN",
+    "eye skin right - FILL THIS IN",
+    "mouth skin bottom - FILL THIS IN TO COVER INSIDE MOUTH",
+    "mouth skin top - FILL THIS IN TO COVER INSIDE MOUTH"
+  ],
+  "edge_clipped_layers": [
+    "leg right",
+    "leg left",
+    "leg left feminine",
+    "leg right feminine",
+    "leg thicc left",
+    "leg thicc right",
+    "ahoge"
+  ],
+  "duplicate_layer_names": [
+    "eyebrow left short"
+  ],
+  "layers": [
+    {
+      "name": "Wings/Tails",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": null,
+      "opacity": 255,
+      "children": [
+        {
+          "name": "bird wing left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            599,
+            129,
+            1027,
+            1093
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 15016,
+          "bbox_fill_ratio": 0.0364
+        },
+        {
+          "name": "bird wing right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            26,
+            125,
+            462,
+            1089
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 14841,
+          "bbox_fill_ratio": 0.0353
+        },
+        {
+          "name": "cat tail",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            318,
+            822,
+            927,
+            1470
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 3885,
+          "bbox_fill_ratio": 0.0098
+        }
+      ]
+    },
+    {
+      "name": "Legs",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        287,
+        783,
+        769,
+        2048
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "leg right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            287,
+            790,
+            527,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8641,
+          "bbox_fill_ratio": 0.0286
+        },
+        {
+          "name": "leg left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            446,
+            783,
+            769,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8533,
+          "bbox_fill_ratio": 0.0209
+        },
+        {
+          "name": "leg left feminine",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            446,
+            758,
+            769,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8604,
+          "bbox_fill_ratio": 0.0206
+        },
+        {
+          "name": "leg right feminine",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            287,
+            756,
+            526,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8739,
+          "bbox_fill_ratio": 0.0283
+        },
+        {
+          "name": "leg thicc left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            446,
+            755,
+            769,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8563,
+          "bbox_fill_ratio": 0.0205
+        },
+        {
+          "name": "leg thicc right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            287,
+            747,
+            543,
+            2048
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 8938,
+          "bbox_fill_ratio": 0.0268
+        }
+      ]
+    },
+    {
+      "name": "Arms",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        169,
+        412,
+        882,
+        1178
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "arm left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            640,
+            413,
+            882,
+            1178
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 4917,
+          "bbox_fill_ratio": 0.0266
+        },
+        {
+          "name": "arm right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            169,
+            412,
+            411,
+            1177
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 4949,
+          "bbox_fill_ratio": 0.0267
+        },
+        {
+          "name": "arm left 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            642,
+            367,
+            894,
+            743
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 4772,
+          "bbox_fill_ratio": 0.0504
+        },
+        {
+          "name": "arm right 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            159,
+            367,
+            411,
+            743
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 4772,
+          "bbox_fill_ratio": 0.0504
+        }
+      ]
+    },
+    {
+      "name": "Bodies",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        354,
+        369,
+        704,
+        806
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "body",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            354,
+            369,
+            704,
+            806
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 2878,
+          "bbox_fill_ratio": 0.0188
+        },
+        {
+          "name": "body - feminine",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            362,
+            370,
+            689,
+            830
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 2328,
+          "bbox_fill_ratio": 0.0155
+        },
+        {
+          "name": "body - chubby",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            333,
+            369,
+            720,
+            872
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 3760,
+          "bbox_fill_ratio": 0.0193
+        }
+      ]
+    },
+    {
+      "name": "Breasts",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": null,
+      "opacity": 255,
+      "children": [
+        {
+          "name": "medium",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            376,
+            499,
+            676,
+            676
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1854,
+          "bbox_fill_ratio": 0.0349
+        },
+        {
+          "name": "large",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            356,
+            485,
+            696,
+            705
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1980,
+          "bbox_fill_ratio": 0.0265
+        }
+      ]
+    },
+    {
+      "name": "neck",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        480,
+        294,
+        567,
+        400
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 553,
+      "bbox_fill_ratio": 0.06
+    },
+    {
+      "name": "Ears",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        402,
+        224,
+        646,
+        302
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "ear left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            597,
+            224,
+            646,
+            302
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 675,
+          "bbox_fill_ratio": 0.1766
+        },
+        {
+          "name": "ear right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            402,
+            224,
+            451,
+            302
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 675,
+          "bbox_fill_ratio": 0.1766
+        },
+        {
+          "name": "ear left pointed",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            598,
+            209,
+            696,
+            296
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 855,
+          "bbox_fill_ratio": 0.1003
+        },
+        {
+          "name": "ear right pointed",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            351,
+            209,
+            449,
+            296
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 855,
+          "bbox_fill_ratio": 0.1003
+        },
+        {
+          "name": "ear left animal",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            588,
+            232,
+            722,
+            324
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 622,
+          "bbox_fill_ratio": 0.0505
+        },
+        {
+          "name": "ear right animal",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            326,
+            232,
+            460,
+            324
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 622,
+          "bbox_fill_ratio": 0.0505
+        }
+      ]
+    },
+    {
+      "name": "Heads",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        354,
+        64,
+        650,
+        1792
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "head",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            354,
+            64,
+            650,
+            1792
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1722,
+          "bbox_fill_ratio": 0.0034
+        },
+        {
+          "name": "head masculine",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            399,
+            64,
+            647,
+            373
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1836,
+          "bbox_fill_ratio": 0.024
+        },
+        {
+          "name": "hair line -NOT NEEDED-",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            412,
+            128,
+            635,
+            247
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 587,
+          "bbox_fill_ratio": 0.0221
+        }
+      ]
+    },
+    {
+      "name": "nose",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        512,
+        277,
+        523,
+        303
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 60,
+      "bbox_fill_ratio": 0.2098
+    },
+    {
+      "name": "iris left",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        554,
+        231,
+        592,
+        279
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 229,
+      "bbox_fill_ratio": 0.1255
+    },
+    {
+      "name": "iris right",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        456,
+        231,
+        494,
+        279
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 229,
+      "bbox_fill_ratio": 0.1255
+    },
+    {
+      "name": "Eyes",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        0,
+        0,
+        614,
+        287
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "eye skin left - FILL THIS IN",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 0,
+          "bbox_fill_ratio": 0.0
+        },
+        {
+          "name": "eye skin right - FILL THIS IN",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 0,
+          "bbox_fill_ratio": 0.0
+        },
+        {
+          "name": "eyeline left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            543,
+            225,
+            614,
+            268
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 475,
+          "bbox_fill_ratio": 0.1556
+        },
+        {
+          "name": "eyeline right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            434,
+            224,
+            505,
+            267
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 475,
+          "bbox_fill_ratio": 0.1556
+        },
+        {
+          "name": "eyeline left bottom",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            558,
+            269,
+            599,
+            287
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 109,
+          "bbox_fill_ratio": 0.1477
+        },
+        {
+          "name": "eyeline right bottom",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            449,
+            269,
+            490,
+            287
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 109,
+          "bbox_fill_ratio": 0.1477
+        },
+        {
+          "name": "eyeline left sharp",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            531,
+            223,
+            627,
+            333
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 480,
+          "bbox_fill_ratio": 0.0455
+        },
+        {
+          "name": "eyeline right sharp",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            419,
+            223,
+            515,
+            333
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 480,
+          "bbox_fill_ratio": 0.0455
+        }
+      ]
+    },
+    {
+      "name": "Eyebrows",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": [
+        430,
+        202,
+        616,
+        225
+      ],
+      "opacity": 255,
+      "children": [
+        {
+          "name": "eyebrow left",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            537,
+            202,
+            616,
+            225
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 152,
+          "bbox_fill_ratio": 0.0837
+        },
+        {
+          "name": "eyebrow right",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": true,
+          "is_group": false,
+          "bbox": [
+            430,
+            202,
+            509,
+            225
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 152,
+          "bbox_fill_ratio": 0.0837
+        },
+        {
+          "name": "eyebrow left short",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            536,
+            202,
+            582,
+            214
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 161,
+          "bbox_fill_ratio": 0.2917
+        },
+        {
+          "name": "eyebrow left short",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            462,
+            202,
+            508,
+            214
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 161,
+          "bbox_fill_ratio": 0.2917
+        }
+      ]
+    },
+    {
+      "name": "mouth skin bottom - FILL THIS IN TO COVER INSIDE MOUTH",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 0,
+      "bbox_fill_ratio": 0.0
+    },
+    {
+      "name": "mouth bottom lip",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        500,
+        324,
+        549,
+        335
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 112,
+      "bbox_fill_ratio": 0.2078
+    },
+    {
+      "name": "mouth skin top - FILL THIS IN TO COVER INSIDE MOUTH",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 0,
+      "bbox_fill_ratio": 0.0
+    },
+    {
+      "name": "mouth top lip",
+      "depth": 0,
+      "kind": "pixel",
+      "visible": true,
+      "is_group": false,
+      "bbox": [
+        500,
+        324,
+        549,
+        335
+      ],
+      "opacity": 255,
+      "children": [],
+      "non_transparent_pixels": 81,
+      "bbox_fill_ratio": 0.1503
+    },
+    {
+      "name": "Hair templates",
+      "depth": 0,
+      "kind": "group",
+      "visible": true,
+      "is_group": true,
+      "bbox": null,
+      "opacity": 255,
+      "children": [
+        {
+          "name": "Bangs 1",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            409,
+            77,
+            643,
+            233
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 3364,
+          "bbox_fill_ratio": 0.0922
+        },
+        {
+          "name": "Bangs 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            416,
+            77,
+            633,
+            275
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 4116,
+          "bbox_fill_ratio": 0.0958
+        },
+        {
+          "name": "bangs 3",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            404,
+            70,
+            678,
+            277
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 5459,
+          "bbox_fill_ratio": 0.0962
+        },
+        {
+          "name": "side hair left 1",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            587,
+            143,
+            654,
+            342
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1203,
+          "bbox_fill_ratio": 0.0902
+        },
+        {
+          "name": "side hair right 1",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            394,
+            151,
+            461,
+            350
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1203,
+          "bbox_fill_ratio": 0.0902
+        },
+        {
+          "name": "side hair left 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            609,
+            176,
+            656,
+            313
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 833,
+          "bbox_fill_ratio": 0.1294
+        },
+        {
+          "name": "side hair right 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            399,
+            191,
+            448,
+            313
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 783,
+          "bbox_fill_ratio": 0.131
+        },
+        {
+          "name": "side hair left 3",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            577,
+            152,
+            654,
+            312
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1048,
+          "bbox_fill_ratio": 0.0851
+        },
+        {
+          "name": "side hair right 3",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            396,
+            159,
+            473,
+            319
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 1048,
+          "bbox_fill_ratio": 0.0851
+        },
+        {
+          "name": "back hair 1",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            314,
+            48,
+            694,
+            673
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 9718,
+          "bbox_fill_ratio": 0.0409
+        },
+        {
+          "name": "back hair 2",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            372,
+            53,
+            665,
+            339
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 2942,
+          "bbox_fill_ratio": 0.0351
+        },
+        {
+          "name": "ahoge",
+          "depth": 1,
+          "kind": "pixel",
+          "visible": false,
+          "is_group": false,
+          "bbox": [
+            416,
+            0,
+            549,
+            78
+          ],
+          "opacity": 255,
+          "children": [],
+          "non_transparent_pixels": 894,
+          "bbox_fill_ratio": 0.0862
+        }
+      ]
+    }
+  ],
+  "readiness": "INSPECTED_NOT_CUBISM_VALIDATED",
+  "warnings": [
+    "A PSD layer inventory does not prove that hidden overlap artwork exists.",
+    "A PSD is not a Cubism project; rigging, meshes, deformers, physics, and export still require Cubism Editor.",
+    "Do not commit third-party source PSDs until the creator license explicitly permits repository redistribution.",
+    "4 leaf layer(s) are empty/1x1 placeholders that require painting before rigging.",
+    "7 leaf layer(s) touch or cross canvas edges and risk clipping during deformation.",
+    "Major body/head layers contain sparse contour strokes (<15% bbox fill) without opaque base fills."
+  ],
+  "art_fill_profile": "UNCOLORED_LINEART_TEMPLATE",
+  "ai_adaptation": {
+    "suitability": "PROPORTION_GUIDE_ONLY_UNCOLORED_LINEART_KIT",
+    "exact_manifest_layer_matches": 0,
+    "declared_manifest_layers": 92,
+    "non_empty_leaf_layers": 55,
+    "empty_placeholder_count": 4,
+    "covered_regions": [
+      "arms_hands",
+      "back_hair",
+      "brows",
+      "eyes_left",
+      "eyes_right",
+      "face",
+      "front_hair",
+      "lower_body",
+      "mouth",
+      "neck_torso"
+    ],
+    "missing_required_regions": [
+      "upper_outfit"
+    ],
+    "region_layer_counts": {
+      "back_hair": 2,
+      "front_hair": 10,
+      "eyes_left": 4,
+      "eyes_right": 4,
+      "brows": 4,
+      "mouth": 2,
+      "face": 9,
+      "neck_torso": 6,
+      "arms_hands": 4,
+      "upper_outfit": 0,
+      "lower_body": 6,
+      "effects": 0
+    },
+    "canvas_notes": [
+      "Canvas is 1048x2048 px (Ai target spec is 3000x5000 px)."
+    ],
+    "mandatory_manual_gates": [
+      "Inspect visual layer renders for hidden overlap coverage behind bangs, eyelids, jaw/neck, jacket, sleeves, and skirt.",
+      "Repaint donor identity into Ai's approved crimson eyes, straight black hair with crimson highlights, choker, burgundy top, and black leather jacket.",
+      "Verify creator license terms before committing or redistributing any donor or derivative files."
+    ]
+  }
+}

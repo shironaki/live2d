@@ -93,26 +93,15 @@ Never present a JSON parameter template as an exported Cubism motion or expressi
 
 Note: files named `.exp3.json` in this repository currently contain parameter templates, not verified Cubism Editor exports.
 
-## 5. User-supplied PSD and analysis limitation
+## 5. Inspected donor PSD (`Vtuber_Base_-_Alta_Frost.psd`) and adaptation decision
 
-The user supplied a PSD in the previous conversation, with local runtime path previously observed as:
+`Vtuber_Base_-_Alta_Frost.psd` (`1,792,011` bytes, BOOTH `3256975` by Xethael Eotres) **has been fully inspected** (structural inventory, pixel-fill statistics, and rendered visual layer previews). Full details are in `docs/ALTA_FROST_PSD_INSPECTION.md` and `artwork/inspections/alta_frost_psd_report.json`.
 
-`/mnt/data/Vtuber_Base_-_Alta_Frost.psd`
-
-The user said: “Держи и продолжай”.
-
-**The PSD has not yet been inspected.** An attempt to run the data-analysis tool was denied by a temporary usage limit, with a displayed estimate of approximately 20 hours. That estimate was not a guarantee. Do not claim the PSD structure, number of layers, visual contents, or compatibility until it has actually been inspected.
-
-When analysis tools become available normally:
-1. Confirm the attachment is present and verify its exact path; do not assume the old path is still mounted in a new environment.
-2. Use `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency) or an appropriate PSD viewer to inventory canvas dimensions, groups, layer names, visibility and bounds.
-3. Inspect visual previews and representative layers, not only the textual layer tree.
-4. Compare the donor artwork with Ai's accepted visual specification.
-5. Report which elements can be retained, repainted, split, or must be recreated.
-6. Check the donor creator's license before modifying, publishing or redistributing any source/derivative files.
-7. Do not commit the donor PSD or derivative artwork unless the license clearly permits it.
-
-Do not attempt to evade a temporary tool restriction by routing the same prohibited analysis through another executor. While waiting, continue independent GitHub documentation/runtime work only.
+### Key verified findings
+- **Canvas:** `1048 × 2048 px`, `8-bit RGB`, `4` channels (`10` groups + `59` leaf layers: `21` visible, `38` hidden variants/templates, `0` masks, duplicate `"eyebrow left short"`, `7` edge-clipped layers including legs touching `y = 2048`).
+- **Visual reality (`UNCOLORED_LINEART_TEMPLATE`):** Every non-empty layer is **1–2 px dark-brown/gray contour lineart only** (`0.3%–29.2%` bbox fill, **0% opaque skin, sclera, iris, hair, or body color fill**). Construction contours show straight through overlapping parts, `4` mask layers (`eye skin left/right - FILL THIS IN`, `mouth skin top/bottom - FILL THIS IN...`) are empty `1×1 px` placeholders, hair templates reach mid-chest at most with unsplit bangs, arms/legs are single unsegmented contours, and **zero clothing/accessories exist**.
+- **Adaptation decision:** Use Alta Frost **only** as a non-exported `00_Guides/PoseGuide` proportion/landmark underlay on a fresh `3000 × 5000 px` 12-group / 92-layer Ai PSD scaffold generated via `tools/build_ai_psd_scaffold.py`. All visible Ai lineart, opaque base fills, shading, split hair/eye/mouth/limb parts, hidden overlaps, and outfit (`Choker`, `Top_Burgundy`, `Jacket`, `LowerBody`) must be newly painted.
+- **Repository hygiene:** `shironaki/live2d` is currently **private** (`visibility: private`). Before ever making the repository public, `Vtuber_Base_-_Alta_Frost.psd` must be removed (`git rm`) and purged from public history because the BOOTH listing does not grant public redistribution of the donor PSD.
 
 ## 6. Base-model license cautions
 
@@ -131,11 +120,9 @@ The runtime-core package version is **0.5.0**.
 
 Verified test results executed on 2026-11-23:
 - `npm --prefix runtime-core test`: **56/56 passed** (blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Telegram Gate E media/fallback/rate-limit helpers, VTube Studio inspection/injection/range checks).
-- `python3 -m unittest discover -s tests -v`: **34/34 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + Ai adaptation assessment, model/expression/input manifests, motion manifest, rig spec).
+- `python3 -m unittest discover -s tests -v`: **35/35 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, model/expression/input manifests, motion manifest, rig spec).
 - `python3 tools/validate_artwork_manifest.py`, `validate_rig_spec.py`, `validate_motion_manifest.py`: **PASS**.
 - `python3 tools/preflight.py`: **0 manifest/schema errors**; exits `2` (`NOT EXPORT-READY`) solely because `artwork/source/ai_fullbody.psd`, `artwork/source/ai_reference.jpg`, `model/Ai.moc3`, `model/Ai.model3.json`, and `model/Ai.physics3.json` are not yet delivered.
-
-Note: In this new environment `/mnt/data/Vtuber_Base_-_Alta_Frost.psd` is not mounted; attach the PSD file directly in chat so `python3 tools/inspect_live2d_psd.py <path.psd> --compare-manifest artwork/layer_manifest.json` can inspect it immediately without external dependencies.
 
 ## 8. Platform reality
 
@@ -147,9 +134,9 @@ Note: In this new environment `/mnt/data/Vtuber_Base_-_Alta_Frost.psd` is not mo
 
 ## 9. Recommended next work sequence
 
-1. **PSD inspection** — first inspect the supplied PSD when the analysis tool is available; this is the key input blocker.
-2. **Adaptation decision** — determine whether the donor PSD is a suitable base or whether a repaint/new layered source is safer.
-3. **Ai art production** — create/commission/repaint a proper full-body layered PSD, preserving the approved face, red eyes, hair, choker and outfit; add hidden overlap coverage.
+1. ~~**PSD inspection**~~ — **Completed** (`docs/ALTA_FROST_PSD_INSPECTION.md`, `artwork/inspections/alta_frost_psd_report.json`).
+2. ~~**Adaptation decision**~~ — **Completed**: Alta Frost is an uncolored `1048×2048` lineart mannequin kit (`PROPORTION_GUIDE_ONLY_UNCOLORED_LINEART_KIT`); use it only inside `00_Guides/PoseGuide` on a fresh `3000×5000` 92-layer scaffold (`tools/build_ai_psd_scaffold.py`).
+3. **Ai art production** — generate working scaffold via `tools/build_ai_psd_scaffold.py` and illustrate/paint the full-body 92-layer Ai PSD (`artwork/source/ai_fullbody.psd`), preserving the approved face, red eyes, long straight black hair with crimson highlights, choker, burgundy top, leather jacket, and pleated skirt/tights/boots with full hidden overlap coverage.
 4. **Cubism authoring** — import PSD into Live2D Cubism Editor, build ArtMeshes/deformers/physics, and save editable `.cmo3`.
 5. **Model export and QA** — export real runtime assets, validate parameter IDs and test deformation extremes.
 6. **VTube Studio verification** — import the production model and test expressions, motion, tracking and physics.
