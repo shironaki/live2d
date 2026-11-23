@@ -59,3 +59,11 @@ No production PSD, .cmo3, .moc3, or finished app is claimed complete. The curren
 - Added read-only PSD layer inventory utility: `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency).
 - Added inspector unit tests and `docs/AI_ARTWORK_ADAPTATION.md` with Ai-specific layer map, overlap requirements, Cubism phases, and acceptance gates.
 - The actual candidate PSD has not yet been supplied or inspected. No donor artwork has been copied into this repository and no Cubism export is claimed.
+
+## Consolidated production specification pass (2026-11-23)
+- Added `docs/AI_CUBISM_PARAMETER_MAP.md`: canonical parameter intent, optional future controls, influence rules, and calibration sequence.
+- Added `docs/AI_LAYER_NAMING_AND_OVERLAP.md`: PSD group/layer naming and mandatory hidden-paint coverage for every deformation boundary.
+- Added `docs/AI_EXPRESSION_MOTION_CATALOG.md`: performance direction and acceptance criteria for the eight expressions and six existing motion templates.
+- Added `docs/AI_RUNTIME_INTEGRATION_MATRIX.md`: explicit VTube Studio, Windows, Android and Telegram boundaries; clarifies that Bot API chat messages deliver rendered media, not a live interactive model.
+- Added `docs/AI_QA_RELEASE_GATES.md`: evidence-based gates from source artwork through platform release.
+- These are implementation specifications, not a finished PSD, Cubism project, compiled model, or platform app. The supplied PSD is still awaiting inspection; the analysis-tool limit has not been bypassed.
