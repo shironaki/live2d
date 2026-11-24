@@ -120,7 +120,7 @@ const server = createServer(async (req, res) => {
     const body = await readFile(filePath);
     res.writeHead(200, {
       "Content-Type": contentType,
-      "Cache-Control": ext === ".png" ? "public, max-age=300" : "no-cache",
+      "Cache-Control": "no-cache",
     });
     res.end(req.method === "HEAD" ? undefined : body);
   } catch (err) {

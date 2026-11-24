@@ -123,6 +123,36 @@ function drawCurvedVerticalStrips(ctx, img, x, y, w, h, tipBendX, midWaveX = 0, 
   }
 }
 
+/**
+ * Articulate a layer across horizontal bands with an arbitrary world-space (dx, dy) curve per row.
+ * Used to lock BackHair's crown to the Head transform while flowing smoothly into torso & tip physics,
+ * and to articulate Body_Neck smoothly from chin (72% head follow) to collarbones (0% head follow).
+ */
+function drawArticulatedHorizontalBands(ctx, img, x, y, w, h, shiftFn, bands = 16) {
+  const texW = img.naturalWidth || img.width;
+  const texH = img.naturalHeight || img.height;
+  if (!texW || !texH) return;
+
+  const overlapLog = 0.75;
+  for (let i = 0; i < bands; i++) {
+    const t0 = i / bands;
+    const t1 = (i + 1) / bands;
+    const tm = (t0 + t1) * 0.5;
+
+    const sy0 = Math.max(0, Math.floor(t0 * texH - (i > 0 ? 1 : 0)));
+    const sy1 = Math.min(texH, Math.ceil(t1 * texH + (i < bands - 1 ? 1 : 0)));
+    const sh = sy1 - sy0;
+    if (sh <= 0) continue;
+
+    const baseDy0 = y + (sy0 / texH) * h - (i > 0 ? overlapLog * 0.25 : 0);
+    const dh = (sh / texH) * h + (i > 0 ? overlapLog * 0.25 : 0);
+    const worldMidY = y + tm * h;
+    const [dx, dy] = shiftFn(tm, worldMidY);
+
+    ctx.drawImage(img, 0, sy0, texW, sh, x + dx, baseDy0 + dy, w, dh);
+  }
+}
+
 async function init() {
   const hudStatus = document.getElementById("hud-status");
   const hudExpr = document.getElementById("hud-expr");
@@ -136,18 +166,19 @@ async function init() {
   let loadedLayers;
 
   try {
+    const ASSET_VER = "v=4.0";
     [rigBundle, modelBundle] = await Promise.all([
-      fetch("./assets/rig_bundle.json").then((r) => {
+      fetch(`./assets/rig_bundle.json?${ASSET_VER}`).then((r) => {
         if (!r.ok) throw new Error("rig_bundle missing");
         return r.json();
       }),
-      fetch("./assets/model_bundle.json")
+      fetch(`./assets/model_bundle.json?${ASSET_VER}`)
         .then((r) => (r.ok ? r.json() : fetch("/api/model-bundle").then((r2) => r2.json()))),
     ]);
 
     loadedLayers = await Promise.all(
       rigBundle.layers.map(async (layer) => {
-        const img = await loadImage(`./assets/${layer.file}`);
+        const img = await loadImage(`./assets/${layer.file}?${ASSET_VER}`);
         return {
           ...layer,
           img,
@@ -515,7 +546,9 @@ async function init() {
     if (preset === "all") {
       applyVisibilityFilter((l) => l.group !== "00_Guides" && !(IS_WIDGET && l.id === "Effect_RedGlow"));
     } else if (preset === "no-bangs") {
-      applyVisibilityFilter((l) => l.group !== "00_Guides" && !l.id.startsWith("Bangs_"));
+      applyVisibilityFilter(
+        (l) => l.group !== "00_Guides" && !l.id.startsWith("Bangs_") && l.id !== "Face_Shadow",
+      );
       activeCamKey = "face";
       syncCameraChipUI("face");
     } else if (preset === "no-jacket") {
@@ -670,23 +703,51 @@ async function init() {
     ectx.scale(SS, SS);
     ectx.translate(-originX, -originY);
 
-    const scCx = sc.x + sc.w * 0.5;
-    const scBottom = sc.y + sc.h * 0.86 - smile * 2.2;
-    const openClamped = clamp(open, 0, 1.06);
+    const openClamped = clamp(open, 0, 1.08);
+    const closedT = 1.0 - Math.min(1.0, openClamped);
 
-    if (openClamped > 0.055) {
-      // 1. Draw dynamically squished Sclera aperture as stencil mask
-      ectx.save();
-      ectx.translate(scCx, scBottom);
-      ectx.scale(1.0 + (1 - Math.min(1, openClamped)) * 0.03, openClamped);
-      ectx.translate(-scCx, -scBottom);
-      ectx.drawImage(sc.img, sc.x, sc.y, sc.w, sc.h);
-      ectx.restore();
+    // Pinned-canthus almond/crescent lid displacement shared 1:1 by Sclera stencil AND Eyelashes!
+    const upperDropAt = (xWorld) => {
+      const u = clamp((xWorld - sc.x) / Math.max(1, sc.w), 0, 1);
+      const arch = Math.pow(Math.sin(Math.PI * u), 0.76);
+      return closedT * (sc.h * 0.80) * (0.12 + 0.88 * arch) - smile * (1.25 - 0.85 * arch);
+    };
+    const lowerLiftAt = (xWorld) => {
+      const u = clamp((xWorld - sc.x) / Math.max(1, sc.w), 0, 1);
+      const arch = Math.pow(Math.sin(Math.PI * u), 0.82);
+      return closedT * (sc.h * 0.14) * arch + smile * (sc.h * 0.32) * arch;
+    };
 
-      // 2. Clip Iris + Pupil + Catchlights strictly inside the live Sclera alpha!
+    if (openClamped > 0.045) {
+      // 1. Draw column-warped Sclera aperture stencil (corners pinch cleanly, center arches organically!)
+      const scTexW = sc.img.naturalWidth || sc.img.width;
+      const scTexH = sc.img.naturalHeight || sc.img.height;
+      const scCols = 22;
+      for (let c = 0; c < scCols; c++) {
+        const t0 = c / scCols;
+        const t1 = (c + 1) / scCols;
+        const sx0 = Math.max(0, Math.floor(t0 * scTexW - (c > 0 ? 1 : 0)));
+        const sx1 = Math.min(scTexW, Math.ceil(t1 * scTexW + (c < scCols - 1 ? 1 : 0)));
+        const sw = sx1 - sx0;
+        if (sw <= 0) continue;
+
+        const dx0 = sc.x + (sx0 / scTexW) * sc.w - (c > 0 ? 0.18 : 0);
+        const dw = (sw / scTexW) * sc.w + (c > 0 ? 0.18 : 0);
+        const uMid = (t0 + t1) * 0.5;
+        const xMid = sc.x + uMid * sc.w;
+        const cornerPinch = (1.0 - Math.pow(Math.sin(Math.PI * uMid), 1.8)) * (closedT * 7.2 + smile * 2.8);
+        const topDrop = upperDropAt(xMid) + cornerPinch;
+        const botLift = lowerLiftAt(xMid) + cornerPinch * 0.45;
+        const dh = sc.h - topDrop - botLift;
+        if (dh > 0.35) {
+          ectx.drawImage(sc.img, sx0, 0, sw, scTexH, dx0, sc.y + topDrop, dw, dh);
+        }
+      }
+
+      // 2. Clip Iris + Pupil + Catchlights strictly inside the live warped Sclera alpha!
       ectx.globalCompositeOperation = "source-atop";
       const gx = gazeX * 5.2;
-      const gy = -gazeY * 2.6 + (1 - Math.min(1, openClamped)) * 2.4;
+      const gy = -gazeY * 2.6 + closedT * 2.0 - smile * 0.9;
 
       if (ir?.visible) {
         ectx.drawImage(ir.img, ir.x + gx, ir.y + gy, ir.w, ir.h);
@@ -716,25 +777,46 @@ async function init() {
       ectx.globalCompositeOperation = "source-over";
     }
 
-    // 3. Eyelashes ride smoothly along the live upper/lower lid curve (zero rectangular skin patches!)
-    const closedT = 1.0 - Math.min(1.0, openClamped);
+    // 3. Column-warped Lower & Upper Eyelashes riding the EXACT same pinned-canthus curve (never crosses iris!)
     if (lashLo?.visible && openClamped > 0.08) {
+      const loTexW = lashLo.img.naturalWidth || lashLo.img.width;
+      const loTexH = lashLo.img.naturalHeight || lashLo.img.height;
+      const loCols = 14;
       ectx.globalAlpha = clamp(openClamped * 1.15, 0, 1);
-      ectx.drawImage(lashLo.img, lashLo.x, lashLo.y - closedT * 2.6 - smile * 1.8, lashLo.w, lashLo.h);
+      for (let c = 0; c < loCols; c++) {
+        const t0 = c / loCols;
+        const t1 = (c + 1) / loCols;
+        const sx0 = Math.max(0, Math.floor(t0 * loTexW - (c > 0 ? 1 : 0)));
+        const sx1 = Math.min(loTexW, Math.ceil(t1 * loTexW + (c < loCols - 1 ? 1 : 0)));
+        const sw = sx1 - sx0;
+        if (sw <= 0) continue;
+        const dx0 = lashLo.x + (sx0 / loTexW) * lashLo.w - (c > 0 ? 0.16 : 0);
+        const dw = (sw / loTexW) * lashLo.w + (c > 0 ? 0.16 : 0);
+        const xMid = lashLo.x + ((t0 + t1) * 0.5) * lashLo.w;
+        ectx.drawImage(lashLo.img, sx0, 0, sw, loTexH, dx0, lashLo.y - lowerLiftAt(xMid), dw, lashLo.h);
+      }
       ectx.globalAlpha = 1.0;
     }
+
     if (lashUp?.visible) {
-      const dropY = closedT * (sc.h * 0.88) - smile * 1.6;
-      const squashY = 1.0 - closedT * 0.34;
-      const lashCx = lashUp.x + lashUp.w * 0.5;
-      const lashCy = lashUp.y + dropY + lashUp.h * 0.5;
-      ectx.save();
-      ectx.translate(lashCx, lashCy);
-      ectx.rotate((isLeft ? -1 : 1) * closedT * 0.04);
-      ectx.scale(1.0, squashY);
-      ectx.translate(-lashCx, -lashCy);
-      ectx.drawImage(lashUp.img, lashUp.x, lashUp.y + dropY, lashUp.w, lashUp.h);
-      ectx.restore();
+      const upTexW = lashUp.img.naturalWidth || lashUp.img.width;
+      const upTexH = lashUp.img.naturalHeight || lashUp.img.height;
+      const upCols = 24;
+      const squashH = lashUp.h * (1.0 - closedT * 0.18);
+      const squashPadY = lashUp.h - squashH;
+      for (let c = 0; c < upCols; c++) {
+        const t0 = c / upCols;
+        const t1 = (c + 1) / upCols;
+        const sx0 = Math.max(0, Math.floor(t0 * upTexW - (c > 0 ? 1 : 0)));
+        const sx1 = Math.min(upTexW, Math.ceil(t1 * upTexW + (c < upCols - 1 ? 1 : 0)));
+        const sw = sx1 - sx0;
+        if (sw <= 0) continue;
+        const dx0 = lashUp.x + (sx0 / upTexW) * lashUp.w - (c > 0 ? 0.18 : 0);
+        const dw = (sw / upTexW) * lashUp.w + (c > 0 ? 0.18 : 0);
+        const xMid = lashUp.x + ((t0 + t1) * 0.5) * lashUp.w;
+        const dyCol = upperDropAt(xMid);
+        ectx.drawImage(lashUp.img, sx0, 0, sw, upTexH, dx0, lashUp.y + squashPadY * 0.65 + dyCol, dw, squashH);
+      }
     }
 
     ectx.restore();
@@ -1051,17 +1133,77 @@ async function init() {
         }
       }
 
+      // Head-locked crown + flowing back-hair deformer (01_BackHair):
+      // Crown behind skull (y <= headPy) moves 100% with Head yaw/pitch/roll; lower curtain flows with torso & spring physics!
       if (group === "01_BackHair") {
-        // Counter-parallax behind head + flowing tip curve
-        dx += -angleX * 0.22 + bodyYawX * 0.6;
-        dy += breathY * 0.7;
         const sideForce = id.includes("Left")
           ? hairSideL * 11.0
           : id.includes("Right")
             ? hairSideR * 11.0
             : (hairSideL + hairSideR) * 5.2;
-        tipBendX = sideForce + breeze * 1.35 - angleX * 0.28;
-        midWaveX = Math.sin(now * 0.0022 + (id.includes("Left") ? 0.8 : -0.8)) * 1.8;
+        const bhTipBendX = sideForce + breeze * 1.35 - angleX * 0.22;
+        const bhWaveX = Math.sin(now * 0.0022 + (id.includes("Left") ? 0.8 : -0.8)) * 1.6;
+        const totalHeadRot = headRollRad + bodyRollRad * 0.45;
+        const cosH = Math.cos(totalHeadRot);
+        const sinH = Math.sin(totalHeadRot);
+        const layerCx = layer.x + layer.w * 0.5;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawArticulatedHorizontalBands(
+          ctx,
+          layer.img,
+          layer.x,
+          layer.y,
+          layer.w,
+          layer.h,
+          (_tm, worldY) => {
+            const rawHeadT = clamp(1.0 - (worldY - (headPy - 10)) / 320.0, 0.0, 1.0);
+            const headW = rawHeadT * rawHeadT * (3.0 - 2.0 * rawHeadT);
+            // Exact rigid-head displacement at (layerCx, worldY)
+            const rx = layerCx - headPx;
+            const ry = worldY - headPy;
+            const rotDx = rx * cosH - ry * sinH - rx;
+            const rotDy = rx * sinH + ry * cosH - ry;
+            const headDx = bodyYawX + headYawX - angleX * 0.06 + rotDx;
+            const headDy = breathY + headPitchY + rotDy;
+
+            // Lower hair curtain sway (t=0 at shoulders y=520 -> t=1 at tips y=1400)
+            const flowT = clamp((worldY - 500.0) / 880.0, 0.0, 1.0);
+            const bodyDx = bodyYawX * 0.72 - angleX * 0.14 + bhTipBendX * (flowT * flowT) + bhWaveX * Math.sin(flowT * Math.PI);
+            const bodyDy = breathY * 0.82;
+
+            return [headDx * headW + bodyDx * (1.0 - headW), headDy * headW + bodyDy * (1.0 - headW)];
+          },
+          18,
+        );
+        ctx.restore();
+        continue;
+      }
+
+      // Articulated neck deformer: top behind chin follows 72% Head, mid-neck (choker) 45%, collarbones 0% (welded to Body_Torso!)
+      if (id === "Body_Neck") {
+        const totalHeadRot = headRollRad + bodyRollRad * 0.45;
+        ctx.save();
+        ctx.translate(bodyPx, bodyPy);
+        ctx.rotate(bodyRollRad * 0.38);
+        ctx.translate(-bodyPx, -bodyPy);
+        drawArticulatedHorizontalBands(
+          ctx,
+          layer.img,
+          layer.x,
+          layer.y,
+          layer.w,
+          layer.h,
+          (tm, worldY) => {
+            const neckHeadW = Math.pow(clamp(1.0 - (worldY - 405.0) / 118.0, 0.0, 1.0), 1.15) * 0.72;
+            const bendDx = -Math.sin(totalHeadRot) * (worldY - headPy) * neckHeadW;
+            return [bodyYawX + headYawX * neckHeadW + bendDx, breathY + headPitchY * neckHeadW * 0.85];
+          },
+          12,
+        );
+        ctx.restore();
+        continue;
       }
 
       if (BODY_SWAY_GROUPS.has(group)) {
@@ -1072,9 +1214,12 @@ async function init() {
           dy += breathY;
         }
         if (id.startsWith("Choker_")) {
-          // Choker follows upper neck smoothly between head & torso
-          dx += headYawX * 0.32;
-          dy += headPitchY * 0.22;
+          // Choker sits at mid-neck (y~455 -> matches Body_Neck's 45% head-follow weight!)
+          dx += headYawX * 0.45 - Math.sin(headRollRad) * 14.0;
+          dy += headPitchY * 0.38;
+          if (id === "Choker_Ring") {
+            tipBendX = hairFront * 2.2 + breeze * 0.25;
+          }
         }
         if (id.startsWith("Lower_Skirt") || id === "Lower_Chain") {
           tipBendX = jacketSway * 5.5 + breeze * 0.7;

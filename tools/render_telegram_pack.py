@@ -176,37 +176,59 @@ def _render_clipped_eye_master(
     if sc is None:
         return
 
-    open_v = clamp(open_raw, 0.0, 1.06)
+    open_v = clamp(open_raw, 0.0, 1.08)
     smile = clamp(smile_raw, 0.0, 1.0)
+    closed_t = 1.0 - min(1.0, open_v)
 
     # Master coordinates (2.0x logical)
     sc_mx = sc["x"] * 2.0
     sc_my = sc["y"] * 2.0
-    sc_mw = int(round(sc["w"] * 2.0))
-    sc_mh = int(round(sc["h"] * 2.0))
+    sc_mw = max(2, int(round(sc["w"] * 2.0)))
+    sc_mh = max(2, int(round(sc["h"] * 2.0)))
 
     ox = int(round(sc_mx - 64))
     oy = int(round(sc_my - 64))
     bw, bh = 280, 180
     eye_buf = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
 
-    if open_v > 0.055:
-        # 1. Squished sclera aperture
-        new_h = max(2, int(round(sc_mh * open_v)))
-        new_w = max(2, int(round(sc_mw * (1.0 + (1.0 - min(1.0, open_v)) * 0.03))))
-        sc_scaled = sc["master_image"].resize((new_w, new_h), Image.Resampling.LANCZOS)
-        sc_bot = sc_my + sc_mh * 0.86 - smile * 4.4
-        paste_x = int(round(sc_mx + (sc_mw - new_w) * 0.5)) - ox
-        paste_y = int(round(sc_bot - new_h * 0.86)) - oy
-        eye_buf.alpha_composite(sc_scaled, (paste_x, paste_y))
+    def upper_drop_at_mx(xm: float) -> float:
+        u = clamp((xm - sc_mx) / max(1.0, float(sc_mw)), 0.0, 1.0)
+        arch = math.sin(math.pi * u) ** 0.76
+        return closed_t * (sc_mh * 0.80) * (0.12 + 0.88 * arch) - smile * (2.5 - 1.7 * arch)
 
-        # Extract sclera stencil alpha
+    def lower_lift_at_mx(xm: float) -> float:
+        u = clamp((xm - sc_mx) / max(1.0, float(sc_mw)), 0.0, 1.0)
+        arch = math.sin(math.pi * u) ** 0.82
+        return closed_t * (sc_mh * 0.14) * arch + smile * (sc_mh * 0.32) * arch
+
+    if open_v > 0.045:
+        # 1. Column-warped Sclera aperture stencil (pinned inner & outer corners!)
+        sc_im = sc["master_image"]
+        sc_cols = 24
+        for c in range(sc_cols):
+            sx0 = int(round((c / sc_cols) * sc_mw))
+            sx1 = int(round(((c + 1) / sc_cols) * sc_mw))
+            if sx1 <= sx0:
+                continue
+            u_mid = (c + 0.5) / sc_cols
+            x_mid = sc_mx + (sx0 + sx1) * 0.5
+            corner_pinch = (1.0 - (math.sin(math.pi * u_mid) ** 1.8)) * (closed_t * 14.4 + smile * 5.6)
+            top_drop = upper_drop_at_mx(x_mid) + corner_pinch
+            bot_lift = lower_lift_at_mx(x_mid) + corner_pinch * 0.45
+            dh = int(round(sc_mh - top_drop - bot_lift))
+            if dh >= 1:
+                col_im = sc_im.crop((sx0, 0, sx1, sc_mh)).resize((sx1 - sx0, dh), Image.Resampling.LANCZOS)
+                eye_buf.alpha_composite(
+                    col_im,
+                    (int(round(sc_mx + sx0)) - ox, int(round(sc_my + top_drop)) - oy),
+                )
+
         stencil_a = np.asarray(eye_buf)[:, :, 3].astype(np.float32) / 255.0
 
-        # 2. Composite iris + pupil + highlights onto an inner buffer and mask by stencil_a!
+        # 2. Composite iris + pupil + highlights onto an inner buffer and mask strictly by stencil_a!
         inner = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
         gx = gaze_x * 10.4
-        gy = -gaze_y * 5.2 + (1.0 - min(1.0, open_v)) * 4.8
+        gy = -gaze_y * 5.2 + closed_t * 4.0 - smile * 1.8
 
         if ir is not None:
             inner.alpha_composite(
@@ -235,30 +257,45 @@ def _render_clipped_eye_master(
         in_arr[:, :, 3] = np.round(in_arr[:, :, 3].astype(np.float32) * stencil_a).astype(np.uint8)
         eye_buf.alpha_composite(Image.fromarray(in_arr, "RGBA"), (0, 0))
 
-    # 3. Eyelashes riding along live lid curve (zero rectangular skin patches!)
-    closed_t = 1.0 - min(1.0, open_v)
+    # 3. Column-warped Lower & Upper Eyelashes riding the EXACT same pinned-canthus curve (never crosses iris!)
     if lash_lo is not None and open_v > 0.08:
         lo_im = _scale_alpha(lash_lo["master_image"], clamp(open_v * 1.15, 0.0, 1.0))
-        eye_buf.alpha_composite(
-            lo_im,
-            (
-                int(round(lash_lo["x"] * 2.0)) - ox,
-                int(round(lash_lo["y"] * 2.0 - closed_t * 5.2 - smile * 3.6)) - oy,
-            ),
-        )
+        lo_w, lo_h = lo_im.size
+        lo_mx = lash_lo["x"] * 2.0
+        lo_my = lash_lo["y"] * 2.0
+        lo_cols = 16
+        for c in range(lo_cols):
+            sx0 = int(round((c / lo_cols) * lo_w))
+            sx1 = int(round(((c + 1) / lo_cols) * lo_w))
+            if sx1 <= sx0:
+                continue
+            x_mid = lo_mx + (sx0 + sx1) * 0.5
+            col_im = lo_im.crop((sx0, 0, sx1, lo_h))
+            eye_buf.alpha_composite(
+                col_im,
+                (int(round(lo_mx + sx0)) - ox, int(round(lo_my - lower_lift_at_mx(x_mid))) - oy),
+            )
+
     if lash_up is not None:
         lu_im = lash_up["master_image"]
         lw, lh = lu_im.size
-        squash_h = max(4, int(round(lh * (1.0 - closed_t * 0.34))))
-        lu_sq = lu_im.resize((lw, squash_h), Image.Resampling.LANCZOS)
-        rot_deg = (1.0 if is_left else -1.0) * closed_t * 2.3
-        if abs(rot_deg) > 0.1:
-            lu_sq = lu_sq.rotate(rot_deg, resample=Image.Resampling.BICUBIC, expand=False)
-        drop_my = closed_t * (sc_mh * 0.88) - smile * 3.2 + (lh - squash_h) * 0.5
-        eye_buf.alpha_composite(
-            lu_sq,
-            (int(round(lash_up["x"] * 2.0)) - ox, int(round(lash_up["y"] * 2.0 + drop_my)) - oy),
-        )
+        lu_mx = lash_up["x"] * 2.0
+        lu_my = lash_up["y"] * 2.0
+        squash_h = max(4, int(round(lh * (1.0 - closed_t * 0.18))))
+        pad_y = (lh - squash_h) * 0.65
+        up_cols = 26
+        for c in range(up_cols):
+            sx0 = int(round((c / up_cols) * lw))
+            sx1 = int(round(((c + 1) / up_cols) * lw))
+            if sx1 <= sx0:
+                continue
+            x_mid = lu_mx + (sx0 + sx1) * 0.5
+            dy_col = upper_drop_at_mx(x_mid)
+            col_im = lu_im.crop((sx0, 0, sx1, lh)).resize((sx1 - sx0, squash_h), Image.Resampling.LANCZOS)
+            eye_buf.alpha_composite(
+                col_im,
+                (int(round(lu_mx + sx0)) - ox, int(round(lu_my + pad_y + dy_col)) - oy),
+            )
 
     head_canvas.alpha_composite(
         eye_buf,
@@ -368,6 +405,32 @@ def _render_clipped_mouth_master(
     head_canvas.alpha_composite(down, (int(round(ox + parallax_mx)), int(round(oy + parallax_my))))
 
 
+def _paste_articulated_bands_master(
+    canvas: Image.Image,
+    src_im: Image.Image,
+    base_mx: float,
+    base_my: float,
+    world_top_y: float,
+    shift_fn,
+    bands: int = 18,
+    alpha_mul: float = 1.0,
+) -> None:
+    im = _scale_alpha(src_im, alpha_mul)
+    tw, th = im.size
+    if tw <= 0 or th <= 0:
+        return
+    for b in range(bands):
+        sy0 = max(0, int(math.floor((b / bands) * th)) - (1 if b > 0 else 0))
+        sy1 = min(th, int(math.ceil(((b + 1) / bands) * th)) + (1 if b < bands - 1 else 0))
+        if sy1 <= sy0:
+            continue
+        tm = (b + 0.5) / bands
+        world_y = world_top_y + tm * th
+        dx_m, dy_m = shift_fn(tm, world_y)
+        strip = im.crop((0, sy0, tw, sy1))
+        canvas.alpha_composite(strip, (int(round(base_mx + dx_m)), int(round(base_my + sy0 + dy_m))))
+
+
 def render_rig_frame(
     layers: list[dict[str, Any]],
     layer_by_id: dict[str, dict[str, Any]],
@@ -379,6 +442,7 @@ def render_rig_frame(
     cam_cx_master: float = 1500.0,
     cam_cy_master: float = 920.0,
     crop_h_master: float = 1360.0,
+    layer_filter=None,
 ) -> Image.Image:
     stage = make_studio_backdrop(out_w, out_h)
 
@@ -437,6 +501,8 @@ def render_rig_frame(
         lid = layer["id"]
         group = layer["group"]
         if group == "00_Guides":
+            continue
+        if layer_filter is not None and not layer_filter(group, lid):
             continue
         # Skip layers completely below portrait window
         if layer["y"] * 2.0 > win_y + win_h:
@@ -500,22 +566,74 @@ def render_rig_frame(
             dy_m += math.sin(time_sec * 2.2 + layer["x"] * 0.02) * 7.0
             dx_m += math.cos(time_sec * 1.6 + layer["y"] * 0.01) * 4.5
         elif group == "01_BackHair":
-            dx_m += -angle_x * 0.44 + body_yaw_mx * 0.6 + (
-                hair_side_l * 10.0
+            head_mx_w = pivots["head"][0] * 2.0
+            head_my_w = pivots["head"][1] * 2.0
+            rot_rad = -math.radians(head_roll_deg)
+            cos_h = math.cos(rot_rad)
+            sin_h = math.sin(rot_rad)
+            side_force_m = (
+                hair_side_l * 22.0
                 if "Left" in lid
-                else hair_side_r * 10.0
+                else hair_side_r * 22.0
                 if "Right" in lid
-                else (hair_side_l + hair_side_r) * 4.5
+                else (hair_side_l + hair_side_r) * 10.4
+            ) - angle_x * 0.44
+            layer_cx_m = layer["x"] * 2.0 + layer["w"]
+
+            def bh_shift(_tm: float, world_y_m: float) -> tuple[float, float]:
+                raw_t = clamp(1.0 - (world_y_m - (head_my_w - 20.0)) / 640.0, 0.0, 1.0)
+                hw = raw_t * raw_t * (3.0 - 2.0 * raw_t)
+                rx = layer_cx_m - head_mx_w
+                ry = world_y_m - head_my_w
+                rot_dx = rx * cos_h - ry * sin_h - rx
+                rot_dy = rx * sin_h + ry * cos_h - ry
+                h_dx = body_yaw_mx + head_yaw_mx - angle_x * 0.12 + rot_dx
+                h_dy = breath_my + head_pitch_my + rot_dy
+                flow_t = clamp((world_y_m - 1000.0) / 1760.0, 0.0, 1.0)
+                b_dx = body_yaw_mx * 0.72 - angle_x * 0.28 + side_force_m * (flow_t * flow_t)
+                b_dy = breath_my * 0.82
+                return (h_dx * hw + b_dx * (1.0 - hw), h_dy * hw + b_dy * (1.0 - hw))
+
+            _paste_articulated_bands_master(
+                body_canvas,
+                layer["master_image"],
+                layer["x"] * 2.0 - win_x,
+                layer["y"] * 2.0 - win_y,
+                layer["y"] * 2.0,
+                bh_shift,
+                bands=20,
             )
-            dy_m += breath_my * 0.65
+            continue
+        elif lid == "Body_Neck":
+            head_my_w = pivots["head"][1] * 2.0
+            rot_rad = -math.radians(head_roll_deg)
+
+            def neck_shift(_tm: float, world_y_m: float) -> tuple[float, float]:
+                nhw = (clamp(1.0 - (world_y_m - 810.0) / 236.0, 0.0, 1.0) ** 1.15) * 0.72
+                bend_dx = -math.sin(rot_rad) * (world_y_m - head_my_w) * nhw
+                return (
+                    body_yaw_mx + head_yaw_mx * nhw + bend_dx,
+                    breath_my + head_pitch_my * nhw * 0.85,
+                )
+
+            _paste_articulated_bands_master(
+                body_canvas,
+                layer["master_image"],
+                layer["x"] * 2.0 - win_x,
+                layer["y"] * 2.0 - win_y,
+                layer["y"] * 2.0,
+                neck_shift,
+                bands=14,
+            )
+            continue
         elif group in BODY_SWAY_GROUPS:
             is_lower_pinned = any(k in lid for k in ("Boot", "Foot", "Stocking", "Leg"))
             if not is_lower_pinned:
                 dx_m += body_yaw_mx
                 dy_m += breath_my
             if lid.startswith("Choker_"):
-                dx_m += head_yaw_mx * 0.32
-                dy_m += head_pitch_my * 0.22
+                dx_m += head_yaw_mx * 0.45 - math.sin(-math.radians(head_roll_deg)) * 28.0
+                dy_m += head_pitch_my * 0.38
             if lid.startswith("Jacket_") or lid.startswith("Sleeve_"):
                 dx_m += jacket_sway * 6.5
                 dy_m += breath_my * 0.25
