@@ -252,59 +252,59 @@
       "silk_camisole": {
         "torso": {
           "file": "wardrobe/top_silk_camisole_torso.png",
-          "x": 583.5,
-          "y": 471.5,
-          "w": 333.5,
-          "h": 500.5,
-          "texW": 334,
-          "texH": 500
+          "x": 577.0,
+          "y": 473.5,
+          "w": 346.0,
+          "h": 498.5,
+          "texW": 346,
+          "texH": 498
         },
         "armL": {
           "file": "wardrobe/top_silk_camisole_armL.png",
-          "x": 897.5,
-          "y": 596.5,
-          "w": 78.5,
-          "h": 76.5,
-          "texW": 78,
-          "texH": 76
+          "x": 889.0,
+          "y": 586.0,
+          "w": 87.0,
+          "h": 80.5,
+          "texW": 87,
+          "texH": 80
         },
         "armR": {
           "file": "wardrobe/top_silk_camisole_armR.png",
           "x": 528.5,
-          "y": 596.5,
-          "w": 74.0,
-          "h": 76.0,
-          "texW": 74,
-          "texH": 76
+          "y": 588.5,
+          "w": 82.5,
+          "h": 78.0,
+          "texW": 82,
+          "texH": 78
         }
       },
       "cropped_hoodie": {
         "torso": {
           "file": "wardrobe/top_cropped_hoodie_torso.png",
-          "x": 564.5,
+          "x": 550.0,
           "y": 408.0,
-          "w": 371.0,
+          "w": 400.5,
           "h": 420.0,
-          "texW": 371,
+          "texW": 400,
           "texH": 420
         },
         "armL": {
           "file": "wardrobe/top_cropped_hoodie_armL.png",
-          "x": 841.5,
-          "y": 462.5,
-          "w": 272.5,
-          "h": 665.0,
-          "texW": 272,
-          "texH": 665
+          "x": 833.0,
+          "y": 417.0,
+          "w": 281.0,
+          "h": 710.5,
+          "texW": 281,
+          "texH": 710
         },
         "armR": {
           "file": "wardrobe/top_cropped_hoodie_armR.png",
           "x": 388.5,
-          "y": 463.5,
-          "w": 269.5,
-          "h": 664.0,
-          "texW": 270,
-          "texH": 664
+          "y": 418.0,
+          "w": 278.0,
+          "h": 709.5,
+          "texW": 278,
+          "texH": 710
         }
       }
     },
@@ -348,9 +348,9 @@
           "x": 535.5,
           "y": 867.5,
           "w": 424.0,
-          "h": 332.0,
+          "h": 333.5,
           "texW": 424,
-          "texH": 332
+          "texH": 334
         }
       }
     },
@@ -397,38 +397,38 @@
         "lapelL": {
           "file": "wardrobe/outerwear_oversized_cardigan_lapelL.png",
           "x": 802.5,
-          "y": 661.0,
-          "w": 130.5,
-          "h": 562.0,
-          "texW": 130,
-          "texH": 562
+          "y": 615.0,
+          "w": 154.5,
+          "h": 608.0,
+          "texW": 154,
+          "texH": 608
         },
         "lapelR": {
           "file": "wardrobe/outerwear_oversized_cardigan_lapelR.png",
-          "x": 565.0,
+          "x": 543.0,
           "y": 549.5,
-          "w": 138.0,
+          "w": 160.0,
           "h": 674.0,
-          "texW": 138,
+          "texW": 160,
           "texH": 674
         },
         "armL": {
           "file": "wardrobe/outerwear_oversized_cardigan_armL.png",
-          "x": 904.0,
+          "x": 882.0,
           "y": 613.5,
-          "w": 209.0,
-          "h": 539.0,
-          "texW": 209,
-          "texH": 539
+          "w": 231.0,
+          "h": 539.5,
+          "texW": 231,
+          "texH": 540
         },
         "armR": {
           "file": "wardrobe/outerwear_oversized_cardigan_armR.png",
           "x": 388.5,
-          "y": 608.0,
-          "w": 208.5,
-          "h": 544.5,
-          "texW": 208,
-          "texH": 544
+          "y": 575.5,
+          "w": 237.5,
+          "h": 577.5,
+          "texW": 238,
+          "texH": 578
         }
       }
     },
@@ -438,19 +438,19 @@
           "file": "wardrobe/legwear_sheer_stockings_garter_legL.png",
           "x": 749.0,
           "y": 1153.0,
-          "w": 210.0,
-          "h": 874.5,
-          "texW": 210,
-          "texH": 874
+          "w": 208.5,
+          "h": 875.0,
+          "texW": 208,
+          "texH": 875
         },
         "legR": {
           "file": "wardrobe/legwear_sheer_stockings_garter_legR.png",
-          "x": 543.5,
+          "x": 545.0,
           "y": 1153.0,
-          "w": 208.0,
-          "h": 874.5,
-          "texW": 208,
-          "texH": 874
+          "w": 206.5,
+          "h": 875.0,
+          "texW": 206,
+          "texH": 875
         }
       },
       "white_kneehighs": {
@@ -498,20 +498,20 @@
       "gothic_boots": {
         "footL": {
           "file": "wardrobe/footwear_gothic_boots_footL.png",
-          "x": 750.0,
+          "x": 750.5,
           "y": 1991.0,
-          "w": 114.0,
+          "w": 129.5,
           "h": 393.5,
-          "texW": 114,
+          "texW": 130,
           "texH": 394
         },
         "footR": {
           "file": "wardrobe/footwear_gothic_boots_footR.png",
-          "x": 637.0,
+          "x": 622.0,
           "y": 1991.0,
-          "w": 113.5,
+          "w": 127.0,
           "h": 393.5,
-          "texW": 114,
+          "texW": 127,
           "texH": 394
         }
       },
@@ -563,7 +563,7 @@
           "x": 667.0,
           "y": 120.0,
           "w": 167.0,
-          "h": 232.0,
+          "h": 232.5,
           "texW": 167,
           "texH": 232
         }

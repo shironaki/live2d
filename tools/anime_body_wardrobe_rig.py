@@ -764,22 +764,23 @@ def build_all_wardrobe_items(
 
     cam_rgba = ce_no_skin.copy()
     cam_w = np.clip((y_waist_curve + 2.5 - yy_ce) / 2.5, 0.0, 1.0)
-    cam_rgba[:, :, 3] = np.round(cam_rgba[:, :, 3].astype(np.float32) * cam_w).astype(np.uint8)
+    # Clip cleanly to `bsl_fg_src` so zero off-shoulder ribbon stubs float outside the shoulders!
+    cam_rgba[:, :, 3] = np.round(cam_rgba[:, :, 3].astype(np.float32) * cam_w * bsl_fg_src.astype(np.float32)).astype(np.uint8)
     cam_pl, cm_ox, cm_oy = place_to_master(cam_rgba, src_cx=BPM_CX, src_top_y=BPM_TOP_Y, sx=BPM_SCALE)
     silk_camisole = {
         "torso": cut_master_poly(
             cam_pl, cm_ox, cm_oy,
-            [(bpmx(418), bpmy(176)), (bpmx(577), bpmy(176)), (bpmx(572), bpmy(418)), (bpmx(423), bpmy(418))],
-            feather=1.0,
+            [(bpmx(414), bpmy(176)), (bpmx(581), bpmy(176)), (bpmx(572), bpmy(418)), (bpmx(423), bpmy(418))],
+            feather=1.2,
         ),
         "armL": cut_master_poly(
             cam_pl, cm_ox, cm_oy,
-            [(bpmx(568), bpmy(210)), (bpmx(615), bpmy(210)), (bpmx(615), bpmy(275)), (bpmx(568), bpmy(275))],
+            [(bpmx(564), bpmy(210)), (bpmx(606), bpmy(210)), (bpmx(606), bpmy(272)), (bpmx(564), bpmy(272))],
             feather=1.2,
         ),
         "armR": cut_master_poly(
             cam_pl, cm_ox, cm_oy,
-            [(bpmx(380), bpmy(210)), (bpmx(427), bpmy(210)), (bpmx(427), bpmy(275)), (bpmx(380), bpmy(275))],
+            [(bpmx(389), bpmy(210)), (bpmx(431), bpmy(210)), (bpmx(431), bpmy(272)), (bpmx(389), bpmy(272))],
             feather=1.2,
         ),
     }
@@ -827,16 +828,18 @@ def build_all_wardrobe_items(
     ch_min = chrf.min(axis=2)
     ch_max = chrf.max(axis=2)
 
+    # Curved inner-thigh shorts hem so zero rectangular notch appears between thighs!
+    sh_dx = np.abs(xx_ch - BPM_CX)
+    sh_inner_arch_y = 484.0 + 38.0 * np.clip((sh_dx - 5.0) / 22.0, 0.0, 1.0) ** 1.4
     is_grey_shorts_core = (
         (ch_rgba[:, :, 3] > 60)
         & (yy_ch >= 370)
-        & (yy_ch <= 520)
+        & (yy_ch <= sh_inner_arch_y)
         & (xx_ch >= 404)
         & (xx_ch <= 591)
         & (ch_min >= 92)
         & (ch_max <= 225)
         & ((ch_max - ch_min) <= 22)
-        & (~((yy_ch >= 482) & (np.abs(xx_ch - BPM_CX) <= 18)))  # clean inner-thigh opening!
     )
     lbl_sh, _ = ndimage.label(ndimage.binary_closing(is_grey_shorts_core, iterations=2))
     # Keep connected components seeded on left & right shorts panels `(450, 445)` and `(450, 550)`
@@ -847,7 +850,7 @@ def build_all_wardrobe_items(
         ndimage.binary_dilation(shorts_clean_mask, iterations=2)
         & (ch_rgba[:, :, 3] > 40)
         & bsl_fg_src
-        & (~((yy_ch >= 484) & (np.abs(xx_ch - BPM_CX) <= 15)))
+        & (yy_ch <= (sh_inner_arch_y + 2.0))
     )
     lsh_rgba = ch_rgba.copy()
     lsh_rgba[:, :, 3] = np.round(
@@ -882,17 +885,17 @@ def build_all_wardrobe_items(
     cropped_hoodie = {
         "torso": cut_master_poly(
             hood_pl, hd_ox, hd_oy,
-            [(bpmx(406), bpmy(148)), (bpmx(589), bpmy(148)), (bpmx(568), bpmy(348)), (bpmx(427), bpmy(348))],
+            [(bpmx(394), bpmy(148)), (bpmx(601), bpmy(148)), (bpmx(568), bpmy(348)), (bpmx(427), bpmy(348))],
             feather=2.4,
         ),
         "armL": cut_master_poly(
             hood_pl, hd_ox, hd_oy,
-            [(bpmx(542), bpmy(178)), (bpmx(682), bpmy(178)), (bpmx(682), bpmy(490)), (bpmx(574), bpmy(490))],
+            [(bpmx(538), bpmy(156)), (bpmx(682), bpmy(156)), (bpmx(682), bpmy(490)), (bpmx(574), bpmy(490))],
             feather=2.4,
         ),
         "armR": cut_master_poly(
             hood_pl, hd_ox, hd_oy,
-            [(bpmx(313), bpmy(178)), (bpmx(453), bpmy(178)), (bpmx(421), bpmy(490)), (bpmx(313), bpmy(490))],
+            [(bpmx(313), bpmy(156)), (bpmx(457), bpmy(156)), (bpmx(421), bpmy(490)), (bpmx(313), bpmy(490))],
             feather=1.6,
         ),
     }
@@ -936,37 +939,49 @@ def build_all_wardrobe_items(
     stk_only[:, :, 3] = np.round(
         stk_only[:, :, 3].astype(np.float32) * ndimage.gaussian_filter(stk_keep.astype(np.float32), sigma=0.75)
     ).astype(np.uint8)
-    stk_sx = 3.52
+    stk_sx = 3.78
     stk_pl, stk_ox, stk_oy = place_to_master(
         stk_only, src_cx=497.5, src_top_y=0.0, sx=stk_sx, sy=lg_sy, dst_top_y=lg_dst_top
     )
     sy0, sx0 = max(0, stk_oy), max(0, stk_ox)
-    sy1, sx1 = min(MASTER_H, stk_oy + stk_pl.shape[0]), min(MASTER_W, stk_ox + stk_pl.shape[1])
-    stk_sub = stk_pl[sy0 - stk_oy : sy1 - stk_oy, sx0 - stk_ox : sx1 - stk_ox, 3]
-    stk_pl[sy0 - stk_oy : sy1 - stk_oy, sx0 - stk_ox : sx1 - stk_ox, 3] = np.where(
-        body_alpha_dil[sy0:sy1, sx0:sx1], stk_sub, 0
+    sy1, sx1 = min(MASTER_H, stk_oy + stk_pl.shape[0]), min(MASTER_W, stk_ox + stk_ox + (sx1 - sx0)) if False else min(MASTER_W, stk_ox + stk_pl.shape[1])
+    body_stk_exact = ndimage.binary_dilation(body_alpha_master, iterations=1)
+    # Fill any tiny uncovered outer/inner calf edge below the garter hem (`ym >= 2495..4120`) with matching sheer dark nylon!
+    ym_stk_grid = np.arange(sy0, sy1)[:, None]
+    need_nylon_fill = (
+        body_stk_exact[sy0:sy1, sx0:sx1]
+        & (ym_stk_grid >= 2665)
+        & (ym_stk_grid <= 4120)
+        & (stk_pl[sy0 - stk_oy : sy1 - stk_oy, sx0 - stk_ox : sx1 - stk_ox, 3] < 90)
     )
+    stk_win = stk_pl[sy0 - stk_oy : sy1 - stk_oy, sx0 - stk_ox : sx1 - stk_ox]
+    stk_win[need_nylon_fill, 0] = 44
+    stk_win[need_nylon_fill, 1] = 33
+    stk_win[need_nylon_fill, 2] = 36
+    stk_win[need_nylon_fill, 3] = 192
+    stk_win[:, :, 3] = np.where(body_stk_exact[sy0:sy1, sx0:sx1], stk_win[:, :, 3], 0)
     sheer_stockings_garter = {
         "legL": cut_master_poly(
             stk_pl, stk_ox, stk_oy,
-            [(DST_CX, lgy(366)), (DST_CX + 165 * stk_sx, lgy(366)), (DST_CX + 165 * stk_sx, lgy(860)), (DST_CX, lgy(860))],
+            [(DST_CX, lgy(366)), (DST_CX + 168 * stk_sx, lgy(366)), (DST_CX + 168 * stk_sx, lgy(860)), (DST_CX, lgy(860))],
             feather=1.0,
         ),
         "legR": cut_master_poly(
             stk_pl, stk_ox, stk_oy,
-            [(DST_CX - 165 * stk_sx, lgy(366)), (DST_CX, lgy(366)), (DST_CX, lgy(860)), (DST_CX - 165 * stk_sx, lgy(860))],
+            [(DST_CX - 168 * stk_sx, lgy(366)), (DST_CX, lgy(366)), (DST_CX, lgy(860)), (DST_CX - 168 * stk_sx, lgy(860))],
             feather=1.0,
         ),
     }
 
     bt_only = lg_rgba.copy()
     bt_only[yy_lg < 842, 3] = 0
+    bt_sx = 3.68
     bt_pl, bt_ox, bt_oy = place_to_master(
-        bt_only, src_cx=497.5, src_top_y=0.0, sx=lg_sx, sy=lg_sy, dst_top_y=lg_dst_top
+        bt_only, src_cx=497.5, src_top_y=0.0, sx=bt_sx, sy=lg_sy, dst_top_y=lg_dst_top
     )
     gothic_boots = {
-        "footL": cut_master_poly(bt_pl, bt_ox, bt_oy, [(DST_CX, lgy(840)), (lgx(600), lgy(840)), (lgx(600), lgy(1062)), (DST_CX, lgy(1062))], feather=1.0),
-        "footR": cut_master_poly(bt_pl, bt_ox, bt_oy, [(lgx(395), lgy(840)), (DST_CX, lgy(840)), (DST_CX, lgy(1062)), (lgx(395), lgy(1062))], feather=1.0),
+        "footL": cut_master_poly(bt_pl, bt_ox, bt_oy, [(DST_CX, lgy(840)), (DST_CX + 115 * bt_sx, lgy(840)), (DST_CX + 115 * bt_sx, lgy(1062)), (DST_CX, lgy(1062))], feather=1.0),
+        "footR": cut_master_poly(bt_pl, bt_ox, bt_oy, [(DST_CX - 115 * bt_sx, lgy(840)), (DST_CX, lgy(840)), (DST_CX, lgy(1062)), (DST_CX - 115 * bt_sx, lgy(1062))], feather=1.0),
     }
 
     # --- Plate 6: Leather Biker Jacket (`jacket_isolated.png`, 992x1064) ---
@@ -1042,23 +1057,23 @@ def build_all_wardrobe_items(
     oversized_cardigan = {
         "lapelL": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(DST_CX, cdy(245)), (cdx(615), cdy(245)), (cdx(595), cdy(1185)), (DST_CX, cdy(1185))],
-            feather=1.6,
+            [(DST_CX, cdy(245)), (cdx(640), cdy(245)), (cdx(595), cdy(1185)), (DST_CX, cdy(1185))],
+            feather=2.2,
         ),
         "lapelR": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(235), cdy(245)), (DST_CX, cdy(245)), (DST_CX, cdy(1185)), (cdx(255), cdy(1185))],
-            feather=1.6,
+            [(cdx(210), cdy(245)), (DST_CX, cdy(245)), (DST_CX, cdy(1185)), (cdx(255), cdy(1185))],
+            feather=2.2,
         ),
         "armL": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(585), cdy(330)), (cdx(805), cdy(330)), (cdx(805), cdy(1080)), (cdx(590), cdy(1080))],
-            feather=1.6,
+            [(cdx(555), cdy(275)), (cdx(805), cdy(275)), (cdx(805), cdy(1080)), (cdx(590), cdy(1080))],
+            feather=2.2,
         ),
         "armR": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(45), cdy(330)), (cdx(265), cdy(330)), (cdx(260), cdy(1080)), (cdx(45), cdy(1080))],
-            feather=1.6,
+            [(cdx(45), cdy(275)), (cdx(295), cdy(275)), (cdx(260), cdy(1080)), (cdx(45), cdy(1080))],
+            feather=2.2,
         ),
     }
 
@@ -1087,20 +1102,14 @@ def build_all_wardrobe_items(
         "bobFront": cut_master_poly(bf_pl, bf_ox, bf_oy, [(1120, 225), (1880, 225), (1880, 1035), (1120, 1035)], feather=1.0),
     }
 
-    # Build natural center-parted front hairline (`open_forehead` -> `hairlineFront`) so hiding bangs
-    # reveals a genuine arched curtain-parted hairline over `Face_Base`'s upper forehead seam (ym~435)
-    # and tapers organically into `08_FrontHair` side-locks with ZERO horizontal shelf cut!
+    # Smooth rounded center-parted curtain arch (`open_forehead` -> `hairlineFront`)
     hl_rgba = bob_front_rgba.copy()
     dx_abs = np.abs(xx_b - 425.0)
-    dx_norm = dx_abs / 145.0
-    # Smooth center-parted curtain arch: opens forehead cleanly to y=308 at center (ym=465)
-    # and sweeps smoothly down along the temples (`dx_abs = 145..185`) to blend into side locks!
-    curtain_arch_y = 308.0 + 185.0 * np.clip(dx_norm ** 1.85, 0.0, 1.45)
-    part_notch = 15.0 * np.exp(-(((xx_b - 425.0) / 9.0) ** 2))
-    arch_limit = curtain_arch_y - part_notch
-    # Taper outer bob width (`dx_abs > 162`) smoothly to 0 so `08_FrontHair` side locks carry the outer silhouette cleanly!
+    dx_norm = dx_abs / 148.0
+    # Smooth quadratic-cosine dome (NO sharp pointy triangle peak in center!)
+    curtain_arch_y = 314.0 + 182.0 * np.clip(dx_norm ** 2.1, 0.0, 1.45)
     outer_temple_mask = np.clip((188.0 - dx_abs) / 24.0, 0.0, 1.0)
-    hl_keep = np.clip((arch_limit - yy_b) / 4.5, 0.0, 1.0) * outer_temple_mask
+    hl_keep = np.clip((curtain_arch_y - yy_b) / 5.5, 0.0, 1.0) * outer_temple_mask
     hl_rgba[:, :, 3] = np.round(hl_rgba[:, :, 3].astype(np.float32) * hl_keep).astype(np.uint8)
     hl_pl, hl_ox, hl_oy = place_to_master(hl_rgba, src_cx=425.0, src_top_y=54.0, sx=HC_SCALE)
     open_forehead_parts = {

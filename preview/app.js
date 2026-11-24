@@ -181,14 +181,59 @@ function drawTexturedTriangle(
 }
 
 /**
- * Render an arbitrary RGBA texture on a continuous `(cols x rows)` shared-vertex
- * triangle mesh deformed by `pointFn(worldX, worldY, uNorm, vNorm) -> [dxWorld, dyWorld]`
- * (where returned coordinates are absolute deformed world positions `[nx, ny]`).
+ * Seamless horizontal-row shear renderer (ZERO diagonal triangle seams!) for semi-transparent
+ * sheer stockings when un-torn and un-grabbed.
  */
-function drawSkinnedMesh(ctx, img, x, y, w, h, cols, rows, transformPointFn, seamExpandPx = 0.62) {
+function drawShearRows(ctx, img, x, y, w, h, rows, transformPointFn) {
   const texW = img.naturalWidth || img.width;
   const texH = img.naturalHeight || img.height;
   if (!texW || !texH || w <= 0 || h <= 0) return;
+
+  for (let r = 0; r < rows; r++) {
+    const sy0 = Math.floor((r * texH) / rows);
+    const sy1 = Math.floor(((r + 1) * texH) / rows);
+    const sh = sy1 - sy0;
+    if (sh <= 0) continue;
+
+    const v0 = sy0 / texH;
+    const v1 = sy1 / texH;
+    const wy0 = y + v0 * h;
+    const wy1 = y + v1 * h;
+    const [nx0, ny0] = transformPointFn(x, wy0, 0, v0);
+    const [nx1, ny1] = transformPointFn(x, wy1, 0, v1);
+    const spanY = Math.max(0.5, ny1 - ny0);
+    const shearX = (nx1 - nx0) / spanY;
+
+    ctx.save();
+    ctx.transform(1, 0, shearX, 1, nx0 - shearX * ny0, 0);
+    ctx.drawImage(img, 0, sy0, texW, sh, 0, ny0, w, spanY);
+    ctx.restore();
+  }
+}
+
+/**
+ * Render an arbitrary RGBA texture on a continuous `(cols x rows)` shared-vertex
+ * triangle mesh deformed by `pointFn(worldX, worldY, uNorm, vNorm) -> [nx, ny]`,
+ * with optional `[vMin, vMax]` sub-range clipping (e.g. hiding bare feet inside boots
+ * or drawing a foreground forearm-and-hand pass in front of skirts/tops!).
+ */
+function drawSkinnedMesh(
+  ctx,
+  img,
+  x,
+  y,
+  w,
+  h,
+  cols,
+  rows,
+  transformPointFn,
+  seamExpandPx = 0.62,
+  vMin = 0.0,
+  vMax = 1.0,
+) {
+  const texW = img.naturalWidth || img.width;
+  const texH = img.naturalHeight || img.height;
+  if (!texW || !texH || w <= 0 || h <= 0 || vMax <= vMin) return;
 
   const stride = cols + 1;
   const totalVerts = stride * (rows + 1);
@@ -198,7 +243,7 @@ function drawSkinnedMesh(ctx, img, x, y, w, h, cols, rows, transformPointFn, sea
   const vv = new Float32Array(totalVerts);
 
   for (let r = 0; r <= rows; r++) {
-    const vNorm = r / rows;
+    const vNorm = vMin + (r / rows) * (vMax - vMin);
     const wy = y + vNorm * h;
     const tv = vNorm * texH;
     for (let c = 0; c <= cols; c++) {
@@ -294,7 +339,7 @@ async function init() {
   const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  const ASSET_VER = "v=6.0";
+  const ASSET_VER = "v=6.1";
   let rigBundle;
   let modelBundle;
   let wardrobeManifest;
@@ -601,43 +646,62 @@ async function init() {
       const dur = note.dur;
       const osc = audioCtx.createOscillator();
       const subOsc = audioCtx.createOscillator();
+      const vib = audioCtx.createOscillator();
+      const vibGain = audioCtx.createGain();
       const f1 = audioCtx.createBiquadFilter();
       const f2 = audioCtx.createBiquadFilter();
+      const warmLp = audioCtx.createBiquadFilter();
       const env = audioCtx.createGain();
 
-      osc.type = "sawtooth";
+      osc.type = "triangle";
       osc.frequency.setValueAtTime(note.pitch, t0);
-      osc.frequency.exponentialRampToValueAtTime(note.pitchEnd || note.pitch * 1.03, t0 + dur);
+      osc.frequency.exponentialRampToValueAtTime(note.pitchEnd || note.pitch * 1.025, t0 + dur);
 
       subOsc.type = "sine";
-      subOsc.frequency.setValueAtTime(note.pitch, t0);
+      subOsc.frequency.setValueAtTime(note.pitch * 2.0, t0);
+      subOsc.frequency.exponentialRampToValueAtTime((note.pitchEnd || note.pitch * 1.025) * 2.0, t0 + dur);
 
-      // Japanese/Russian bright female vowel formants (A / I / U / E / O)
-      f1.type = "bandpass";
-      f1.frequency.setValueAtTime(note.f1 || 780, t0);
-      f1.Q.setValueAtTime(4.5, t0);
+      // Gentle 5.4 Hz natural female vocal vibrato
+      vib.type = "sine";
+      vib.frequency.setValueAtTime(5.4, t0);
+      vibGain.gain.setValueAtTime(3.2, t0);
+      vib.connect(vibGain);
+      vibGain.connect(osc.frequency);
+
+      f1.type = "peaking";
+      f1.frequency.setValueAtTime(note.f1 || 720, t0);
+      f1.gain.setValueAtTime(9.5, t0);
+      f1.Q.setValueAtTime(3.2, t0);
 
       f2.type = "peaking";
-      f2.frequency.setValueAtTime(note.f2 || 2350, t0);
-      f2.gain.setValueAtTime(8.0, t0);
-      f2.Q.setValueAtTime(3.5, t0);
+      f2.frequency.setValueAtTime(note.f2 || 2250, t0);
+      f2.gain.setValueAtTime(6.0, t0);
+      f2.Q.setValueAtTime(2.8, t0);
 
-      const peakGain = note.gain ?? 0.085;
+      warmLp.type = "lowpass";
+      warmLp.frequency.setValueAtTime(2450, t0);
+      warmLp.Q.setValueAtTime(0.8, t0);
+
+      const peakGain = note.gain ?? 0.065;
       env.gain.setValueAtTime(0.0001, t0);
-      env.gain.linearRampToValueAtTime(peakGain, t0 + Math.min(0.035, dur * 0.3));
+      env.gain.linearRampToValueAtTime(peakGain, t0 + Math.min(0.04, dur * 0.32));
       env.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
 
       osc.connect(f1);
       subOsc.connect(f1);
       f1.connect(f2);
-      f2.connect(env);
+      f2.connect(warmLp);
+      warmLp.connect(env);
+      // Route voice to analyser (lip-sync) AND speakers independently so mic stream never feeds back!
       env.connect(an);
-      an.connect(audioCtx.destination);
+      env.connect(audioCtx.destination);
 
       osc.start(t0);
       subOsc.start(t0);
+      vib.start(t0);
       osc.stop(t0 + dur + 0.02);
       subOsc.stop(t0 + dur + 0.02);
+      vib.stop(t0 + dur + 0.02);
     }
   }
 
@@ -1389,7 +1453,7 @@ async function init() {
   // =========================================================================
   // Stencil-Composited Anime Eyes & Expressive Jaw-Synced Mouth Renderer
   // =========================================================================
-  function drawClippedEye(mainCtx, prefix, isLeft, openRaw, smileRaw, gazeX, gazeY, breathPhase) {
+  function drawClippedEye(mainCtx, prefix, isLeft, openRaw, smileRaw, gazeX, gazeY, breathPhase, exprName = "neutral") {
     const sc = layerById.get(`${prefix}_Sclera`);
     const ir = layerById.get(`${prefix}_Iris`);
     const pu = layerById.get(`${prefix}_Pupil`);
@@ -1401,6 +1465,9 @@ async function init() {
 
     const open = clamp(openRaw, 0, 1.15);
     const smile = clamp(smileRaw || 0, 0, 1);
+    const isAngry = exprName === "angry" || exprName === "annoyed";
+    const isSad = exprName === "sad";
+    const isSurprised = exprName === "surprised";
     const buf = isLeft ? eyeBufL : eyeBufR;
     const SS = 4.0;
     const originX = sc.x - 28;
@@ -1418,10 +1485,20 @@ async function init() {
 
     const upperDropAt = (xWorld) => {
       const u = clamp((xWorld - sc.x) / Math.max(1, sc.w), 0, 1);
+      // Inner-corner coordinate (`0` at nose bridge, `1` at outer temple):
+      // EyeL sits at viewer-right (`x > 750`, inner corner is `u = 0`), EyeR sits at viewer-left (`x < 750`, inner corner is `u = 1`).
+      const innerT = isLeft ? 1 - u : u;
+      const angrySlant = isAngry ? (innerT - 0.35) * 6.8 : 0;
+      const sadSlant = isSad ? (0.65 - innerT) * 4.5 : 0;
       const arch = Math.pow(Math.sin(Math.PI * u), 0.76);
-      // Happy crescent smile curves the closed/narrowed upper lash into a warm upward arch!
       const happyCrescent = smile * closedT * (sc.h * 0.34) * arch;
-      return closedT * (sc.h * 0.80) * (0.12 + 0.88 * arch) - smile * (1.5 - 0.85 * arch) - happyCrescent;
+      return (
+        closedT * (sc.h * 0.80) * (0.12 + 0.88 * arch) -
+        smile * (1.5 - 0.85 * arch) -
+        happyCrescent +
+        angrySlant +
+        sadSlant
+      );
     };
     const lowerLiftAt = (xWorld) => {
       const u = clamp((xWorld - sc.x) / Math.max(1, sc.w), 0, 1);
@@ -1458,9 +1535,19 @@ async function init() {
       const gx = gazeX * 6.2;
       const gy = -gazeY * 3.3 + closedT * 2.0 - smile * 1.0;
 
-      if (ir?.visible) ectx.drawImage(ir.img, ir.x + gx, ir.y + gy, ir.w, ir.h);
+      if (ir?.visible) {
+        const irScale = isSurprised ? 0.90 : 1.0;
+        const icx = ir.x + gx + ir.w * 0.5;
+        const icy = ir.y + gy + ir.h * 0.5;
+        ectx.save();
+        ectx.translate(icx, icy);
+        ectx.scale(irScale, irScale);
+        ectx.translate(-icx, -icy);
+        ectx.drawImage(ir.img, ir.x + gx, ir.y + gy, ir.w, ir.h);
+        ectx.restore();
+      }
       if (pu?.visible) {
-        const puPulse = 1.0 + Math.sin(breathPhase) * 0.04;
+        const puPulse = (isSurprised ? 0.76 : 1.0) + Math.sin(breathPhase) * 0.04;
         const pcx = pu.x + gx + pu.w * 0.5;
         const pcy = pu.y + gy + pu.h * 0.5;
         ectx.save();
@@ -1475,6 +1562,13 @@ async function init() {
         ectx.globalAlpha = hlAlpha;
         if (hl2?.visible) ectx.drawImage(hl2.img, hl2.x + gx * 0.82, hl2.y + gy * 0.82, hl2.w, hl2.h);
         if (hl1?.visible) ectx.drawImage(hl1.img, hl1.x + gx * 0.72, hl1.y + gy * 0.72, hl1.w, hl1.h);
+        // Glistening lower-lid tear shimmer on `sad`!
+        if (isSad) {
+          ectx.fillStyle = "rgba(255, 250, 255, 0.82)";
+          ectx.beginPath();
+          ectx.ellipse(sc.x + sc.w * 0.5, sc.y + sc.h * 0.78, sc.w * 0.24, 2.0, 0, 0, Math.PI * 2);
+          ectx.fill();
+        }
         ectx.globalAlpha = 1.0;
       }
       ectx.globalCompositeOperation = "source-over";
@@ -2026,7 +2120,7 @@ async function init() {
 
       // Exact verified screen-space angles (`armL < 0` = outward right; `armR > 0` = outward left)
       const thUpper = (degUpper * 1.38 * Math.PI) / 180;
-      const thFore = (degFore * 1.36 * Math.PI) / 180;
+      const thFore = (degFore * 1.48 * Math.PI) / 180;
 
       const [shWorldX, shWorldY] = transformSpineBase(shX, shY);
       const shShiftX = shWorldX - shX;
@@ -2036,6 +2130,10 @@ async function init() {
       const sinU = Math.sin(thUpper);
       const rotElX = shX + (elX - shX) * cosU - (elY - shY) * sinU;
       const rotElY = shY + (elX - shX) * sinU + (elY - shY) * cosU;
+
+      // Natural 3D forearm foreshortening when folding arms forward across chest (`protective_cover`)
+      const bothInward = isLeft ? degUpper > 6 && degFore > 24 : degUpper < -6 && degFore < -24;
+      const foreShorten = bothInward ? 1.0 - 0.42 * clamp((Math.abs(degFore) - 24) / 42, 0, 1) : 1.0;
 
       return (wx, wy) => {
         const wShoulder = smoothstep(shY - 34, shY + 42, wy);
@@ -2055,8 +2153,9 @@ async function init() {
           const a2 = thFore * wElbow;
           const c2 = Math.cos(a2);
           const s2 = Math.sin(a2);
-          const fx = px - curElX;
-          const fy = py - curElY;
+          const scaleFore = 1.0 - (1.0 - foreShorten) * wElbow;
+          const fx = (px - curElX) * scaleFore;
+          const fy = (py - curElY) * scaleFore;
           px = curElX + fx * c2 - fy * s2;
           py = curElY + fx * s2 + fy * c2;
         }
@@ -2221,13 +2320,15 @@ async function init() {
     const bodyGroup = groupsMap.get("02_Body") || [];
     const anyBodyVisible = bodyGroup.some((l) => l.visible);
     const sb = wardrobeAssets.seamlessBody;
+    // Hide bare feet inside boots/shoes (`vMax = 0.795`, `y <= 1985`) so zero bare skin peeks past footwear!
+    const legVMax = eq.footwear && eq.footwear !== "none" ? 0.795 : 1.0;
 
     if (anyBodyVisible && sb.torso) {
       if (layerById.get("Body_Leg_L")?.visible !== false && sb.legL) {
-        drawSkinnedMesh(ctx, sb.legL.img, sb.legL.x, sb.legL.y, sb.legL.w, sb.legL.h, 2, 14, transformLegPoint, seamOpaquePx);
+        drawSkinnedMesh(ctx, sb.legL.img, sb.legL.x, sb.legL.y, sb.legL.w, sb.legL.h, 2, 14, transformLegPoint, seamOpaquePx, 0, legVMax);
       }
       if (layerById.get("Body_Leg_R")?.visible !== false && sb.legR) {
-        drawSkinnedMesh(ctx, sb.legR.img, sb.legR.x, sb.legR.y, sb.legR.w, sb.legR.h, 2, 14, transformLegPoint, seamOpaquePx);
+        drawSkinnedMesh(ctx, sb.legR.img, sb.legR.x, sb.legR.y, sb.legR.w, sb.legR.h, 2, 14, transformLegPoint, seamOpaquePx, 0, legVMax);
       }
       if (layerById.get("Body_Torso")?.visible !== false) {
         drawSkinnedMesh(ctx, sb.torso.img, sb.torso.x, sb.torso.y, sb.torso.w, sb.torso.h, 7, 14, transformTorsoBustPoint, seamOpaquePx);
@@ -2257,6 +2358,7 @@ async function init() {
     // 4. Modular Mix-and-Match Deformable & Tearable Wardrobe!
     const topState = clothPhysics.getSlotState("top");
     const botState = clothPhysics.getSlotState("bottom");
+    const lwState = clothPhysics.getSlotState("legwear");
     const topRevealingUnderwear =
       eq.top === "none" ||
       (topState && (topState.tears.length > 0 || topState.maxTension > 0.25));
@@ -2280,11 +2382,17 @@ async function init() {
     // 4b. Legwear (`sheer_stockings_garter`, `white_kneehighs`, `crimson_ribbon_thighhighs`)
     if (eq.legwear && eq.legwear !== "none") {
       const lwParts = wardrobeAssets.items.legwear?.[eq.legwear];
-      const lwSeam = eq.legwear === "sheer_stockings_garter" ? seamSheerPx : seamOpaquePx;
+      const lwActiveDeform = Boolean(lwState && (lwState.tears.length > 0 || lwState.maxTension > 0.02));
       if (lwParts) {
         for (const [pk, part] of Object.entries(lwParts)) {
           recordApprox("legwear", pk, part, transformLegPoint);
-          drawDeformableGarment(ctx, part, "legwear", pk, transformLegPoint, 2, 14, lwSeam);
+          if (eq.legwear === "sheer_stockings_garter" && !lwActiveDeform) {
+            // Single continuous affine shear (`rows = 1`, ONE `drawImage` call = 0.000% internal lines!)
+            drawShearRows(ctx, part.img, part.x, part.y, part.w, part.h, 1, transformLegPoint);
+          } else {
+            const lwSeam = eq.legwear === "sheer_stockings_garter" ? seamSheerPx : seamOpaquePx;
+            drawDeformableGarment(ctx, part, "legwear", pk, transformLegPoint, 4, 14, lwSeam);
+          }
         }
       }
     }
@@ -2345,6 +2453,36 @@ async function init() {
 
     // 4e. Open-Front Outerwear (`biker_jacket`, `oversized_cardigan`)
     drawSlotItem("outerwear");
+
+    // 4f. Foreground Forearm & Hand Pass when arms fold across hips/waist/chest
+    //     (`hand_on_hip`, `shy_demure`, `protective_cover`, `confident_open`, `curious`, `laugh`)
+    //     so her hands rest CLEANLY IN FRONT OF skirts, shorts, tops, and jacket lapels!
+    const armLInFront = armLDeg + foreLDeg > 12;
+    const armRInFront = armRDeg + foreRDeg < -12;
+    // Start foreground arm pass high under the shoulder sleeve (`vMin = 0.16`, or `0.30` for sleeveless camisole/lingerie)
+    const fgArmVMin = eq.top === "none" || eq.top === "silk_camisole" ? 0.28 : 0.16;
+    if (anyBodyVisible && armLInFront && layerById.get("Body_UpperArm_L")?.visible !== false && sb.armL) {
+      drawSkinnedMesh(ctx, sb.armL.img, sb.armL.x, sb.armL.y, sb.armL.w, sb.armL.h, 4, 11, transformArmL, seamOpaquePx, fgArmVMin, 1.0);
+      const topArmL = eq.top !== "none" ? wardrobeAssets.items.top?.[eq.top]?.armL : null;
+      if (topArmL) {
+        drawSkinnedMesh(ctx, topArmL.img, topArmL.x, topArmL.y, topArmL.w, topArmL.h, 4, 9, transformArmL, seamOpaquePx, 0.0, 1.0);
+      }
+      const outArmL = eq.outerwear !== "none" ? wardrobeAssets.items.outerwear?.[eq.outerwear]?.armL : null;
+      if (outArmL) {
+        drawSkinnedMesh(ctx, outArmL.img, outArmL.x, outArmL.y, outArmL.w, outArmL.h, 4, 9, transformArmL, seamOpaquePx, 0.15, 1.0);
+      }
+    }
+    if (anyBodyVisible && armRInFront && layerById.get("Body_UpperArm_R")?.visible !== false && sb.armR) {
+      drawSkinnedMesh(ctx, sb.armR.img, sb.armR.x, sb.armR.y, sb.armR.w, sb.armR.h, 4, 11, transformArmR, seamOpaquePx, fgArmVMin, 1.0);
+      const topArmR = eq.top !== "none" ? wardrobeAssets.items.top?.[eq.top]?.armR : null;
+      if (topArmR) {
+        drawSkinnedMesh(ctx, topArmR.img, topArmR.x, topArmR.y, topArmR.w, topArmR.h, 4, 9, transformArmR, seamOpaquePx, 0.0, 1.0);
+      }
+      const outArmR = eq.outerwear !== "none" ? wardrobeAssets.items.outerwear?.[eq.outerwear]?.armR : null;
+      if (outArmR) {
+        drawSkinnedMesh(ctx, outArmR.img, outArmR.x, outArmR.y, outArmR.w, outArmR.h, 4, 9, transformArmR, seamOpaquePx, 0.15, 1.0);
+      }
+    }
 
     // 5. Neck Choker (hands are already seamlessly rendered in `seamlessBody.armL/R` below sleeve cuffs!)
     if (eq.choker === "ring_choker") {
@@ -2413,7 +2551,7 @@ async function init() {
           ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + bodyPitchY + headPitchY);
           ctx.rotate(totalHeadRot);
           ctx.translate(-headPx + angleX * 0.16, -headPy - angleY * 0.10);
-          drawClippedEye(ctx, "EyeL", true, eyeLOpen, eyeLSmile, gazeX, gazeY, breathPhase);
+          drawClippedEye(ctx, "EyeL", true, eyeLOpen, eyeLSmile, gazeX, gazeY, breathPhase, status.expression || "neutral");
           ctx.restore();
         }
         continue;
@@ -2426,7 +2564,7 @@ async function init() {
           ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + bodyPitchY + headPitchY);
           ctx.rotate(totalHeadRot);
           ctx.translate(-headPx + angleX * 0.16, -headPy - angleY * 0.10);
-          drawClippedEye(ctx, "EyeR", false, eyeROpen, eyeRSmile, gazeX, gazeY, breathPhase);
+          drawClippedEye(ctx, "EyeR", false, eyeROpen, eyeRSmile, gazeX, gazeY, breathPhase, status.expression || "neutral");
           ctx.restore();
         }
         continue;
@@ -2476,9 +2614,30 @@ async function init() {
           // Subtle warm porcelain glow at 0, vivid rosy bloom on shy/happy/laugh/touch!
           alpha = clamp(0.24 + cheekBlush * 0.76, 0.18, 1.0);
         } else if (group === "06_Brows") {
-          const browVal = id === "Brow_L" ? (frame.ParamBrowLY ?? 0) : (frame.ParamBrowRY ?? 0);
+          const isBrowL = id === "Brow_L"; // viewer-right (`x > 750`)
+          const browVal = isBrowL ? (frame.ParamBrowLY ?? 0) : (frame.ParamBrowRY ?? 0);
           dx += angleX * 0.18;
-          dy += -angleY * 0.12 - browVal * 8.2;
+          dy += -angleY * 0.12 - browVal * 8.5;
+
+          // Expressive anime brow tilt (`\ /` fierce angry vs `/ \` worried sad/shy)
+          const exprCur = status.expression || "neutral";
+          let browTiltDeg = 0;
+          if (exprCur === "angry" || exprCur === "annoyed") {
+            browTiltDeg = isBrowL ? -17.0 : 17.0; // inner tips plunge sharply downward `\ /`
+            dx += isBrowL ? -3.2 : 3.2; // furrow inner brows closer together!
+          } else if (exprCur === "sad" || exprCur === "shy") {
+            browTiltDeg = isBrowL ? 15.0 : -15.0; // inner tips lift pleadingly upward `/ \`
+            dy -= 3.5;
+          } else if (exprCur === "curious") {
+            browTiltDeg = isBrowL ? 8.0 : -4.0;
+          }
+          if (Math.abs(browTiltDeg) > 0.1) {
+            const bcx = layer.x + dx + layer.w * 0.5;
+            const bcy = layer.y + dy + layer.h * 0.5;
+            ctx.translate(bcx, bcy);
+            ctx.rotate((browTiltDeg * Math.PI) / 180);
+            ctx.translate(-bcx, -bcy);
+          }
         } else if (group === "08_FrontHair") {
           dx += angleX * 0.20;
           dy -= angleY * 0.11;
