@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "nameRu": "Аи",
+  "referenceBasis": {
+    "canonicalSheet": "artwork/source/ai_character_sheet.png",
+    "openTopologyBase": "Blender Studio Human Base Meshes v1.4.1 (CC0-1.0)",
+    "rigAndJcmReference": "IdaFaber UE5 Skeleton + Twist + ARKit/JCM Specification",
+    "modularWardrobeReference": "triangle Girl Body-Masked Multi-Layer Specification"
+  },
+  "metrics": {
+    "totalHeightMeters": 1.66,
+    "headHeightMeters": 0.244,
+    "headCountRatio": 6.8,
+    "biacromialWidthMeters": 0.318,
+    "bideltoidWidthMeters": 0.355,
+    "waistWidthMeters": 0.215,
+    "hipWidthMeters": 0.345,
+    "inseamToFloorMeters": 0.86,
+    "handLengthMeters": 0.165,
+    "footLengthMeters": 0.228
+  },
+  "logicalCanvasSpace": {
+    "width": 1500,
+    "height": 2500,
+    "centerX": 750.0,
+    "crownY": 120.0,
+    "chinY": 442.0,
+    "soleY": 2368.0
+  },
+  "anatomicalJointsLogical": {
+    "headPivot": [750.0, 418.0],
+    "neckBase": [750.0, 465.0],
+    "clavicleL": [796.0, 496.0],
+    "clavicleR": [704.0, 496.0],
+    "shoulderL": [882.0, 518.0],
+    "shoulderR": [618.0, 518.0],
+    "elbowL": [964.0, 774.0],
+    "elbowR": [536.0, 774.0],
+    "forearmTwistL": [1001.0, 884.0],
+    "forearmTwistR": [499.0, 884.0],
+    "wristL": [1038.0, 995.0],
+    "wristR": [462.0, 995.0],
+    "bustL": [802.0, 622.0],
+    "bustR": [698.0, 622.0],
+    "waist": [750.0, 755.0],
+    "pelvis": [750.0, 935.0],
+    "hipL": [826.0, 965.0],
+    "hipR": [674.0, 965.0],
+    "kneeL": [812.0, 1540.0],
+    "kneeR": [688.0, 1540.0],
+    "ankleL": [798.0, 2060.0],
+    "ankleR": [702.0, 2060.0]
+  },
+  "jointCapsLogicalRadius": {
+    "shoulderCap": 34.0,
+    "elbowCondyleCap": 27.0,
+    "wristCarpalCap": 19.0,
+    "hipSocketCap": 42.0,
+    "kneePatellaCap": 29.0,
+    "ankleMalleolusCap": 18.0
+  },
+  "poseSpaceJcmProfiles": {
+    "clavicleCoupling": {
+      "activationStartDeg": 20.0,
+      "maxArmRaiseDeg": 130.0,
+      "clavicleCarryRatio": 0.32,
+      "maxLiftPx": 18.5,
+      "medialRetractPx": 6.0
+    },
+    "armpitReleaseJcm": {
+      "activationStartDeg": 25.0,
+      "fullAtDeg": 115.0,
+      "axillaLiftPx": 14.0,
+      "deltoidRoundBulgePx": 5.5
+    },
+    "elbowFlexJcm": {
+      "activationStartDeg": 15.0,
+      "midKeyDeg": 90.0,
+      "fullAtDeg": 135.0,
+      "olecranonPeakPreserve": 1.0,
+      "brachioradialisBulgeRatio": 0.085,
+      "antecubitalCreasePinchGuard": 0.72,
+      "maxForeshortenRatio": 0.16
+    },
+    "forearmTwistJcm": {
+      "proximalCarry": 0.15,
+      "midForearmCarry": 0.52,
+      "distalWristCarry": 1.0,
+      "volumePreservationRatio": 0.96
+    },
+    "hipAndKneeFlexJcm": {
+      "inguinalCreaseSmoothStartDeg": 12.0,
+      "patellaCapPreserveRatio": 0.94,
+      "calfGastrocnemiusBulgeRatio": 0.06
+    }
+  },
+  "footStanceProfiles": {
+    "flat": {
+      "description": "Босиком и плоская/тракторная подошва готических ботинок (gothic_boots)",
+      "legVMax": 1.0,
+      "heelLiftPx": 0.0,
+      "archPitchDeg": 0.0
+    },
+    "boot_enclosed": {
+      "description": "Высокие готические ботинки — стопа и нижняя часть лодыжки полностью скрыты внутри голенища",
+      "legVMax": 0.795,
+      "heelLiftPx": 0.0,
+      "archPitchDeg": 0.0
+    },
+    "heeled": {
+      "description": "Туфли Мэри-Джейн на каблуке (strap_heels) — подъём пятки и свода стопы без выхода мыска за обувь",
+      "legVMax": 0.955,
+      "heelLiftPx": -6.5,
+      "archPitchDeg": 9.5
+    }
+  }
+}

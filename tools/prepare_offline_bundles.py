@@ -39,6 +39,12 @@ def build_static_model_bundle(repo_root: Path = ROOT) -> dict[str, Any]:
     wardrobe = json.loads((model_dir / "wardrobe.json").read_text(encoding="utf-8"))
     poses = json.loads((model_dir / "poses.json").read_text(encoding="utf-8"))
     hit_zones = json.loads((model_dir / "hit_zones.json").read_text(encoding="utf-8"))
+    anatomy_path = model_dir / "anatomy_proportion_spec.json"
+    anatomy_spec = (
+        json.loads(anatomy_path.read_text(encoding="utf-8"))
+        if anatomy_path.exists()
+        else {}
+    )
 
     return {
         "contract": contract,
@@ -51,6 +57,7 @@ def build_static_model_bundle(repo_root: Path = ROOT) -> dict[str, Any]:
         "wardrobe": wardrobe,
         "poses": poses,
         "hitZones": hit_zones,
+        "anatomySpec": anatomy_spec,
     }
 
 

@@ -3,6 +3,7 @@ import {
   createCharacterRuntime,
   createClothPhysicsController,
   createInteractionController,
+  createJcmSolver,
   createLookAtController,
   createWardrobeController,
 } from "../runtime-core/src/index.js";
@@ -15,8 +16,8 @@ import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js"
  * Portrait, and Face Close-Up always frame Ai cleanly without clipping crown, hands, or boots.
  */
 const CAMERA_BOXES = {
-  full: { cx: 750, cy: 1185, boxW: 1080, boxH: 2450 },
-  portrait: { cx: 750, cy: 565, boxW: 740, boxH: 1010 },
+  full: { cx: 750, cy: 1185, boxW: 1180, boxH: 2450 },
+  portrait: { cx: 750, cy: 565, boxW: 780, boxH: 1010 },
   face: { cx: 750, cy: 382, boxW: 455, boxH: 560 },
 };
 
@@ -523,6 +524,8 @@ async function init() {
   runtime.setExpression("neutral", { fadeMs: 0 });
 
   const wardrobe = createWardrobeController(modelBundle.wardrobe);
+  const jcmSolver = createJcmSolver(modelBundle.anatomySpec || {});
+  let latestJcmTelemetry = { armL: null, armR: null, torsoLegL: null, torsoLegR: null };
   const clothPhysics = createClothPhysicsController({
     cols: 13,
     rows: 15,
@@ -581,7 +584,7 @@ async function init() {
   let toastTimer = null;
   function showReactionToast(zoneLabel, text) {
     if (!text || IS_WIDGET) return;
-    reactionZoneEl.textContent = zoneLabel || "Ай";
+    reactionZoneEl.textContent = zoneLabel || "Аи";
     reactionTextEl.textContent = text;
     reactionToast.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
@@ -738,7 +741,7 @@ async function init() {
       playFormantPhrase([
         { at: 0.05, dur: 0.16, pitch: 330, pitchEnd: 370, f1: 420, f2: 2450 }, // При-
         { at: 0.24, dur: 0.28, pitch: 392, pitchEnd: 440, f1: 620, f2: 2250 }, // -вет~
-        { at: 0.62, dur: 0.22, pitch: 370, pitchEnd: 415, f1: 820, f2: 2050 }, // Я Ай!
+        { at: 0.62, dur: 0.22, pitch: 370, pitchEnd: 415, f1: 820, f2: 2050 }, // Я Аи!
       ]);
     } else if (kind === "laugh") {
       playFormantPhrase([
@@ -868,12 +871,12 @@ async function init() {
     }
 
     const modeLabels = {
-      character: "4K Anime 360° Живая модель · 59 костей · Модульный гардероб",
-      skeleton: "🦴 Рентген 59-костного скелета (запястья, 20 фаланг пальцев, физика)",
-      anatomy: "🏛️ Скульптурная 4K анатомия Ай · Обзор 360° со всех сторон",
+      character: "4K Anime 360° Живая Аи · JCM-анатомия · 59 костей · Модульный гардероб",
+      skeleton: "🦴 Рентген 59-костного скелета Аи (ключицы, twist, 20 фаланг пальцев)",
+      anatomy: "🏛️ Скульптурная 4K анатомия Аи · Обзор 360° со всех сторон",
       psd2d: "📑 Инспектор 92 слоёв PSD · 31 параметр Live2D",
     };
-    hudStatus.textContent = `v7.1 · ${modeLabels[mode] || modeLabels.character}`;
+    hudStatus.textContent = `v8.0 · ${modeLabels[mode] || modeLabels.character}`;
   }
 
   function sync3DCameraUI(presetKey) {
@@ -1054,7 +1057,7 @@ async function init() {
       activeToolMode === "cloth" ? "Физика ткани и чулок" : "Поворот 360° и касания",
       activeToolMode === "cloth"
         ? "Зажмите ЛКМ на одежде или чулках и потяните — появятся стрелки и реалистичные надрывы ткани!"
-        : "Потяните мышью вправо/влево для 360° разворота Ай или нажимайте на зоны тела",
+        : "Потяните мышью вправо/влево для 360° разворота Аи или нажимайте на зоны тела",
     );
   });
 
@@ -1359,7 +1362,7 @@ async function init() {
     btnTalk.textContent = `Демо речи: ${talkDemo ? "ВКЛ" : "ВЫКЛ"}`;
     if (talkDemo) {
       startDemoSpeechLoop();
-      showReactionToast("Голос Ай", "Привет! Я рада тебя видеть~ Давай поболтаем!");
+      showReactionToast("Голос Аи", "Привет! Я рада тебя видеть~ Давай поболтаем!");
     } else {
       stopDemoSpeechLoop();
     }
@@ -1687,6 +1690,17 @@ async function init() {
     },
     repairCloth() {
       clothPhysics.repairAll();
+    },
+    getJcmTelemetry() {
+      return latestJcmTelemetry;
+    },
+    getOcclusionPlan() {
+      return wardrobe.getOcclusionPlan({
+        top: clothPhysics.getSlotState("top"),
+        bottom: clothPhysics.getSlotState("bottom"),
+        outerwear: clothPhysics.getSlotState("outerwear"),
+        legwear: clothPhysics.getSlotState("legwear"),
+      });
     },
     setIdle(enabled) {
       runtime.setIdleMotion(enabled ? "idle" : null);
@@ -2203,8 +2217,10 @@ async function init() {
     meshCols = 10,
     meshRows = 12,
     seamWorldPx = 1.0,
+    vMin = 0.0,
+    vMax = 1.0,
   ) {
-    if (!part?.img) return;
+    if (!part?.img || vMax <= vMin + 0.005) return;
     const slotState = clothPhysics.getSlotState(slotId);
     const isPrimaryPart =
       partKey === "torso" || partKey === "pelvis" || partKey === "lapelL" || partKey === "legL" || partKey === "bra";
@@ -2241,7 +2257,20 @@ async function init() {
 
     // Untorn cloth renders directly via continuous shared-vertex 2D affine triangles!
     if (!hasTears) {
-      drawSkinnedMesh(mainCtx, part.img, part.x, part.y, part.w, part.h, meshCols, meshRows, evalDeformedPoint, seamWorldPx);
+      drawSkinnedMesh(
+        mainCtx,
+        part.img,
+        part.x,
+        part.y,
+        part.w,
+        part.h,
+        meshCols,
+        meshRows,
+        evalDeformedPoint,
+        seamWorldPx,
+        vMin,
+        vMax,
+      );
       return;
     }
 
@@ -2265,7 +2294,20 @@ async function init() {
     cctx.scale(SS, SS);
     cctx.translate(-originX, -originY);
 
-    drawSkinnedMesh(cctx, part.img, part.x, part.y, part.w, part.h, meshCols + 2, meshRows + 2, evalDeformedPoint, 0.72);
+    drawSkinnedMesh(
+      cctx,
+      part.img,
+      part.x,
+      part.y,
+      part.w,
+      part.h,
+      meshCols + 2,
+      meshRows + 2,
+      evalDeformedPoint,
+      0.72,
+      vMin,
+      vMax,
+    );
 
     // Carve realistic directional fibrous fabric slits & vertical nylon stocking runs (`стрелки`)!
     for (const tear of partTears) {
@@ -2556,11 +2598,28 @@ async function init() {
     const breeze = Math.sin(now * 0.0017) * 2.2;
     const breathPhase = now * 0.0022;
 
-    // 1. Continuous Spine + Neck + Ribcage + Pelvis Point Transform
+    // 1. Continuous Spine + Neck + Ribcage + Pelvis + Waist-Bend JCM Transform
+    const eqSnapshot = wardrobe.getState().equipped;
+    const torsoLegJcmL = jcmSolver.evaluateTorsoAndLegJcm({
+      bodyRollRad,
+      stride: walkStrideL,
+      kneeFlexNorm: clamp(Math.abs(legShiftPx) / 28, 0, 1),
+      footwearId: eqSnapshot.footwear || "none",
+    });
+    const torsoLegJcmR = jcmSolver.evaluateTorsoAndLegJcm({
+      bodyRollRad,
+      stride: walkStrideR,
+      kneeFlexNorm: clamp(Math.abs(legShiftPx) / 28, 0, 1),
+      footwearId: eqSnapshot.footwear || "none",
+    });
+
     const transformSpineBase = (wx, wy) => {
       const neckW = (1 - smoothstep(415, 515, wy)) * 0.72;
       const waistW = smoothstep(520, 935, wy);
-      const ribBreathScale = 1 + breathVal * 0.014 * Math.exp(-(((wy - 615) / 110) ** 2));
+      const waistBell = Math.exp(-(((wy - 755) / 95) ** 2));
+      const ribBreathScale =
+        (1 + breathVal * 0.014 * Math.exp(-(((wy - 615) / 110) ** 2))) *
+        (1 + (torsoLegJcmL.waistVolumeGuardScale - 1) * waistBell);
 
       const rxBody = (wx - bodyPx) * ribBreathScale;
       const ryBody = wy - bodyPy;
@@ -2599,79 +2658,141 @@ async function init() {
       return [sx, sy];
     };
 
-    // 3. Calibrated 3-Joint Arm + Wrist + 5-Finger Transform (NO Crab-Claws, Active Wrist Wave!)
+    // 3. Orthonormal Bone-Frame + Pose-Space JCM Arm, Clavicle, Twist & 5-Ray Hand Solver (`Roxy` / UE5 standard!)
     const isWavingNow =
       activeLocomotion === "greeting" ||
       activePoseId === "friendly_wave" ||
       (status.motion === "greeting" && status.motionPlaying);
 
     const makeArmPointTransform = (isLeft) => {
+      const sideSign = isLeft ? 1 : -1;
       const [shX, shY] = isLeft ? skelPivots.shoulderL : skelPivots.shoulderR;
       const [elX, elY] = isLeft ? skelPivots.elbowL : skelPivots.elbowR;
       const [wrX, wrY] = isLeft ? skelPivots.wristL : skelPivots.wristR;
       const degUpper = isLeft ? armLDeg : armRDeg;
       const degFore = isLeft ? foreLDeg : foreRDeg;
 
-      // Natural 1:1 anatomical limb angles + true upward elbow bend when waving (`Привет! 👋`)!
-      let thUpper = (degUpper * 0.64 * Math.PI) / 180;
-      let thFore = (degFore * 0.58 * Math.PI) / 180;
-      if (!isLeft && isWavingNow) {
-        thUpper = Math.max(thUpper, (30.0 * Math.PI) / 180);
-        thFore = (98.0 * Math.PI) / 180; // bends right forearm UPWARD beside her shoulder!
-      }
-
-      const [shWorldX, shWorldY] = transformSpineBase(shX, shY);
-      const shShiftX = shWorldX - shX;
-      const shShiftY = shWorldY - shY;
-
       const bothInward = isLeft ? degUpper > 5 && degFore > 16 : degUpper < -5 && degFore < -16;
-      const foreShorten = bothInward
-        ? 1.0 - 0.24 * clamp((Math.abs(degFore) - 14) / 48, 0, 1)
-        : !isLeft && isWavingNow
-          ? 0.78
-          : 1.0;
-      // Stagger L/R forearm elevation slightly when crossing gently so wrists never collide head-on!
-      const crossLiftY = bothInward ? (isLeft ? -14.0 : 8.0) * clamp(Math.abs(degFore) / 55, 0, 1) : 0;
-
-      // 3rd Joint: Active Wrist Articulation (`thWrist`) + 5-Finger Phalanx Gestures!
       let thWrist = bothInward
-        ? -0.34 * thFore
-        : (isLeft ? 1 : -1) * Math.sin(now * 0.0021 + (isLeft ? 0 : 1.1)) * 0.045;
+        ? -0.32 * ((degFore * 0.62 * Math.PI) / 180)
+        : sideSign * Math.sin(now * 0.0021 + (isLeft ? 0 : 1.1)) * 0.045;
       if (!isLeft && isWavingNow) {
-        thWrist += Math.sin(now * 0.0115) * 0.34; // lively ±20° wrist wave!
+        thWrist += Math.sin(now * 0.0115) * 0.34;
       } else if (activeHandGesture === "heart_wave") {
         thWrist += Math.sin(now * 0.0085 + (isLeft ? 0 : Math.PI)) * 0.22;
       }
 
-      return (wx, wy) => {
-        const wShoulder = smoothstep(shY - 34, shY + 46, wy);
-        const wElbow = smoothstep(elY - 62, elY + 62, wy);
-        const wWrist = smoothstep(wrY - 32, wrY + 26, wy);
-        const wFingers = smoothstep(wrY + 8, wrY + 95, wy);
+      const armJcm = jcmSolver.evaluateArmPose({
+        isLeft,
+        upperArmDeg: degUpper,
+        forearmDeg: degFore,
+        wristRad: thWrist,
+        isWaving: isWavingNow,
+      });
+      if (isLeft) latestJcmTelemetry.armL = armJcm;
+      else latestJcmTelemetry.armR = armJcm;
 
-        // 1) Upper arm rotation around shoulder
+      const {
+        thUpper,
+        thFore,
+        clavicleShiftX,
+        clavicleLiftY,
+        axillaLiftPx,
+        deltoidBulgePx,
+        olecranonOutwardPx,
+        brachioradialisScale,
+        antecubitalGuardPx,
+        foreShorten,
+        crossLiftY,
+      } = armJcm;
+
+      // Bind-pose orthonormal bone frames (u = axial along bone, n = outward lateral normal)
+      const dx1 = elX - shX;
+      const dy1 = elY - shY;
+      const len1 = Math.hypot(dx1, dy1) || 1;
+      const u1x = dx1 / len1;
+      const u1y = dy1 / len1;
+      const dx2 = wrX - elX;
+      const dy2 = wrY - elY;
+      const len2 = Math.hypot(dx2, dy2) || 1;
+      const u2x = dx2 / len2;
+      const u2y = dy2 / len2;
+
+      const [shWorldX, shWorldY] = transformSpineBase(shX, shY);
+      const shShiftX = shWorldX - shX + clavicleShiftX;
+      const shShiftY = shWorldY - shY + clavicleLiftY;
+
+      return (wx, wy) => {
+        // Project point onto true upper-arm & forearm bone axes (NOT horizontal y-slices!)
+        const s1 = (wx - shX) * u1x + (wy - shY) * u1y;
+        const d1 = sideSign * ((wx - shX) * u1y - (wy - shY) * u1x); // > 0 = outer deltoid/olecranon, < 0 = medial axilla
+        const s2Bind = (wx - elX) * u2x + (wy - elY) * u2y;
+
+        const wShoulder = smoothstep(-28, 42, s1);
+        const wClavicle = smoothstep(-48, 28, s1);
+        const wElbow = smoothstep(-52, 52, s2Bind);
+        const s3Bind = (wx - wrX) * u2x + (wy - wrY) * u2y;
+        const wWrist = smoothstep(-26, 22, s3Bind);
+        const wPhalanx = smoothstep(32, 108, s3Bind); // Carpal palm (0..32px) stays 100% solid!
+
+        // Pose-Space JCM 1: Armpit release (medial side near shoulder) + superior deltoid rounding
+        const axillaEnv = Math.exp(-(((s1 - 28) / 42) ** 2)) * clamp(-d1 / 28, 0, 1);
+        const deltoidEnv = Math.exp(-(((s1 - 18) / 46) ** 2)) * clamp(d1 / 28, 0, 1);
+        const preX = wx + deltoidBulgePx * deltoidEnv;
+        const preY = wy + axillaLiftPx * axillaEnv;
+
+        // 1) Upper arm rotation around shoulder socket
         const a1 = thUpper * wShoulder;
         const c1 = Math.cos(a1);
-        const s1 = Math.sin(a1);
-        let px = shX + (wx - shX) * c1 - (wy - shY) * s1;
-        let py = shY + (wx - shX) * s1 + (wy - shY) * c1;
+        const s1Sin = Math.sin(a1);
+        let px = shX + (preX - shX) * c1 - (preY - shY) * s1Sin;
+        let py = shY + (preX - shX) * s1Sin + (preY - shY) * c1;
 
-        // Current rotated elbow pivot
-        const curElX = shX + (elX - shX) * c1 - (elY - shY) * s1;
-        const curElY = shY + (elX - shX) * s1 + (elY - shY) * c1;
+        const curElX = shX + dx1 * Math.cos(thUpper) - dy1 * Math.sin(thUpper);
+        const curElY = shY + dx1 * Math.sin(thUpper) + dy1 * Math.cos(thUpper);
 
-        // 2) Forearm rotation + foreshortening around elbow
-        let curWrX = shX + (wrX - shX) * c1 - (wrY - shY) * s1;
-        let curWrY = shY + (wrX - shX) * s1 + (wrY - shY) * c1;
-        if (Math.abs(thFore) > 0.001 || foreShorten < 0.999) {
+        // 2) Forearm rotation + LONGITUDINAL-ONLY foreshortening + Olecranon/Brachioradialis/Twist JCM!
+        let curWrX = shX + (wrX - shX) * Math.cos(thUpper) - (wrY - shY) * Math.sin(thUpper);
+        let curWrY = shY + (wrX - shX) * Math.sin(thUpper) + (wrY - shY) * Math.cos(thUpper);
+
+        if (Math.abs(thFore) > 0.001 || foreShorten < 0.999 || Math.abs(thWrist) > 0.005) {
+          // Rotated forearm bone frame after upper-arm rotation
+          const ru2x = u2x * Math.cos(thUpper) - u2y * Math.sin(thUpper);
+          const ru2y = u2x * Math.sin(thUpper) + u2y * Math.cos(thUpper);
+          const rn2x = sideSign * ru2y;
+          const rn2y = -sideSign * ru2x;
+
+          const relX = px - curElX;
+          const relY = py - curElY;
+          const longS = relX * ru2x + relY * ru2y;
+          const transD = relX * rn2x + relY * rn2y;
+
+          // Foreshorten ONLY along longitudinal bone axis `longS` — NEVER shrinking forearm width `transD`!
+          const axialScale = 1.0 - (1.0 - foreShorten) * wElbow;
+          const tFore = clamp(longS / len2, 0, 1);
+          const twistState = jcmSolver.evaluateForearmTwist(tFore, thWrist);
+
+          // Brachioradialis belly fullness (`tFore ∈ 0.05..0.65`) + anti-candy-wrapper twist width guard
+          const bellyBell = Math.sin(clamp(tFore / 0.72, 0, 1) * Math.PI) * wElbow;
+          const widthJcmScale = (1.0 + (brachioradialisScale - 1.0) * bellyBell) * twistState.widthScale;
+
+          // Crisp bony olecranon peak on outer elbow (`transD > 0`) + antecubital pinch guard on inner crease (`transD < 0`)
+          const elbowPeakBell = Math.exp(-((longS / 38.0) ** 2));
+          const olecranonAdd =
+            transD >= 0
+              ? Math.abs(olecranonOutwardPx) * elbowPeakBell * clamp(transD / 24.0, 0, 1)
+              : antecubitalGuardPx * elbowPeakBell * clamp(-transD / 24.0, 0, 1);
+
+          const adjLong = longS * axialScale;
+          const adjTrans = transD * widthJcmScale + olecranonAdd;
+          const fx = adjLong * ru2x + adjTrans * rn2x;
+          const fy = adjLong * ru2y + adjTrans * rn2y;
+
           const a2 = thFore * wElbow;
           const c2 = Math.cos(a2);
-          const s2 = Math.sin(a2);
-          const scaleFore = 1.0 - (1.0 - foreShorten) * wElbow;
-          const fx = (px - curElX) * scaleFore;
-          const fy = (py - curElY) * scaleFore;
-          px = curElX + fx * c2 - fy * s2;
-          py = curElY + fx * s2 + fy * c2 + crossLiftY * wElbow;
+          const s2Sin = Math.sin(a2);
+          px = curElX + fx * c2 - fy * s2Sin;
+          py = curElY + fx * s2Sin + fy * c2 + crossLiftY * wElbow;
 
           const wfx = (curWrX - curElX) * foreShorten;
           const wfy = (curWrY - curElY) * foreShorten;
@@ -2679,33 +2800,48 @@ async function init() {
           curWrY = curElY + wfx * Math.sin(thFore) + wfy * Math.cos(thFore) + crossLiftY;
         }
 
-        // 3) Wrist rotation + 5-Finger Phalanx Gestures (`natural`, `open`, `peace`, `fist`, `heart_wave`)
+        // 3) Carpal-Preserving Wrist Articulation + 5-Ray Phalanx Gestures (`natural`, `open`, `peace`, `fist`, `heart_wave`)
         if (wWrist > 0.001) {
-          let fingerLenScale = 1.0;
-          let fingerSpreadX = 0;
-          if (activeHandGesture === "fist") {
-            fingerLenScale = 1.0 - 0.34 * wFingers;
-          } else if (activeHandGesture === "open") {
-            fingerLenScale = 1.0 + 0.06 * wFingers;
-            fingerSpreadX = (wx - wrX) * 0.18 * wFingers;
-          } else if (activeHandGesture === "peace") {
-            const outerFinger = Math.abs(wx - wrX) > 14 ? 1 : 0;
-            fingerLenScale = 1.0 - 0.24 * outerFinger * wFingers;
-            fingerSpreadX = (wx - wrX) * 0.14 * (1 - outerFinger) * wFingers;
-          } else if (activeHandGesture === "heart_wave" || (!isLeft && isWavingNow)) {
-            fingerSpreadX = Math.sin(now * 0.013 + (wx - wrX) * 0.12) * 3.8 * wFingers;
+          // Current hand bone direction after shoulder + elbow rotations
+          const totArmAng = thUpper + thFore;
+          const huX = u2x * Math.cos(totArmAng) - u2y * Math.sin(totArmAng);
+          const huY = u2x * Math.sin(totArmAng) + u2y * Math.cos(totArmAng);
+          const hnX = sideSign * huY;
+          const hnY = -sideSign * huX;
+
+          const hRelX = px - curWrX;
+          const hRelY = py - curWrY;
+          let hLong = hRelX * huX + hRelY * huY;
+          let hTrans = hRelX * hnX + hRelY * hnY;
+
+          if (wPhalanx > 0.001) {
+            if (activeHandGesture === "fist") {
+              // Curl ONLY distal phalanges (> 32px past wrist), keeping palm 100% solid!
+              hLong = 32.0 + (hLong - 32.0) * (1.0 - 0.42 * wPhalanx);
+            } else if (activeHandGesture === "open") {
+              hLong *= 1.0 + 0.05 * wPhalanx;
+              hTrans *= 1.0 + 0.18 * wPhalanx;
+            } else if (activeHandGesture === "peace") {
+              const outerRay = Math.abs(hTrans) > 13 ? 1 : 0;
+              hLong = outerRay
+                ? 32.0 + (hLong - 32.0) * (1.0 - 0.32 * wPhalanx)
+                : hLong * (1.0 + 0.04 * wPhalanx);
+              hTrans *= 1.0 + 0.14 * (1 - outerRay) * wPhalanx;
+            } else if (activeHandGesture === "heart_wave" || (!isLeft && isWavingNow)) {
+              hTrans += Math.sin(now * 0.013 + hTrans * 0.12) * 3.4 * wPhalanx;
+            }
           }
 
           const a3 = thWrist * wWrist;
           const c3 = Math.cos(a3);
-          const s3 = Math.sin(a3);
-          const hx = (px - curWrX) + fingerSpreadX;
-          const hy = (py - curWrY) * fingerLenScale;
-          px = curWrX + hx * c3 - hy * s3;
-          py = curWrY + hx * s3 + hy * c3;
+          const s3Sin = Math.sin(a3);
+          const rxH = hLong * huX + hTrans * hnX;
+          const ryH = hLong * huY + hTrans * hnY;
+          px = curWrX + rxH * c3 - ryH * s3Sin;
+          py = curWrY + rxH * s3Sin + ryH * c3;
         }
 
-        return [px + shShiftX, py + shShiftY];
+        return [px + shShiftX * wClavicle + (shWorldX - shX) * (1 - wClavicle), py + shShiftY * wClavicle + (shWorldY - shY) * (1 - wClavicle)];
       };
     };
 
@@ -2715,19 +2851,28 @@ async function init() {
     const [elWorldLX, elWorldLY] = transformArmL(skelPivots.elbowL[0], skelPivots.elbowL[1]);
     const [elWorldRX, elWorldRY] = transformArmR(skelPivots.elbowR[0], skelPivots.elbowR[1]);
 
-    // 4. Independent 2-Leg Contrapposto + Walking Stride + Jump Transform (`legL` & `legR`)
+    // 4. Independent 2-Leg Contrapposto + Hip/Patella/Calf JCM + Flat/Heeled Foot Stance (`legL` & `legR`)
+    latestJcmTelemetry.torsoLegL = torsoLegJcmL;
+    latestJcmTelemetry.torsoLegR = torsoLegJcmR;
+
     const makeLegPointTransform = (isLeftLeg) => {
       const stride = isLeftLeg ? walkStrideL : walkStrideR;
+      const legJcm = isLeftLeg ? torsoLegJcmL : torsoLegJcmR;
       const hipPivotX = isLeftLeg ? 824.0 : 676.0;
       return (wx, wy) => {
         const hipBell = Math.sin(clamp((wy - 860) / 1360, 0, 1) * Math.PI);
         const ankleT = smoothstep(980, 2180, wy);
         const kneeT = smoothstep(1020, 1580, wy);
+        const calfBell = Math.exp(-(((wy - 1735) / 165) ** 2));
+        const footArchT = smoothstep(2050, 2290, wy);
         const kneeBendX = Math.sin(clamp((wy - 980) / 1120, 0, 1) * Math.PI) * (legShiftPx * 0.28);
 
-        // Walking stride: lifted knee foreshortens leg slightly upward + subtle perspective width scale
-        const stepLiftY = -Math.max(0, stride) * 34.0 * kneeT - (stride < 0 ? stride * 8.0 * ankleT : 0);
-        const stepDepthScale = 1.0 + stride * 0.032 * kneeT;
+        // Walking stride + Gastrocnemius calf fullness JCM + Heeled vs Flat foot arch lift
+        const stepLiftY =
+          -Math.max(0, stride) * 34.0 * kneeT -
+          (stride < 0 ? stride * 8.0 * ankleT : 0) +
+          legJcm.footProfile.heelLiftPx * (1 - footArchT * 0.65) * smoothstep(1990, 2080, wy);
+        const stepDepthScale = (1.0 + stride * 0.032 * kneeT) * (1.0 + (legJcm.calfBulgeScale - 1.0) * calfBell);
         const stepSwingX = stride * (isLeftLeg ? 7.5 : -7.5) * ankleT;
 
         const scaledWx = hipPivotX + (wx - hipPivotX) * stepDepthScale;
@@ -2974,22 +3119,33 @@ async function init() {
       }
     }
 
-    // 3. Seamless Volumetric Base Body (`seamlessBody.{legL, legR, torso, armL, armR}` + Soft-Body Bust)
+    // 3. Seamless Volumetric Base Body + Body-Cut Occlusion Plan (`Girl` / `IdaFaber` Pre-Cut & Mutable pattern)
+    const topState = clothPhysics.getSlotState("top");
+    const botState = clothPhysics.getSlotState("bottom");
+    const outState = clothPhysics.getSlotState("outerwear");
+    const lwState = clothPhysics.getSlotState("legwear");
+    const occlusionPlan = wardrobe.getOcclusionPlan({
+      top: topState,
+      bottom: botState,
+      outerwear: outState,
+      legwear: lwState,
+    });
+
     const bodyGroup = groupsMap.get("02_Body") || [];
     const anyBodyVisible = bodyGroup.some((l) => l.visible);
     const sb = wardrobeAssets.seamlessBody;
-    // Hide bare feet inside boots/shoes (`vMax = 0.795`, `y <= 1985`) so zero bare skin peeks past footwear!
-    const legVMax = eq.footwear && eq.footwear !== "none" ? 0.795 : 1.0;
+    // Foot profile (`flat` = 1.0, `heeled` = 0.955, `boot_enclosed` = 0.795) prevents toe/heel poke-through!
+    const legVMax = torsoLegJcmL.footProfile.legVMax;
 
     if (anyBodyVisible && sb.torso) {
       if (layerById.get("Body_Leg_L")?.visible !== false && sb.legL) {
-        drawSkinnedMesh(ctx, sb.legL.img, sb.legL.x, sb.legL.y, sb.legL.w, sb.legL.h, 2, 14, transformLegPoint, seamOpaquePx, 0, legVMax);
+        drawSkinnedMesh(ctx, sb.legL.img, sb.legL.x, sb.legL.y, sb.legL.w, sb.legL.h, 4, 18, transformLegPoint, seamOpaquePx, 0, legVMax);
       }
       if (layerById.get("Body_Leg_R")?.visible !== false && sb.legR) {
-        drawSkinnedMesh(ctx, sb.legR.img, sb.legR.x, sb.legR.y, sb.legR.w, sb.legR.h, 2, 14, transformLegPoint, seamOpaquePx, 0, legVMax);
+        drawSkinnedMesh(ctx, sb.legR.img, sb.legR.x, sb.legR.y, sb.legR.w, sb.legR.h, 4, 18, transformLegPoint, seamOpaquePx, 0, legVMax);
       }
       if (layerById.get("Body_Torso")?.visible !== false) {
-        drawSkinnedMesh(ctx, sb.torso.img, sb.torso.x, sb.torso.y, sb.torso.w, sb.torso.h, 7, 14, transformTorsoBustPoint, seamOpaquePx);
+        drawSkinnedMesh(ctx, sb.torso.img, sb.torso.x, sb.torso.y, sb.torso.w, sb.torso.h, 9, 16, transformTorsoBustPoint, seamOpaquePx);
         if (wardrobeAssets.bust) {
           drawSkinnedMesh(
             ctx,
@@ -3006,32 +3162,22 @@ async function init() {
         }
       }
       if (layerById.get("Body_UpperArm_L")?.visible !== false && sb.armL) {
-        drawSkinnedMesh(ctx, sb.armL.img, sb.armL.x, sb.armL.y, sb.armL.w, sb.armL.h, 4, 14, transformArmL, seamOpaquePx);
+        drawSkinnedMesh(ctx, sb.armL.img, sb.armL.x, sb.armL.y, sb.armL.w, sb.armL.h, 6, 20, transformArmL, seamOpaquePx);
       }
       if (layerById.get("Body_UpperArm_R")?.visible !== false && sb.armR) {
-        drawSkinnedMesh(ctx, sb.armR.img, sb.armR.x, sb.armR.y, sb.armR.w, sb.armR.h, 4, 14, transformArmR, seamOpaquePx);
+        drawSkinnedMesh(ctx, sb.armR.img, sb.armR.x, sb.armR.y, sb.armR.w, sb.armR.h, 6, 20, transformArmR, seamOpaquePx);
       }
     }
 
-    // 4. Modular Mix-and-Match Deformable & Tearable Wardrobe!
-    const topState = clothPhysics.getSlotState("top");
-    const botState = clothPhysics.getSlotState("bottom");
-    const lwState = clothPhysics.getSlotState("legwear");
-    const topRevealingUnderwear =
-      eq.top === "none" ||
-      (topState && (topState.tears.length > 0 || topState.maxTension > 0.25));
-    const botRevealingUnderwear =
-      eq.bottom === "none" ||
-      (botState && (botState.tears.length > 0 || botState.maxTension > 0.25));
-
-    // 4a. Sculpted Satin Lingerie (`underwear`: shown when bare OR underneath stretched/torn garments!)
+    // 4. Modular Mix-and-Match Deformable, Body-Masked & Tearable Wardrobe!
+    // 4a. Sculpted Satin Lingerie (`underwear`: shown when bare OR dynamically un-occluded by stretched/torn garments!)
     if (eq.underwear && eq.underwear !== "none") {
       const uwParts = wardrobeAssets.items.underwear?.[eq.underwear];
-      if (uwParts?.bra && topRevealingUnderwear) {
+      if (uwParts?.bra && occlusionPlan.showUnderwearBra) {
         recordApprox("underwear", "bra", uwParts.bra, transformTorsoBustPoint);
         drawDeformableGarment(ctx, uwParts.bra, "underwear", "bra", transformTorsoBustPoint, 9, 8, seamOpaquePx);
       }
-      if (uwParts?.panties && botRevealingUnderwear) {
+      if (uwParts?.panties && occlusionPlan.showUnderwearPanties) {
         recordApprox("underwear", "panties", uwParts.panties, transformLegPoint);
         drawDeformableGarment(ctx, uwParts.panties, "underwear", "panties", transformLegPoint, 9, 7, seamOpaquePx);
       }
@@ -3041,15 +3187,15 @@ async function init() {
     if (eq.legwear && eq.legwear !== "none") {
       const lwParts = wardrobeAssets.items.legwear?.[eq.legwear];
       const lwActiveDeform = Boolean(lwState && (lwState.tears.length > 0 || lwState.maxTension > 0.02));
+      const lwVMax = eq.footwear === "gothic_boots" ? 0.86 : 1.0;
       if (lwParts) {
         for (const [pk, part] of Object.entries(lwParts)) {
           recordApprox("legwear", pk, part, transformLegPoint);
           if (eq.legwear === "sheer_stockings_garter" && !lwActiveDeform) {
-            // Single continuous affine shear (`rows = 1`, ONE `drawImage` call = 0.000% internal lines!)
             drawShearRows(ctx, part.img, part.x, part.y, part.w, part.h, 1, transformLegPoint);
           } else {
             const lwSeam = eq.legwear === "sheer_stockings_garter" ? seamSheerPx : seamOpaquePx;
-            drawDeformableGarment(ctx, part, "legwear", pk, transformLegPoint, 4, 14, lwSeam);
+            drawDeformableGarment(ctx, part, "legwear", pk, transformLegPoint, 4, 16, lwSeam, 0.0, lwVMax);
           }
         }
       }
@@ -3060,12 +3206,12 @@ async function init() {
       const fwParts = wardrobeAssets.items.footwear?.[eq.footwear];
       if (fwParts) {
         for (const part of Object.values(fwParts)) {
-          drawSkinnedMesh(ctx, part.img, part.x, part.y, part.w, part.h, 2, 8, transformLegPoint, seamOpaquePx);
+          drawSkinnedMesh(ctx, part.img, part.x, part.y, part.w, part.h, 3, 10, transformLegPoint, seamOpaquePx);
         }
       }
     }
 
-    // 4d. Tops, Sleeves, Bottoms & Open-Front Outerwear on Continuous Triangle Meshes!
+    // 4d. Tops, Sleeves (with Multi-Layer Sleeve Tucking under Outerwear!), Bottoms & Outerwear
     const drawSlotItem = (slotId) => {
       const itemId = eq[slotId];
       if (!itemId || itemId === "none") return;
@@ -3075,18 +3221,27 @@ async function init() {
         let fn = transformTorsoBustPoint;
         let mCols = 10;
         let mRows = 12;
+        let partVMax = 1.0;
         if (slotId === "bottom") {
           fn = transformSkirtPoint;
           mCols = 11;
           mRows = 11;
         } else if (partKey === "armL") {
           fn = transformArmL;
-          mCols = 5;
-          mRows = 13;
+          mCols = 6;
+          mRows = 18;
+          if (slotId === "top" && occlusionPlan.tuckTopSleeves) {
+            // `cropped_hoodie` keeps upper shoulder (`v <= 0.36`) above off-shoulder jacket/cardigan;
+            // `burgundy_offshoulder` / `white_shirt_tied` sleeves tuck cleanly inside outer sleeves (`vMax = 0`).
+            partVMax = itemId === "cropped_hoodie" ? 0.36 : 0.0;
+          }
         } else if (partKey === "armR") {
           fn = transformArmR;
-          mCols = 5;
-          mRows = 13;
+          mCols = 6;
+          mRows = 18;
+          if (slotId === "top" && occlusionPlan.tuckTopSleeves) {
+            partVMax = itemId === "cropped_hoodie" ? 0.36 : 0.0;
+          }
         } else if (slotId === "outerwear") {
           fn = (wx, wy) => {
             const [tx, ty] = transformTorsoBustPoint(wx, wy);
@@ -3097,7 +3252,7 @@ async function init() {
           mRows = 12;
         }
         recordApprox(slotId, partKey, part, fn);
-        drawDeformableGarment(ctx, part, slotId, partKey, fn, mCols, mRows, seamOpaquePx);
+        drawDeformableGarment(ctx, part, slotId, partKey, fn, mCols, mRows, seamOpaquePx, 0.0, partVMax);
       }
     };
 
@@ -3113,32 +3268,29 @@ async function init() {
     drawSlotItem("outerwear");
 
     // 4f. Foreground Forearm & Hand Pass when arms fold across hips/waist/chest
-    //     (`hand_on_hip`, `shy_demure`, `protective_cover`, `confident_open`, `curious`, `laugh`)
-    //     so her hands rest CLEANLY IN FRONT OF skirts, shorts, tops, and jacket lapels!
     const armLInFront = armLDeg + foreLDeg > 12;
     const armRInFront = armRDeg + foreRDeg < -12;
-    // Start foreground arm pass high under the shoulder sleeve (`vMin = 0.16`, or `0.30` for sleeveless camisole/lingerie)
     const fgArmVMin = eq.top === "none" || eq.top === "silk_camisole" ? 0.28 : 0.16;
     if (anyBodyVisible && armLInFront && layerById.get("Body_UpperArm_L")?.visible !== false && sb.armL) {
-      drawSkinnedMesh(ctx, sb.armL.img, sb.armL.x, sb.armL.y, sb.armL.w, sb.armL.h, 4, 11, transformArmL, seamOpaquePx, fgArmVMin, 1.0);
+      drawSkinnedMesh(ctx, sb.armL.img, sb.armL.x, sb.armL.y, sb.armL.w, sb.armL.h, 6, 16, transformArmL, seamOpaquePx, fgArmVMin, 1.0);
       const topArmL = eq.top !== "none" ? wardrobeAssets.items.top?.[eq.top]?.armL : null;
-      if (topArmL) {
-        drawSkinnedMesh(ctx, topArmL.img, topArmL.x, topArmL.y, topArmL.w, topArmL.h, 4, 9, transformArmL, seamOpaquePx, 0.0, 1.0);
+      if (topArmL && !occlusionPlan.tuckTopSleeves) {
+        drawSkinnedMesh(ctx, topArmL.img, topArmL.x, topArmL.y, topArmL.w, topArmL.h, 5, 14, transformArmL, seamOpaquePx, 0.0, 1.0);
       }
       const outArmL = eq.outerwear !== "none" ? wardrobeAssets.items.outerwear?.[eq.outerwear]?.armL : null;
       if (outArmL) {
-        drawSkinnedMesh(ctx, outArmL.img, outArmL.x, outArmL.y, outArmL.w, outArmL.h, 4, 9, transformArmL, seamOpaquePx, 0.15, 1.0);
+        drawSkinnedMesh(ctx, outArmL.img, outArmL.x, outArmL.y, outArmL.w, outArmL.h, 5, 14, transformArmL, seamOpaquePx, 0.15, 1.0);
       }
     }
     if (anyBodyVisible && armRInFront && layerById.get("Body_UpperArm_R")?.visible !== false && sb.armR) {
-      drawSkinnedMesh(ctx, sb.armR.img, sb.armR.x, sb.armR.y, sb.armR.w, sb.armR.h, 4, 11, transformArmR, seamOpaquePx, fgArmVMin, 1.0);
+      drawSkinnedMesh(ctx, sb.armR.img, sb.armR.x, sb.armR.y, sb.armR.w, sb.armR.h, 6, 16, transformArmR, seamOpaquePx, fgArmVMin, 1.0);
       const topArmR = eq.top !== "none" ? wardrobeAssets.items.top?.[eq.top]?.armR : null;
-      if (topArmR) {
-        drawSkinnedMesh(ctx, topArmR.img, topArmR.x, topArmR.y, topArmR.w, topArmR.h, 4, 9, transformArmR, seamOpaquePx, 0.0, 1.0);
+      if (topArmR && !occlusionPlan.tuckTopSleeves) {
+        drawSkinnedMesh(ctx, topArmR.img, topArmR.x, topArmR.y, topArmR.w, topArmR.h, 5, 14, transformArmR, seamOpaquePx, 0.0, 1.0);
       }
       const outArmR = eq.outerwear !== "none" ? wardrobeAssets.items.outerwear?.[eq.outerwear]?.armR : null;
       if (outArmR) {
-        drawSkinnedMesh(ctx, outArmR.img, outArmR.x, outArmR.y, outArmR.w, outArmR.h, 4, 9, transformArmR, seamOpaquePx, 0.15, 1.0);
+        drawSkinnedMesh(ctx, outArmR.img, outArmR.x, outArmR.y, outArmR.w, outArmR.h, 5, 14, transformArmR, seamOpaquePx, 0.15, 1.0);
       }
     }
 

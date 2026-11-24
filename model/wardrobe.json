@@ -1,6 +1,7 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "character": "Ai",
+  "characterNameRu": "Аи",
   "defaultPreset": "gothic_canon",
   "slots": [
     {
@@ -9,9 +10,27 @@
       "required": true,
       "defaultItem": "classic_black",
       "items": [
-        { "id": "classic_black", "labelRu": "Чёрный базовый комплект", "tearable": false },
-        { "id": "crimson_lace", "labelRu": "Бордовое кружево", "tearable": false },
-        { "id": "pure_white", "labelRu": "Белый шёлк", "tearable": false }
+        {
+          "id": "classic_black",
+          "labelRu": "Чёрный базовый комплект",
+          "tearable": false,
+          "layerDepth": 0,
+          "occludesBodyZones": ["bust_apex", "pelvis_intimate"]
+        },
+        {
+          "id": "crimson_lace",
+          "labelRu": "Бордовое кружево",
+          "tearable": false,
+          "layerDepth": 0,
+          "occludesBodyZones": ["bust_apex", "pelvis_intimate"]
+        },
+        {
+          "id": "pure_white",
+          "labelRu": "Белый шёлк",
+          "tearable": false,
+          "layerDepth": 0,
+          "occludesBodyZones": ["bust_apex", "pelvis_intimate"]
+        }
       ]
     },
     {
@@ -20,11 +39,63 @@
       "required": false,
       "defaultItem": "burgundy_offshoulder",
       "items": [
-        { "id": "none", "labelRu": "Снять верх", "tearable": false },
-        { "id": "burgundy_offshoulder", "labelRu": "Бордовый топ (плечи открыты)", "tearable": true, "toughness": 1.0 },
-        { "id": "white_shirt_tied", "labelRu": "Белая завязанная рубашка", "tearable": true, "toughness": 0.9 },
-        { "id": "cropped_hoodie", "labelRu": "Тёмный кроп-свитшот", "tearable": true, "toughness": 1.25 },
-        { "id": "silk_camisole", "labelRu": "Атласный корсетный топ", "tearable": true, "toughness": 0.85 }
+        {
+          "id": "none",
+          "labelRu": "Снять верх",
+          "tearable": false,
+          "layerDepth": 2,
+          "sleeveMode": "none",
+          "occludesBodyZones": []
+        },
+        {
+          "id": "burgundy_offshoulder",
+          "labelRu": "Бордовый топ (плечи открыты)",
+          "tearable": true,
+          "toughness": 1.0,
+          "layerDepth": 2,
+          "sleeveMode": "cap",
+          "tucksUnderOuterwear": true,
+          "occludesBodyZones": ["bust_main", "upper_ribcage", "upper_arm_cap_l", "upper_arm_cap_r"]
+        },
+        {
+          "id": "white_shirt_tied",
+          "labelRu": "Белая завязанная рубашка",
+          "tearable": true,
+          "toughness": 0.9,
+          "layerDepth": 2,
+          "sleeveMode": "short",
+          "tucksUnderOuterwear": true,
+          "occludesBodyZones": ["bust_main", "upper_ribcage", "shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r"]
+        },
+        {
+          "id": "cropped_hoodie",
+          "labelRu": "Тёмный кроп-свитшот",
+          "tearable": true,
+          "toughness": 1.25,
+          "layerDepth": 2,
+          "sleeveMode": "full_segmented",
+          "tucksUnderOuterwear": true,
+          "occludesBodyZones": [
+            "bust_main",
+            "upper_ribcage",
+            "shoulder_l",
+            "shoulder_r",
+            "upper_arm_l",
+            "upper_arm_r",
+            "forearm_l",
+            "forearm_r"
+          ]
+        },
+        {
+          "id": "silk_camisole",
+          "labelRu": "Атласный корсетный топ",
+          "tearable": true,
+          "toughness": 0.85,
+          "layerDepth": 2,
+          "sleeveMode": "none",
+          "tucksUnderOuterwear": false,
+          "occludesBodyZones": ["bust_main", "upper_ribcage", "midriff"]
+        }
       ]
     },
     {
@@ -33,11 +104,45 @@
       "required": false,
       "defaultItem": "pleated_miniskirt",
       "items": [
-        { "id": "none", "labelRu": "Снять низ", "tearable": false },
-        { "id": "pleated_miniskirt", "labelRu": "Плиссированная готик-юбка", "tearable": true, "toughness": 1.0 },
-        { "id": "denim_shorts", "labelRu": "Короткие джинсовые шорты", "tearable": true, "toughness": 1.35 },
-        { "id": "crimson_pencil_skirt", "labelRu": "Бордовая юбка с разрезом", "tearable": true, "toughness": 0.9 },
-        { "id": "lounge_shorts", "labelRu": "Домашние мягкие шортики", "tearable": true, "toughness": 0.95 }
+        {
+          "id": "none",
+          "labelRu": "Снять низ",
+          "tearable": false,
+          "layerDepth": 2,
+          "occludesBodyZones": []
+        },
+        {
+          "id": "pleated_miniskirt",
+          "labelRu": "Плиссированная готик-юбка",
+          "tearable": true,
+          "toughness": 1.0,
+          "layerDepth": 2,
+          "occludesBodyZones": ["pelvis", "upper_thigh_l", "upper_thigh_r"]
+        },
+        {
+          "id": "denim_shorts",
+          "labelRu": "Короткие джинсовые шорты",
+          "tearable": true,
+          "toughness": 1.35,
+          "layerDepth": 2,
+          "occludesBodyZones": ["pelvis", "upper_thigh_l", "upper_thigh_r"]
+        },
+        {
+          "id": "crimson_pencil_skirt",
+          "labelRu": "Бордовая юбка с разрезом",
+          "tearable": true,
+          "toughness": 0.9,
+          "layerDepth": 2,
+          "occludesBodyZones": ["pelvis", "upper_thigh_l", "upper_thigh_r", "mid_thigh_l", "mid_thigh_r"]
+        },
+        {
+          "id": "lounge_shorts",
+          "labelRu": "Домашние мягкие шортики",
+          "tearable": true,
+          "toughness": 0.95,
+          "layerDepth": 2,
+          "occludesBodyZones": ["pelvis", "upper_thigh_l", "upper_thigh_r"]
+        }
       ]
     },
     {
@@ -46,9 +151,32 @@
       "required": false,
       "defaultItem": "biker_jacket",
       "items": [
-        { "id": "none", "labelRu": "Без куртки", "tearable": false },
-        { "id": "biker_jacket", "labelRu": "Кожаная косуха", "tearable": true, "toughness": 1.5 },
-        { "id": "oversized_cardigan", "labelRu": "Уютный кардиган", "tearable": true, "toughness": 1.05 }
+        {
+          "id": "none",
+          "labelRu": "Без куртки",
+          "tearable": false,
+          "layerDepth": 3,
+          "sleeveMode": "none",
+          "occludesBodyZones": []
+        },
+        {
+          "id": "biker_jacket",
+          "labelRu": "Кожаная косуха",
+          "tearable": true,
+          "toughness": 1.5,
+          "layerDepth": 3,
+          "sleeveMode": "full_segmented",
+          "occludesBodyZones": ["shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r"]
+        },
+        {
+          "id": "oversized_cardigan",
+          "labelRu": "Уютный кардиган",
+          "tearable": true,
+          "toughness": 1.05,
+          "layerDepth": 3,
+          "sleeveMode": "full_segmented",
+          "occludesBodyZones": ["shoulder_l", "shoulder_r", "upper_arm_l", "upper_arm_r", "forearm_l", "forearm_r"]
+        }
       ]
     },
     {
@@ -57,10 +185,41 @@
       "required": false,
       "defaultItem": "sheer_stockings_garter",
       "items": [
-        { "id": "none", "labelRu": "Голые ноги", "tearable": false },
-        { "id": "sheer_stockings_garter", "labelRu": "Капроновые чулки с гартером", "tearable": true, "toughness": 0.65 },
-        { "id": "crimson_ribbon_thighhighs", "labelRu": "Чёрные чулки с лентой", "tearable": true, "toughness": 0.75 },
-        { "id": "white_kneehighs", "labelRu": "Белые гольфы", "tearable": true, "toughness": 0.85 }
+        {
+          "id": "none",
+          "labelRu": "Голые ноги",
+          "tearable": false,
+          "layerDepth": 1,
+          "sheer": false,
+          "occludesBodyZones": []
+        },
+        {
+          "id": "sheer_stockings_garter",
+          "labelRu": "Капроновые чулки с гартером",
+          "tearable": true,
+          "toughness": 0.65,
+          "layerDepth": 1,
+          "sheer": true,
+          "occludesBodyZones": []
+        },
+        {
+          "id": "crimson_ribbon_thighhighs",
+          "labelRu": "Чёрные чулки с лентой",
+          "tearable": true,
+          "toughness": 0.75,
+          "layerDepth": 1,
+          "sheer": false,
+          "occludesBodyZones": ["mid_thigh_l", "mid_thigh_r", "knee_l", "knee_r", "shin_l", "shin_r", "ankle_l", "ankle_r"]
+        },
+        {
+          "id": "white_kneehighs",
+          "labelRu": "Белые гольфы",
+          "tearable": true,
+          "toughness": 0.85,
+          "layerDepth": 1,
+          "sheer": false,
+          "occludesBodyZones": ["shin_l", "shin_r", "ankle_l", "ankle_r"]
+        }
       ]
     },
     {
@@ -69,9 +228,30 @@
       "required": false,
       "defaultItem": "gothic_boots",
       "items": [
-        { "id": "none", "labelRu": "Босиком", "tearable": false },
-        { "id": "gothic_boots", "labelRu": "Высокие ботинки на пряжках", "tearable": false },
-        { "id": "strap_heels", "labelRu": "Туфли Мэри-Джейн", "tearable": false }
+        {
+          "id": "none",
+          "labelRu": "Босиком",
+          "tearable": false,
+          "layerDepth": 2,
+          "footProfile": "flat",
+          "occludesBodyZones": []
+        },
+        {
+          "id": "gothic_boots",
+          "labelRu": "Высокие ботинки на пряжках",
+          "tearable": false,
+          "layerDepth": 2,
+          "footProfile": "boot_enclosed",
+          "occludesBodyZones": ["ankle_l", "ankle_r", "foot_l", "foot_r"]
+        },
+        {
+          "id": "strap_heels",
+          "labelRu": "Туфли Мэри-Джейн",
+          "tearable": false,
+          "layerDepth": 2,
+          "footProfile": "heeled",
+          "occludesBodyZones": ["toes_l", "toes_r", "heel_l", "heel_r"]
+        }
       ]
     },
     {
@@ -80,8 +260,8 @@
       "required": false,
       "defaultItem": "ring_choker",
       "items": [
-        { "id": "none", "labelRu": "Без чокера", "tearable": false },
-        { "id": "ring_choker", "labelRu": "Кожаный чокер с кольцом", "tearable": false }
+        { "id": "none", "labelRu": "Без чокера", "tearable": false, "layerDepth": 3, "occludesBodyZones": [] },
+        { "id": "ring_choker", "labelRu": "Кожаный чокер с кольцом", "tearable": false, "layerDepth": 3, "occludesBodyZones": [] }
       ]
     },
     {

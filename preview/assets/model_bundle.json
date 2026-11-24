@@ -3141,8 +3141,9 @@
     }
   },
   "wardrobe": {
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "character": "Ai",
+    "characterNameRu": "\u0410\u0438",
     "defaultPreset": "gothic_canon",
     "slots": [
       {
@@ -3154,17 +3155,32 @@
           {
             "id": "classic_black",
             "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0439 \u0431\u0430\u0437\u043e\u0432\u044b\u0439 \u043a\u043e\u043c\u043f\u043b\u0435\u043a\u0442",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 0,
+            "occludesBodyZones": [
+              "bust_apex",
+              "pelvis_intimate"
+            ]
           },
           {
             "id": "crimson_lace",
             "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u043e\u0435 \u043a\u0440\u0443\u0436\u0435\u0432\u043e",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 0,
+            "occludesBodyZones": [
+              "bust_apex",
+              "pelvis_intimate"
+            ]
           },
           {
             "id": "pure_white",
             "labelRu": "\u0411\u0435\u043b\u044b\u0439 \u0448\u0451\u043b\u043a",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 0,
+            "occludesBodyZones": [
+              "bust_apex",
+              "pelvis_intimate"
+            ]
           }
         ]
       },
@@ -3177,31 +3193,75 @@
           {
             "id": "none",
             "labelRu": "\u0421\u043d\u044f\u0442\u044c \u0432\u0435\u0440\u0445",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 2,
+            "sleeveMode": "none",
+            "occludesBodyZones": []
           },
           {
             "id": "burgundy_offshoulder",
             "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u044b\u0439 \u0442\u043e\u043f (\u043f\u043b\u0435\u0447\u0438 \u043e\u0442\u043a\u0440\u044b\u0442\u044b)",
             "tearable": true,
-            "toughness": 1.0
+            "toughness": 1.0,
+            "layerDepth": 2,
+            "sleeveMode": "cap",
+            "tucksUnderOuterwear": true,
+            "occludesBodyZones": [
+              "bust_main",
+              "upper_ribcage",
+              "upper_arm_cap_l",
+              "upper_arm_cap_r"
+            ]
           },
           {
             "id": "white_shirt_tied",
             "labelRu": "\u0411\u0435\u043b\u0430\u044f \u0437\u0430\u0432\u044f\u0437\u0430\u043d\u043d\u0430\u044f \u0440\u0443\u0431\u0430\u0448\u043a\u0430",
             "tearable": true,
-            "toughness": 0.9
+            "toughness": 0.9,
+            "layerDepth": 2,
+            "sleeveMode": "short",
+            "tucksUnderOuterwear": true,
+            "occludesBodyZones": [
+              "bust_main",
+              "upper_ribcage",
+              "shoulder_l",
+              "shoulder_r",
+              "upper_arm_l",
+              "upper_arm_r"
+            ]
           },
           {
             "id": "cropped_hoodie",
             "labelRu": "\u0422\u0451\u043c\u043d\u044b\u0439 \u043a\u0440\u043e\u043f-\u0441\u0432\u0438\u0442\u0448\u043e\u0442",
             "tearable": true,
-            "toughness": 1.25
+            "toughness": 1.25,
+            "layerDepth": 2,
+            "sleeveMode": "full_segmented",
+            "tucksUnderOuterwear": true,
+            "occludesBodyZones": [
+              "bust_main",
+              "upper_ribcage",
+              "shoulder_l",
+              "shoulder_r",
+              "upper_arm_l",
+              "upper_arm_r",
+              "forearm_l",
+              "forearm_r"
+            ]
           },
           {
             "id": "silk_camisole",
             "labelRu": "\u0410\u0442\u043b\u0430\u0441\u043d\u044b\u0439 \u043a\u043e\u0440\u0441\u0435\u0442\u043d\u044b\u0439 \u0442\u043e\u043f",
             "tearable": true,
-            "toughness": 0.85
+            "toughness": 0.85,
+            "layerDepth": 2,
+            "sleeveMode": "none",
+            "tucksUnderOuterwear": false,
+            "occludesBodyZones": [
+              "bust_main",
+              "upper_ribcage",
+              "midriff"
+            ]
           }
         ]
       },
@@ -3214,31 +3274,59 @@
           {
             "id": "none",
             "labelRu": "\u0421\u043d\u044f\u0442\u044c \u043d\u0438\u0437",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 2,
+            "occludesBodyZones": []
           },
           {
             "id": "pleated_miniskirt",
             "labelRu": "\u041f\u043b\u0438\u0441\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f \u0433\u043e\u0442\u0438\u043a-\u044e\u0431\u043a\u0430",
             "tearable": true,
-            "toughness": 1.0
+            "toughness": 1.0,
+            "layerDepth": 2,
+            "occludesBodyZones": [
+              "pelvis",
+              "upper_thigh_l",
+              "upper_thigh_r"
+            ]
           },
           {
             "id": "denim_shorts",
             "labelRu": "\u041a\u043e\u0440\u043e\u0442\u043a\u0438\u0435 \u0434\u0436\u0438\u043d\u0441\u043e\u0432\u044b\u0435 \u0448\u043e\u0440\u0442\u044b",
             "tearable": true,
-            "toughness": 1.35
+            "toughness": 1.35,
+            "layerDepth": 2,
+            "occludesBodyZones": [
+              "pelvis",
+              "upper_thigh_l",
+              "upper_thigh_r"
+            ]
           },
           {
             "id": "crimson_pencil_skirt",
             "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u0430\u044f \u044e\u0431\u043a\u0430 \u0441 \u0440\u0430\u0437\u0440\u0435\u0437\u043e\u043c",
             "tearable": true,
-            "toughness": 0.9
+            "toughness": 0.9,
+            "layerDepth": 2,
+            "occludesBodyZones": [
+              "pelvis",
+              "upper_thigh_l",
+              "upper_thigh_r",
+              "mid_thigh_l",
+              "mid_thigh_r"
+            ]
           },
           {
             "id": "lounge_shorts",
             "labelRu": "\u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0435 \u043c\u044f\u0433\u043a\u0438\u0435 \u0448\u043e\u0440\u0442\u0438\u043a\u0438",
             "tearable": true,
-            "toughness": 0.95
+            "toughness": 0.95,
+            "layerDepth": 2,
+            "occludesBodyZones": [
+              "pelvis",
+              "upper_thigh_l",
+              "upper_thigh_r"
+            ]
           }
         ]
       },
@@ -3251,19 +3339,42 @@
           {
             "id": "none",
             "labelRu": "\u0411\u0435\u0437 \u043a\u0443\u0440\u0442\u043a\u0438",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 3,
+            "sleeveMode": "none",
+            "occludesBodyZones": []
           },
           {
             "id": "biker_jacket",
             "labelRu": "\u041a\u043e\u0436\u0430\u043d\u0430\u044f \u043a\u043e\u0441\u0443\u0445\u0430",
             "tearable": true,
-            "toughness": 1.5
+            "toughness": 1.5,
+            "layerDepth": 3,
+            "sleeveMode": "full_segmented",
+            "occludesBodyZones": [
+              "shoulder_l",
+              "shoulder_r",
+              "upper_arm_l",
+              "upper_arm_r",
+              "forearm_l",
+              "forearm_r"
+            ]
           },
           {
             "id": "oversized_cardigan",
             "labelRu": "\u0423\u044e\u0442\u043d\u044b\u0439 \u043a\u0430\u0440\u0434\u0438\u0433\u0430\u043d",
             "tearable": true,
-            "toughness": 1.05
+            "toughness": 1.05,
+            "layerDepth": 3,
+            "sleeveMode": "full_segmented",
+            "occludesBodyZones": [
+              "shoulder_l",
+              "shoulder_r",
+              "upper_arm_l",
+              "upper_arm_r",
+              "forearm_l",
+              "forearm_r"
+            ]
           }
         ]
       },
@@ -3276,25 +3387,51 @@
           {
             "id": "none",
             "labelRu": "\u0413\u043e\u043b\u044b\u0435 \u043d\u043e\u0433\u0438",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 1,
+            "sheer": false,
+            "occludesBodyZones": []
           },
           {
             "id": "sheer_stockings_garter",
             "labelRu": "\u041a\u0430\u043f\u0440\u043e\u043d\u043e\u0432\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u0433\u0430\u0440\u0442\u0435\u0440\u043e\u043c",
             "tearable": true,
-            "toughness": 0.65
+            "toughness": 0.65,
+            "layerDepth": 1,
+            "sheer": true,
+            "occludesBodyZones": []
           },
           {
             "id": "crimson_ribbon_thighhighs",
             "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u043b\u0435\u043d\u0442\u043e\u0439",
             "tearable": true,
-            "toughness": 0.75
+            "toughness": 0.75,
+            "layerDepth": 1,
+            "sheer": false,
+            "occludesBodyZones": [
+              "mid_thigh_l",
+              "mid_thigh_r",
+              "knee_l",
+              "knee_r",
+              "shin_l",
+              "shin_r",
+              "ankle_l",
+              "ankle_r"
+            ]
           },
           {
             "id": "white_kneehighs",
             "labelRu": "\u0411\u0435\u043b\u044b\u0435 \u0433\u043e\u043b\u044c\u0444\u044b",
             "tearable": true,
-            "toughness": 0.85
+            "toughness": 0.85,
+            "layerDepth": 1,
+            "sheer": false,
+            "occludesBodyZones": [
+              "shin_l",
+              "shin_r",
+              "ankle_l",
+              "ankle_r"
+            ]
           }
         ]
       },
@@ -3307,17 +3444,36 @@
           {
             "id": "none",
             "labelRu": "\u0411\u043e\u0441\u0438\u043a\u043e\u043c",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 2,
+            "footProfile": "flat",
+            "occludesBodyZones": []
           },
           {
             "id": "gothic_boots",
             "labelRu": "\u0412\u044b\u0441\u043e\u043a\u0438\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438 \u043d\u0430 \u043f\u0440\u044f\u0436\u043a\u0430\u0445",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 2,
+            "footProfile": "boot_enclosed",
+            "occludesBodyZones": [
+              "ankle_l",
+              "ankle_r",
+              "foot_l",
+              "foot_r"
+            ]
           },
           {
             "id": "strap_heels",
             "labelRu": "\u0422\u0443\u0444\u043b\u0438 \u041c\u044d\u0440\u0438-\u0414\u0436\u0435\u0439\u043d",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 2,
+            "footProfile": "heeled",
+            "occludesBodyZones": [
+              "toes_l",
+              "toes_r",
+              "heel_l",
+              "heel_r"
+            ]
           }
         ]
       },
@@ -3330,12 +3486,16 @@
           {
             "id": "none",
             "labelRu": "\u0411\u0435\u0437 \u0447\u043e\u043a\u0435\u0440\u0430",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 3,
+            "occludesBodyZones": []
           },
           {
             "id": "ring_choker",
             "labelRu": "\u041a\u043e\u0436\u0430\u043d\u044b\u0439 \u0447\u043e\u043a\u0435\u0440 \u0441 \u043a\u043e\u043b\u044c\u0446\u043e\u043c",
-            "tearable": false
+            "tearable": false,
+            "layerDepth": 3,
+            "occludesBodyZones": []
           }
         ]
       },
@@ -3706,5 +3866,189 @@
         "affectionDelta": 1
       }
     ]
+  },
+  "anatomySpec": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "nameRu": "\u0410\u0438",
+    "referenceBasis": {
+      "canonicalSheet": "artwork/source/ai_character_sheet.png",
+      "openTopologyBase": "Blender Studio Human Base Meshes v1.4.1 (CC0-1.0)",
+      "rigAndJcmReference": "IdaFaber UE5 Skeleton + Twist + ARKit/JCM Specification",
+      "modularWardrobeReference": "triangle Girl Body-Masked Multi-Layer Specification"
+    },
+    "metrics": {
+      "totalHeightMeters": 1.66,
+      "headHeightMeters": 0.244,
+      "headCountRatio": 6.8,
+      "biacromialWidthMeters": 0.318,
+      "bideltoidWidthMeters": 0.355,
+      "waistWidthMeters": 0.215,
+      "hipWidthMeters": 0.345,
+      "inseamToFloorMeters": 0.86,
+      "handLengthMeters": 0.165,
+      "footLengthMeters": 0.228
+    },
+    "logicalCanvasSpace": {
+      "width": 1500,
+      "height": 2500,
+      "centerX": 750.0,
+      "crownY": 120.0,
+      "chinY": 442.0,
+      "soleY": 2368.0
+    },
+    "anatomicalJointsLogical": {
+      "headPivot": [
+        750.0,
+        418.0
+      ],
+      "neckBase": [
+        750.0,
+        465.0
+      ],
+      "clavicleL": [
+        796.0,
+        496.0
+      ],
+      "clavicleR": [
+        704.0,
+        496.0
+      ],
+      "shoulderL": [
+        882.0,
+        518.0
+      ],
+      "shoulderR": [
+        618.0,
+        518.0
+      ],
+      "elbowL": [
+        964.0,
+        774.0
+      ],
+      "elbowR": [
+        536.0,
+        774.0
+      ],
+      "forearmTwistL": [
+        1001.0,
+        884.0
+      ],
+      "forearmTwistR": [
+        499.0,
+        884.0
+      ],
+      "wristL": [
+        1038.0,
+        995.0
+      ],
+      "wristR": [
+        462.0,
+        995.0
+      ],
+      "bustL": [
+        802.0,
+        622.0
+      ],
+      "bustR": [
+        698.0,
+        622.0
+      ],
+      "waist": [
+        750.0,
+        755.0
+      ],
+      "pelvis": [
+        750.0,
+        935.0
+      ],
+      "hipL": [
+        826.0,
+        965.0
+      ],
+      "hipR": [
+        674.0,
+        965.0
+      ],
+      "kneeL": [
+        812.0,
+        1540.0
+      ],
+      "kneeR": [
+        688.0,
+        1540.0
+      ],
+      "ankleL": [
+        798.0,
+        2060.0
+      ],
+      "ankleR": [
+        702.0,
+        2060.0
+      ]
+    },
+    "jointCapsLogicalRadius": {
+      "shoulderCap": 34.0,
+      "elbowCondyleCap": 27.0,
+      "wristCarpalCap": 19.0,
+      "hipSocketCap": 42.0,
+      "kneePatellaCap": 29.0,
+      "ankleMalleolusCap": 18.0
+    },
+    "poseSpaceJcmProfiles": {
+      "clavicleCoupling": {
+        "activationStartDeg": 20.0,
+        "maxArmRaiseDeg": 130.0,
+        "clavicleCarryRatio": 0.32,
+        "maxLiftPx": 18.5,
+        "medialRetractPx": 6.0
+      },
+      "armpitReleaseJcm": {
+        "activationStartDeg": 25.0,
+        "fullAtDeg": 115.0,
+        "axillaLiftPx": 14.0,
+        "deltoidRoundBulgePx": 5.5
+      },
+      "elbowFlexJcm": {
+        "activationStartDeg": 15.0,
+        "midKeyDeg": 90.0,
+        "fullAtDeg": 135.0,
+        "olecranonPeakPreserve": 1.0,
+        "brachioradialisBulgeRatio": 0.085,
+        "antecubitalCreasePinchGuard": 0.72,
+        "maxForeshortenRatio": 0.16
+      },
+      "forearmTwistJcm": {
+        "proximalCarry": 0.15,
+        "midForearmCarry": 0.52,
+        "distalWristCarry": 1.0,
+        "volumePreservationRatio": 0.96
+      },
+      "hipAndKneeFlexJcm": {
+        "inguinalCreaseSmoothStartDeg": 12.0,
+        "patellaCapPreserveRatio": 0.94,
+        "calfGastrocnemiusBulgeRatio": 0.06
+      }
+    },
+    "footStanceProfiles": {
+      "flat": {
+        "description": "\u0411\u043e\u0441\u0438\u043a\u043e\u043c \u0438 \u043f\u043b\u043e\u0441\u043a\u0430\u044f/\u0442\u0440\u0430\u043a\u0442\u043e\u0440\u043d\u0430\u044f \u043f\u043e\u0434\u043e\u0448\u0432\u0430 \u0433\u043e\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0445 \u0431\u043e\u0442\u0438\u043d\u043e\u043a (gothic_boots)",
+        "legVMax": 1.0,
+        "heelLiftPx": 0.0,
+        "archPitchDeg": 0.0
+      },
+      "boot_enclosed": {
+        "description": "\u0412\u044b\u0441\u043e\u043a\u0438\u0435 \u0433\u043e\u0442\u0438\u0447\u0435\u0441\u043a\u0438\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438 \u2014 \u0441\u0442\u043e\u043f\u0430 \u0438 \u043d\u0438\u0436\u043d\u044f\u044f \u0447\u0430\u0441\u0442\u044c \u043b\u043e\u0434\u044b\u0436\u043a\u0438 \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u0441\u043a\u0440\u044b\u0442\u044b \u0432\u043d\u0443\u0442\u0440\u0438 \u0433\u043e\u043b\u0435\u043d\u0438\u0449\u0430",
+        "legVMax": 0.795,
+        "heelLiftPx": 0.0,
+        "archPitchDeg": 0.0
+      },
+      "heeled": {
+        "description": "\u0422\u0443\u0444\u043b\u0438 \u041c\u044d\u0440\u0438-\u0414\u0436\u0435\u0439\u043d \u043d\u0430 \u043a\u0430\u0431\u043b\u0443\u043a\u0435 (strap_heels) \u2014 \u043f\u043e\u0434\u044a\u0451\u043c \u043f\u044f\u0442\u043a\u0438 \u0438 \u0441\u0432\u043e\u0434\u0430 \u0441\u0442\u043e\u043f\u044b \u0431\u0435\u0437 \u0432\u044b\u0445\u043e\u0434\u0430 \u043c\u044b\u0441\u043a\u0430 \u0437\u0430 \u043e\u0431\u0443\u0432\u044c",
+        "legVMax": 0.955,
+        "heelLiftPx": -6.5,
+        "archPitchDeg": 9.5
+      }
+    }
   }
 }

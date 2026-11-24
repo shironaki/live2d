@@ -223,6 +223,57 @@ def cut_master_poly(
     return sub_ox + x0, sub_oy + y0, Image.fromarray(sub[y0:y1, x0:x1].copy(), "RGBA")
 
 
+def cut_capsule_limb_master(
+    placed: np.ndarray,
+    ox: int,
+    oy: int,
+    poly_master: list[tuple[float, float]],
+    caps_master: list[tuple[float, float, float]],
+    feather: float = 1.4,
+) -> tuple[int, int, Image.Image]:
+    """Slice a limb segment with rounded anatomical joint caps (`caps_master = [(cx, cy, radius), ...]`)
+    so Live2D Cubism rotation deformers and segmented 2D rigs rotate around shoulder/elbow/wrist/knee/ankle
+    pivots with zero angular wedge gaps."""
+    ph, pw = placed.shape[:2]
+    xs = [p[0] for p in poly_master] + [c[0] - c[2] for c in caps_master] + [c[0] + c[2] for c in caps_master]
+    ys = [p[1] for p in poly_master] + [c[1] - c[2] for c in caps_master] + [c[1] + c[2] for c in caps_master]
+    pad = int(math.ceil(feather * 3 + 8))
+    mx0 = max(16, int(math.floor(min(xs))) - pad)
+    my0 = max(16, int(math.floor(min(ys))) - pad)
+    mx1 = min(MASTER_W - 16, int(math.ceil(max(xs))) + pad)
+    my1 = min(MASTER_H - 16, int(math.ceil(max(ys))) + pad)
+
+    sx0 = max(0, mx0 - ox)
+    sy0 = max(0, my0 - oy)
+    sx1 = min(pw, mx1 - ox)
+    sy1 = min(ph, my1 - oy)
+    if sx1 <= sx0 or sy1 <= sy0:
+        return int(DST_CX), int(DST_CROWN_Y + 200), Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+
+    sub = placed[sy0:sy1, sx0:sx1].copy()
+    sub_ox = ox + sx0
+    sub_oy = oy + sy0
+
+    mask_im = Image.new("L", (sx1 - sx0, sy1 - sy0), 0)
+    draw = ImageDraw.Draw(mask_im)
+    draw.polygon([(x - sub_ox, y - sub_oy) for x, y in poly_master], fill=255)
+    for cx, cy, r in caps_master:
+        lx = cx - sub_ox
+        ly = cy - sub_oy
+        draw.ellipse((lx - r, ly - r, lx + r, ly + r), fill=255)
+
+    m = np.asarray(mask_im, dtype=np.float32) / 255.0
+    if feather > 0.1:
+        m = ndimage.gaussian_filter(m, sigma=feather)
+    sub[:, :, 3] = np.round(sub[:, :, 3].astype(np.float32) * m).astype(np.uint8)
+
+    ay, ax = np.where(sub[:, :, 3] >= 3)
+    if len(ax) == 0:
+        return sub_ox, sub_oy, Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+    x0, y0, x1, y1 = int(ax.min()), int(ay.min()), int(ax.max()) + 1, int(ay.max()) + 1
+    return sub_ox + x0, sub_oy + y0, Image.fromarray(sub[y0:y1, x0:x1].copy(), "RGBA")
+
+
 def bpmx(x: float) -> float:
     return DST_CX + (x - BPM_CX) * BPM_SCALE
 
@@ -353,7 +404,7 @@ def build_all_body_layers(
     # Preserve exact outer body contour alpha from `bsl_rgba`!
     body_skin_only[:, :, 3] = bsl_rgba[:, :, 3]
 
-    # Add soft anatomical underbust & cleavage blush contour onto skin-only torso
+    # Add soft anatomical underbust, clavicle & patella blush accents onto skin-only body
     in_body = body_skin_only[:, :, 3] > 160
     underbust_arc = (
         in_body
@@ -361,7 +412,21 @@ def build_all_body_layers(
         & (np.abs(xx - BPM_CX) < 56)
         & (np.abs(xx - BPM_CX) > 6)
     )
-    ub_w = ndimage.gaussian_filter(underbust_arc.astype(np.float32), sigma=2.2)[:, :, None] * 0.24
+    clavicle_arc = (
+        in_body
+        & (np.abs(yy - (196.0 - 4.5 * np.clip((np.abs(xx - BPM_CX) - 10.0) / 42.0, 0.0, 1.0))) < 1.8)
+        & (np.abs(xx - BPM_CX) > 12)
+        & (np.abs(xx - BPM_CX) < 52)
+    )
+    knee_blush = (
+        in_body
+        & (((np.abs(xx - BPM_CX) - 30.0) / 14.0) ** 2 + ((yy - 712.0) / 18.0) ** 2 <= 1.0)
+    )
+    ub_w = (
+        ndimage.gaussian_filter(underbust_arc.astype(np.float32), sigma=2.2) * 0.24
+        + ndimage.gaussian_filter(clavicle_arc.astype(np.float32), sigma=1.6) * 0.16
+        + ndimage.gaussian_filter(knee_blush.astype(np.float32), sigma=4.5) * 0.09
+    )[:, :, None]
     bsf = body_skin_only[:, :, :3].astype(np.float32)
     shade_col = np.array([216.0, 158.0, 156.0])[None, None, :]
     body_skin_only[:, :, :3] = np.round(bsf * (1.0 - ub_w) + shade_col * ub_w).astype(np.uint8)
@@ -456,35 +521,41 @@ def build_all_body_layers(
             [(bpmx(387), bpmy(194)), (bpmx(435), bpmy(194)), (bpmx(435), bpmy(268)), (bpmx(387), bpmy(268))],
             feather=2.2,
         ),
-        "Body_UpperArm_L": cut_master_poly(
+        "Body_UpperArm_L": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(564), bpmy(256)), (bpmx(618), bpmy(256)), (bpmx(636), bpmy(388)), (bpmx(578), bpmy(388))],
-            feather=2.0,
+            [(bpmx(564), bpmy(248)), (bpmx(618), bpmy(248)), (bpmx(634), bpmy(378)), (bpmx(578), bpmy(378))],
+            [(1764.0, 1036.0, 56.0), (1928.0, 1548.0, 54.0)],
+            feather=1.5,
         ),
-        "Body_UpperArm_R": cut_master_poly(
+        "Body_UpperArm_R": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(377), bpmy(256)), (bpmx(431), bpmy(256)), (bpmx(417), bpmy(388)), (bpmx(359), bpmy(388))],
-            feather=2.0,
+            [(bpmx(377), bpmy(248)), (bpmx(431), bpmy(248)), (bpmx(417), bpmy(378)), (bpmx(361), bpmy(378))],
+            [(1236.0, 1036.0, 56.0), (1072.0, 1548.0, 54.0)],
+            feather=1.5,
         ),
-        "Body_Forearm_L": cut_master_poly(
+        "Body_Forearm_L": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(582), bpmy(376)), (bpmx(642), bpmy(376)), (bpmx(672), bpmy(510)), (bpmx(615), bpmy(510))],
-            feather=2.0,
+            [(bpmx(582), bpmy(374)), (bpmx(642), bpmy(374)), (bpmx(670), bpmy(496)), (bpmx(614), bpmy(496))],
+            [(1928.0, 1548.0, 54.0), (2076.0, 1990.0, 38.0)],
+            feather=1.4,
         ),
-        "Body_Forearm_R": cut_master_poly(
+        "Body_Forearm_R": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(353), bpmy(376)), (bpmx(413), bpmy(376)), (bpmx(380), bpmy(510)), (bpmx(323), bpmy(510))],
-            feather=2.0,
+            [(bpmx(353), bpmy(374)), (bpmx(413), bpmy(374)), (bpmx(381), bpmy(496)), (bpmx(325), bpmy(496))],
+            [(1072.0, 1548.0, 54.0), (924.0, 1990.0, 38.0)],
+            feather=1.4,
         ),
-        "Body_Hand_L": cut_master_poly(
+        "Body_Hand_L": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(622), bpmy(498)), (bpmx(690), bpmy(498)), (bpmx(690), bpmy(592)), (bpmx(622), bpmy(592))],
-            feather=1.6,
+            [(bpmx(622), bpmy(494)), (bpmx(690), bpmy(494)), (bpmx(690), bpmy(592)), (bpmx(622), bpmy(592))],
+            [(2076.0, 1990.0, 38.0)],
+            feather=1.3,
         ),
-        "Body_Hand_R": cut_master_poly(
+        "Body_Hand_R": cut_capsule_limb_master(
             placed_body, ox, oy,
-            [(bpmx(305), bpmy(498)), (bpmx(373), bpmy(498)), (bpmx(373), bpmy(592)), (bpmx(305), bpmy(592))],
-            feather=1.6,
+            [(bpmx(305), bpmy(494)), (bpmx(373), bpmy(494)), (bpmx(373), bpmy(592)), (bpmx(305), bpmy(592))],
+            [(924.0, 1990.0, 38.0)],
+            feather=1.3,
         ),
         "Body_LowerBody": cut_master_poly(
             placed_body, ox, oy,
@@ -1376,18 +1447,22 @@ def export_wardrobe_web_bundle(
         import gc; gc.collect()
 
     manifest = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "logicalScale": scale,
         "softBodyBust": bust_meta,
         "seamlessBody": seamless_meta,
         "turnaroundViews": turnaround_meta,
         "skeletonPivots": {
             "neck": [750.0, 465.0],
-            "shoulderL": [886.0, 520.0],
-            "elbowL": [966.0, 775.0],
+            "clavicleL": [796.0, 496.0],
+            "clavicleR": [704.0, 496.0],
+            "shoulderL": [882.0, 518.0],
+            "elbowL": [964.0, 774.0],
+            "forearmTwistL": [1001.0, 884.0],
             "wristL": [1038.0, 995.0],
-            "shoulderR": [614.0, 520.0],
-            "elbowR": [534.0, 775.0],
+            "shoulderR": [618.0, 518.0],
+            "elbowR": [536.0, 774.0],
+            "forearmTwistR": [499.0, 884.0],
             "wristR": [462.0, 995.0],
             "bustL": [802.0, 622.0],
             "bustR": [698.0, 622.0],

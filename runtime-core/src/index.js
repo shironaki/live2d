@@ -33,4 +33,6 @@ export { createWardrobeController } from "./wardrobe-controller.js";
 export { createClothPhysicsController } from "./cloth-physics-controller.js";
 export { createLookAtController } from "./look-at-controller.js";
 export { createInteractionController } from "./interaction-controller.js";
+export { createJcmSolver } from "./jcm-solver.js";
+
 
