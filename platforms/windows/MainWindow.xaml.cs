@@ -69,8 +69,8 @@ public partial class MainWindow : Window
             };
 
             var customUrl = Environment.GetEnvironmentVariable("AI_STUDIO_URL");
-            var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../.."));
-            if (string.IsNullOrWhiteSpace(customUrl) && Directory.Exists(Path.Combine(repoRoot, "preview")))
+            var repoRoot = FindRepoRoot();
+            if (string.IsNullOrWhiteSpace(customUrl) && repoRoot != null)
             {
                 // Standalone zero-server mode: map local repository directly into WebView2 virtual host
                 RigWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
@@ -90,11 +90,32 @@ public partial class MainWindow : Window
         }
     }
 
+    private static string? FindRepoRoot()
+    {
+        foreach (var start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+        {
+            var dir = new DirectoryInfo(start);
+            while (dir != null)
+            {
+                if (Directory.Exists(Path.Combine(dir.FullName, "preview")) &&
+                    Directory.Exists(Path.Combine(dir.FullName, "runtime-core")))
+                {
+                    return dir.FullName;
+                }
+                dir = dir.Parent;
+            }
+        }
+        return null;
+    }
+
     private void ActivateStaticPortraitFallback()
     {
         RigWebView.Visibility = Visibility.Collapsed;
         FallbackPortrait.Visibility = Visibility.Visible;
-        var candidate = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artwork/source/ai_reference.jpg"));
+        var root = FindRepoRoot();
+        var candidate = root != null
+            ? Path.Combine(root, "artwork", "source", "ai_reference.jpg")
+            : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../artwork/source/ai_reference.jpg"));
         if (File.Exists(candidate))
         {
             FallbackPortrait.Source = new BitmapImage(new Uri(candidate));

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   createCharacterRuntime,
   createVTubeStudioClient,
@@ -149,7 +149,16 @@ function defaultOsTokenStore() {
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const invokedMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+  }
+})();
+
+if (invokedMain) {
   if (typeof globalThis.WebSocket !== "function") {
     console.error("Node 22+ with global WebSocket is required to run ai-vts-bridge standalone.");
     process.exit(2);
