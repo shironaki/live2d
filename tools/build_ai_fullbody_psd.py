@@ -2016,8 +2016,14 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
         all_layers[lid] = _tighten(bim, bx, by)
 
     # Canonical PSD 09_Outfit & 10_LowerBody (zero ghost hands, zero baked hair, zero light-bg halo!)
-    top_x, top_y, top_im = _render_mod_top("burgundy_offshoulder")["torso"]
-    top_burgundy = _tighten(top_im, top_x, top_y)
+    burg_mod = _render_mod_top("burgundy_offshoulder")
+    top_burgundy = _merge_cropped(
+        _tighten(burg_mod["torso"][2], burg_mod["torso"][0], burg_mod["torso"][1]),
+        _merge_cropped(
+            _tighten(burg_mod["armL"][2], burg_mod["armL"][0], burg_mod["armL"][1]),
+            _tighten(burg_mod["armR"][2], burg_mod["armR"][0], burg_mod["armR"][1]),
+        ),
+    )
 
     choker_band_cut = cut_poly_from_placed(
         hc_placed, hc_ox, hc_oy,
@@ -2040,14 +2046,12 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
     choker_ring = _tighten(Image.fromarray(cra, "RGBA"), choker_ring_cut.left, choker_ring_cut.top)
 
     jkt = _render_mod_outerwear("biker_jacket")
-    jx, jy, jim = jkt["torso"]
-    j_arr = np.asarray(jim)
-    j_mid_x = 1500 - jx
-    j_mid_y = 1480 - jy
-
-    def _crop_j(x0: int, y0: int, x1: int, y1: int) -> CroppedLayer:
-        sub = j_arr[max(0, y0):min(j_arr.shape[0], y1), max(0, x0):min(j_arr.shape[1], x1)].copy()
-        return _tighten(Image.fromarray(sub, "RGBA"), jx + max(0, x0), jy + max(0, y0))
+    jl_x, jl_y, jl_im = jkt["lapelL"]
+    jr_x, jr_y, jr_im = jkt["lapelR"]
+    jl_arr = np.asarray(jl_im)
+    jr_arr = np.asarray(jr_im)
+    jl_mid = max(1, min(jl_arr.shape[0] - 1, 1480 - jl_y))
+    jr_mid = max(1, min(jr_arr.shape[0] - 1, 1480 - jr_y))
 
     jb_im = Image.new("RGBA", (880, 460), (0, 0, 0, 0))
     djb = ImageDraw.Draw(jb_im)
@@ -2065,12 +2069,12 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
     outfit = {
         "Top_Burgundy": top_burgundy,
         "Jacket_Back": _tighten(jb_im, 1060, 1280),
-        "Jacket_Lapel_L": _crop_j(j_mid_x, 0, j_arr.shape[1], j_mid_y),
-        "Jacket_Lapel_R": _crop_j(0, 0, j_mid_x, j_mid_y),
-        "Jacket_Panel_L": _crop_j(j_mid_x, j_mid_y - 12, j_arr.shape[1], j_arr.shape[0]),
-        "Jacket_Panel_R": _crop_j(0, j_mid_y - 12, j_mid_x, j_arr.shape[0]),
-        "Jacket_Sleeve_L": _merge_cropped(_tighten(jkt["upperArmL"][2], jkt["upperArmL"][0], jkt["upperArmL"][1]), _tighten(jkt["forearmL"][2], jkt["forearmL"][0], jkt["forearmL"][1])),
-        "Jacket_Sleeve_R": _merge_cropped(_tighten(jkt["upperArmR"][2], jkt["upperArmR"][0], jkt["upperArmR"][1]), _tighten(jkt["forearmR"][2], jkt["forearmR"][0], jkt["forearmR"][1])),
+        "Jacket_Lapel_L": _tighten(Image.fromarray(jl_arr[:jl_mid].copy(), "RGBA"), jl_x, jl_y),
+        "Jacket_Lapel_R": _tighten(Image.fromarray(jr_arr[:jr_mid].copy(), "RGBA"), jr_x, jr_y),
+        "Jacket_Panel_L": _tighten(Image.fromarray(jl_arr[max(0, jl_mid - 8):].copy(), "RGBA"), jl_x, jl_y + max(0, jl_mid - 8)),
+        "Jacket_Panel_R": _tighten(Image.fromarray(jr_arr[max(0, jr_mid - 8):].copy(), "RGBA"), jr_x, jr_y + max(0, jr_mid - 8)),
+        "Jacket_Sleeve_L": _tighten(jkt["armL"][2], jkt["armL"][0], jkt["armL"][1]),
+        "Jacket_Sleeve_R": _tighten(jkt["armR"][2], jkt["armR"][0], jkt["armR"][1]),
         "Jacket_Seams": _tighten(seams_im, 1190, 1340),
         "Jacket_Hardware": _tighten(hw_im, 1170, 1220),
         "Choker_Band": choker_band,

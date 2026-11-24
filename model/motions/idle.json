@@ -1,12 +1,222 @@
 {
-  "schemaVersion": 1, "id": "idle", "name": "Idle breathing",
-  "description": "Low-amplitude breathing and restrained hair movement. Timing requires tuning on the real rig.",
-  "durationMs": 4000, "loop": true, "priority": 10, "fadeInMs": 700, "fadeOutMs": 700,
+  "schemaVersion": 1,
+  "id": "idle",
+  "name": "Living idle breathing & contrapposto",
+  "description": "Natural chest breathing, subtle contrapposto hip sway, gentle arm relaxation, and hair sway.",
+  "durationMs": 4800,
+  "loop": true,
+  "priority": 10,
+  "fadeInMs": 600,
+  "fadeOutMs": 600,
   "tracks": [
-    {"parameter":"ParamBreath","keyframes":[{"timeMs":0,"value":0.12,"easing":"smoothstep"},{"timeMs":2000,"value":0.58,"easing":"smoothstep"},{"timeMs":4000,"value":0.12}]},
-    {"parameter":"ParamHairFront","keyframes":[{"timeMs":0,"value":-0.08,"easing":"smoothstep"},{"timeMs":2000,"value":0.08,"easing":"smoothstep"},{"timeMs":4000,"value":-0.08}]},
-    {"parameter":"ParamHairSideL","keyframes":[{"timeMs":0,"value":0.05,"easing":"smoothstep"},{"timeMs":2000,"value":-0.05,"easing":"smoothstep"},{"timeMs":4000,"value":0.05}]},
-    {"parameter":"ParamHairSideR","keyframes":[{"timeMs":0,"value":-0.04,"easing":"smoothstep"},{"timeMs":2000,"value":0.04,"easing":"smoothstep"},{"timeMs":4000,"value":-0.04}]},
-    {"parameter":"ParamJacket","keyframes":[{"timeMs":0,"value":-0.025,"easing":"smoothstep"},{"timeMs":2000,"value":0.025,"easing":"smoothstep"},{"timeMs":4000,"value":-0.025}]}
+    {
+      "parameter": "ParamBreath",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0.1,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2200,
+          "value": 0.88,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBodyAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -1.2,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2200,
+          "value": 2.2,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -1.2
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBodyAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -1.4,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 1.4,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -1.4
+        }
+      ]
+    },
+    {
+      "parameter": "ParamAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 1.8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": -1.8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": 1.8
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHipSway",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -2.8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 2.8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -2.8
+        }
+      ]
+    },
+    {
+      "parameter": "ParamArmLAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -2.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 1.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -2.5
+        }
+      ]
+    },
+    {
+      "parameter": "ParamArmRAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 2.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": -1.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": 2.5
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHairFront",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -0.14,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 0.14,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -0.14
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHairSideL",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0.12,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": -0.12,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": 0.12
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHairSideR",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -0.12,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 0.12,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -0.12
+        }
+      ]
+    },
+    {
+      "parameter": "ParamJacket",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": -0.08,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2400,
+          "value": 0.08,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 4800,
+          "value": -0.08
+        }
+      ]
+    }
   ]
 }

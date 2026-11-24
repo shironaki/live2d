@@ -1,29 +1,30 @@
 {
   "schemaVersion": 1,
   "id": "curious",
-  "name": "Curious tilt",
-  "description": "A gentle head tilt with raised brows and gaze shift; tune on the actual rig.",
+  "name": "Curious lean & head tilt",
+  "description": "Inquisitive head tilt, raised eyebrow, forward lean, contrapposto hip shift, and hand-to-chin gesture.",
   "durationMs": 2600,
   "loop": false,
-  "priority": 20,
+  "priority": 25,
   "fadeInMs": 180,
-  "fadeOutMs": 300,
+  "fadeOutMs": 320,
   "tracks": [
     {
       "parameter": "ParamAngleZ",
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 650,
-          "value": 5,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1450,
-          "value": 4,
+          "timeMs": 620,
+          "value": 16,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1750,
+          "value": 14,
           "easing": "smoothstep"
         },
         {
@@ -37,16 +38,137 @@
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 650,
-          "value": -2,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1450,
-          "value": -1,
+          "timeMs": 620,
+          "value": -8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1750,
+          "value": -5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBodyAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 650,
+          "value": 5.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": 4.8,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBodyAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 650,
+          "value": -4.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": -3.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHipSway",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 650,
+          "value": 8.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": 7.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamArmLAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 600,
+          "value": -18,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": -18,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamForearmLAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 600,
+          "value": 46,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": 46,
           "easing": "smoothstep"
         },
         {
@@ -60,16 +182,18 @@
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 650,
-          "value": 0.35,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1700,
-          "value": 0.2
+          "timeMs": 550,
+          "value": 0.75,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": 0.65,
+          "easing": "smoothstep"
         },
         {
           "timeMs": 2600,
@@ -82,16 +206,18 @@
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 650,
-          "value": 0.35,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1700,
-          "value": 0.2
+          "timeMs": 550,
+          "value": -0.15,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": -0.1,
+          "easing": "smoothstep"
         },
         {
           "timeMs": 2600,
@@ -100,20 +226,63 @@
       ]
     },
     {
-      "parameter": "ParamEyeBallX",
+      "parameter": "ParamEyeLOpen",
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
+          "value": 1
         },
         {
-          "timeMs": 650,
+          "timeMs": 550,
+          "value": 1
+        },
+        {
+          "timeMs": 2600,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "parameter": "ParamMouthOpenY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 600,
+          "value": 0.26,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1800,
+          "value": 0.2,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamMouthForm",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 600,
           "value": 0.25,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1700,
-          "value": 0.2
+          "timeMs": 1800,
+          "value": 0.25,
+          "easing": "smoothstep"
         },
         {
           "timeMs": 2600,

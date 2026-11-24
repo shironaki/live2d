@@ -271,10 +271,6 @@ export function createCharacterRuntime({
       const effectiveIdleWeight = idleMotion.weight * (1 - foregroundWeight);
       applyWeightedLayer(frame, idleMotion.player.getFrame(), definitions, effectiveIdleWeight);
     }
-    if (activeMotion) {
-      applyWeightedLayer(frame, activeMotion.player.getFrame(), definitions, activeMotion.weight);
-    }
-    motionWeight = activeMotion ? activeMotion.weight : (idleMotion ? idleMotion.weight : 0);
 
     if (expressionDuration > 0 && expressionWeight < 1) {
       expressionElapsed += deltaMs;
@@ -292,6 +288,14 @@ export function createCharacterRuntime({
 
     const expLayer = currentExpressionLayer();
     applyWeightedLayer(frame, expLayer, definitions, 1);
+
+    // Apply foreground one-shot motion AFTER base expression so deliberate animations
+    // (`greeting`, `laugh`, `blink`, `curious`, `farewell`) express their full facial
+    // and body choreography even when `neutral` (Overwrite) is active!
+    if (activeMotion) {
+      applyWeightedLayer(frame, activeMotion.player.getFrame(), definitions, activeMotion.weight);
+    }
+    motionWeight = activeMotion ? activeMotion.weight : (idleMotion ? idleMotion.weight : 0);
 
     // Preserve live gaze, live blink closure, and live speech opening alongside expressions
     for (const gazeId of GAZE_IDS) {

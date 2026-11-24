@@ -190,3 +190,15 @@ test("all six motion templates validate and can be started", () => {
     assert.equal(runtime.getStatus().motion, name);
   }
 });
+
+test("foreground motion facial and limb tracks take precedence over background neutral expression", () => {
+  const runtime = createCharacterRuntime({ contract, parameterDefinitions, motions, expressions });
+  runtime.setExpression("neutral", { fadeMs: 0 });
+  runtime.playMotion("laugh");
+  const frame = runtime.update({}, 400);
+  assert.ok(frame.ParamEyeLSmile > 0.6, `expected laugh eye smile > 0.6, got ${frame.ParamEyeLSmile}`);
+  assert.ok(frame.ParamMouthOpenY > 0.6, `expected laugh mouth open > 0.6, got ${frame.ParamMouthOpenY}`);
+  assert.ok(frame.ParamCheek > 0.5, `expected laugh blush > 0.5, got ${frame.ParamCheek}`);
+  assert.notEqual(frame.ParamForearmLAngle, 0);
+});
+

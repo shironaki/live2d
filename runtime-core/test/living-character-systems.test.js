@@ -82,3 +82,19 @@ test("interaction controller triggers touch, headpat rub, stare dwell, and tear 
   assert.equal(tearEvt.type, "tear");
   assert.equal(ic.step(1 / 60).blushBoost > 0.8, true);
 });
+
+test("cloth controller scopes directional slit tears by partKey and parts adjacent mesh vertices", () => {
+  const cloth = createClothPhysicsController({ cols: 13, rows: 15, tearEnabled: true });
+  cloth.startGrab("top", 0.38, 0.50, 720, 620, 270, 285, "torso");
+  const rip = cloth.updateGrab(720, 760);
+  assert.equal(rip.torn, true);
+  assert.equal(rip.tear.partKey, "torso");
+  assert.ok(rip.tear.radiusV < rip.tear.radiusU, "expected narrow directional slit rip");
+  cloth.endGrab();
+  for (let i = 0; i < 40; i++) cloth.step(1 / 60);
+  const st = cloth.getSlotState("top");
+  assert.equal(st.cols, 13);
+  assert.equal(st.rows, 15);
+  assert.ok(st.dx.some((v) => Math.abs(v) > 0.05) || st.dy.some((v) => Math.abs(v) > 0.05), "expected slit parting rest displacement");
+});
+
