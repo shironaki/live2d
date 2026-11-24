@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Ай — 3D 360° Живой персонаж · 59-костный скелет, анатомия и гардероб</title>
-  <link rel="stylesheet" href="./styles.css?v=7.0" />
+  <title>Ай — 4K Anime 360° Живой персонаж · 59-костный скелет, анатомия и гардероб</title>
+  <link rel="stylesheet" href="./styles.css?v=7.1" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -13,30 +13,30 @@
     <aside class="panel left-drawer" id="left-drawer">
       <div class="brand">
         <div class="brand-title">
-          Ай · 3D 360° Студия
-          <span class="badge">v7.0 · 59 костей · 31 пар.</span>
+          Ай · 4K Anime 360°
+          <span class="badge">v7.1 · 59 костей · 92 слоя</span>
         </div>
         <div class="brand-sub">
-          Скульптурная 3D-анатомия, обзор 360° со всех сторон, подвижные кисти/пальцы, прилегающий 3D-гардероб и <code>runtime-core</code>
+          Оригинальный 4K аниме-арт Ай со всех сторон (360°), рентген 59 костей, подвижные кисти и модульный гардероб
         </div>
       </div>
 
       <section class="section accent-section">
         <div class="section-header">
-          <span>Режим рендера и скелетная копия</span>
+          <span>Режим отображения и скелет</span>
           <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="engine-mode-chips">
-          <button class="chip active" data-emode="character">🎭 3D Персонаж</button>
+          <button class="chip active" data-emode="character">✨ Живая Ай (4K)</button>
           <button class="chip" data-emode="skeleton">🦴 Скелет X-Ray</button>
-          <button class="chip" data-emode="anatomy">🏛️ Анатомия 3D</button>
-          <button class="chip" data-emode="psd2d">📑 2D PSD Слои</button>
+          <button class="chip" data-emode="anatomy">🏛️ Анатомия</button>
+          <button class="chip" data-emode="psd2d">📑 Слои PSD (92)</button>
         </div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Ракурсы 360° (ЛКМ — вращение · Колесо — зум)</span>
+          <span>Обзор 360° (ЛКМ вправо/влево — поворот · Колесо — зум)</span>
         </div>
         <div class="chip-grid" id="camera-3d-chips">
           <button class="chip active" data-cam3d="front">Спереди</button>
@@ -47,14 +47,13 @@
           <button class="chip" data-cam3d="top">Сверху</button>
           <button class="chip" data-cam3d="bottom">Снизу</button>
           <button class="chip" data-cam3d="bust">Портрет</button>
-          <button class="chip" data-cam3d="face">Лицо / Кисти</button>
+          <button class="chip" data-cam3d="face">Крупный план</button>
           <button class="chip" data-cam3d="turntable" id="btn-turntable">🔄 Авто-облёт 360°</button>
         </div>
-        <!-- Legacy 2D camera chips kept synced for 2D PSD mode -->
-        <div class="chip-grid" id="camera-chips" hidden>
+        <div class="chip-grid" id="camera-chips" style="margin-top:4px;">
           <button class="chip active" data-cam="full">Полный рост</button>
           <button class="chip" data-cam="portrait">Портрет</button>
-          <button class="chip" data-cam="face">Крупный план</button>
+          <button class="chip" data-cam="face">Лицо</button>
         </div>
         <div class="chip-grid" id="bg-chips" style="margin-top:4px;">
           <button class="chip active" data-bg="bg-dark">Обсидиан</button>
@@ -65,12 +64,12 @@
 
       <section class="section accent-section">
         <div class="section-header">
-          <span>Интерактивность и 3D-ткань</span>
+          <span>Интерактивность и физика ткани</span>
           <span id="cloth-tension-badge" class="tension-pill">Ткань: целая</span>
         </div>
         <div class="chip-grid" id="tool-mode-chips">
-          <button class="chip active" data-tool="interact" title="Вращайте камеру 360° мышью или нажимайте на зоны тела Ай">👋 Вращение 360° и касания</button>
-          <button class="chip" data-tool="cloth" title="Зажмите мышь на любой 3D-одежде, тяните и рвите ткань со всех сторон">✂️ Тянуть / рвать 3D-ткань</button>
+          <button class="chip active" data-tool="interact" title="Потяните вправо/влево для разворота 360° или нажимайте на зоны тела Ай">👋 Поворот 360° и касания</button>
+          <button class="chip" data-tool="cloth" title="Зажмите мышь на одежде или чулках и потяните — реалистичные стрелки и надрывы по шву">✂️ Тянуть / рвать ткань</button>
         </div>
         <div class="chip-grid">
           <button class="chip" id="btn-repair-cloth">🧵 Починить всю одежду</button>
@@ -85,12 +84,12 @@
         <div class="chip-grid" id="locomotion-chips">
           <button class="chip active" data-loco="idle">🧘 Стойка</button>
           <button class="chip" data-loco="walk">🚶‍♀️ Походка</button>
-          <button class="chip" data-loco="spin_dance">💃 Кружение 360°</button>
+          <button class="chip" data-loco="spin_dance">💃 Разворот 360°</button>
           <button class="chip" data-loco="jump">✨ Прыжок</button>
           <button class="chip" data-loco="greeting">👋 Взмах кистью</button>
         </div>
         <div class="section-header" style="margin-top:6px;">
-          <span>Жест пальцев (20 фаланг)</span>
+          <span>Жест кистей и пальцев (20 фаланг)</span>
         </div>
         <div class="chip-grid" id="hand-gesture-chips">
           <button class="chip active" data-hgest="natural">Естественная</button>
@@ -103,7 +102,7 @@
 
       <section class="section">
         <div class="section-header">
-          <span>3D Модульный гардероб (Mix &amp; Match)</span>
+          <span>Модульный гардероб (Mix &amp; Match)</span>
         </div>
         <div class="chip-grid" id="wardrobe-presets"></div>
         <div class="wardrobe-slots" id="wardrobe-slots"></div>
@@ -153,17 +152,17 @@
           <button class="chip" data-preset="short-bob">Короткое каре</button>
           <button class="chip" data-preset="no-bangs">Открытый лоб</button>
           <button class="chip" data-preset="no-jacket">Без куртки</button>
-          <button class="chip" data-preset="no-outfit">3D Анатомия в белье</button>
+          <button class="chip" data-preset="no-outfit">Анатомия в белье</button>
         </div>
       </section>
     </aside>
 
-    <!-- Center 3D 360° + 2D Rig Stage -->
+    <!-- Center 4K Anime 360° Rig Stage -->
     <main class="viewport-wrap bg-dark" id="viewport">
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка 3D 360° модели Ай и 59-костного скелета…</span>
+          <span id="hud-status">Загрузка 4K аниме-модели Ай и 59-костного скелета…</span>
         </div>
         <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Живая стойка</div>
       </div>
@@ -171,12 +170,12 @@
       <!-- Floating Quick 360° Angle Bar on Stage -->
       <div class="floating-angle-bar" id="floating-angle-bar">
         <button class="angle-pill active" data-qcam="front">Спереди</button>
+        <button class="angle-pill" data-qcam="three_quarter">3/4</button>
         <button class="angle-pill" data-qcam="left">Слева</button>
         <button class="angle-pill" data-qcam="right">Справа</button>
         <button class="angle-pill" data-qcam="back">Сзади</button>
         <button class="angle-pill" data-qcam="top">Сверху</button>
         <button class="angle-pill" data-qcam="bottom">Снизу</button>
-        <button class="angle-pill" data-qcam="three_quarter">3/4</button>
         <button class="angle-pill" data-qcam="skeleton_toggle" id="btn-quick-skeleton">🦴 Скелет</button>
         <button class="angle-pill" data-qcam="turntable" id="btn-quick-turntable">🔄 360°</button>
       </div>
@@ -188,14 +187,11 @@
       </div>
 
       <div class="stage-hint" id="stage-hint">
-        Зажмите ЛКМ/палец для вращения Ай на 360° со всех сторон · Колесо — зум · Клик по телу — живые реакции · «🦴 Скелет» — копия 59 костей
+        Потяните ЛКМ вправо/влево для разворота 4K аниме-модели на 360° · Колесо — зум · Клик по телу — реакции · «🦴 Скелет» — рентген 59 костей
       </div>
 
-      <!-- Primary 3D WebGL 360° Container -->
-      <div id="character-3d-host" class="character-3d-host"></div>
-
-      <!-- Secondary 2D 92-Layer PSD Inspector Canvas -->
-      <canvas id="rig-canvas" hidden></canvas>
+      <div id="character-3d-host" class="character-3d-host" hidden></div>
+      <canvas id="rig-canvas"></canvas>
       <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
 
@@ -219,8 +215,8 @@
 
   <!-- Mobile / Telegram Mini App Bottom Nav -->
   <nav class="mobile-nav" id="mobile-nav">
-    <button class="chip active" data-mview="stage">3D Сцена</button>
-    <button class="chip" data-mview="controls">Гардероб и 360°</button>
+    <button class="chip active" data-mview="stage">Сцена 360°</button>
+    <button class="chip" data-mview="controls">Гардероб и ракурсы</button>
     <button class="chip" data-mview="layers">31 пар. / Слои</button>
     <button class="chip" data-mview="gallery">TG-пак</button>
   </nav>
@@ -239,6 +235,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=7.0"></script>
+  <script type="module" src="./app.js?v=7.1"></script>
 </body>
 </html>

@@ -523,6 +523,9 @@ details.group-node summary {
 }
 
 .character-3d-host[hidden],
+.floating-angle-bar[hidden],
+#camera-3d-chips[hidden],
+#camera-chips[hidden],
 #rig-canvas[hidden] {
   display: none !important;
 }

@@ -2278,7 +2278,11 @@ def main() -> int:
         no_bangs.crop((960, 200, 2040, 1320)).save(pdir / "05_hide_bangs.png")
 
     if args.export_web_bundle is not None:
+        del psd_bytes, composite
+        import gc; gc.collect()
         export_web_rig_bundle(all_layers, manifest, args.export_web_bundle)
+        del all_layers
+        gc.collect()
         from anime_body_wardrobe_rig import export_modular_wardrobe_bundle
         from prepare_offline_bundles import build_static_model_bundle
 

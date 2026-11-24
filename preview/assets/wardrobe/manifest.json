@@ -57,6 +57,80 @@
       "texH": 1209
     }
   },
+  "turnaroundViews": {
+    "three_quarter": {
+      "file": "turnaround/three_quarter.png",
+      "x": 301.86,
+      "y": 122.0,
+      "w": 896.28,
+      "h": 2245.0,
+      "texW": 645,
+      "texH": 1616
+    },
+    "side": {
+      "file": "turnaround/side.png",
+      "x": 456.4,
+      "y": 122.0,
+      "w": 587.2,
+      "h": 2245.0,
+      "texW": 423,
+      "texH": 1616
+    },
+    "back": {
+      "file": "turnaround/back.png",
+      "x": 288.99,
+      "y": 122.0,
+      "w": 922.02,
+      "h": 2245.0,
+      "texW": 664,
+      "texH": 1616
+    },
+    "top": {
+      "file": "turnaround/top.png",
+      "x": 121.91,
+      "y": 165.0,
+      "w": 1256.18,
+      "h": 2140.0,
+      "texW": 905,
+      "texH": 1541
+    },
+    "bottom": {
+      "file": "turnaround/bottom.png",
+      "x": 233.99,
+      "y": 118.0,
+      "w": 1032.02,
+      "h": 2270.0,
+      "texW": 743,
+      "texH": 1634
+    },
+    "anatomy_three_quarter": {
+      "file": "turnaround/anatomy_three_quarter.png",
+      "x": 430.82,
+      "y": 122.0,
+      "w": 638.37,
+      "h": 2245.0,
+      "texW": 460,
+      "texH": 1616
+    },
+    "anatomy_side": {
+      "file": "turnaround/anatomy_side.png",
+      "x": 574.24,
+      "y": 122.0,
+      "w": 351.52,
+      "h": 2245.0,
+      "texW": 253,
+      "texH": 1616
+    },
+    "anatomy_back": {
+      "file": "turnaround/anatomy_back.png",
+      "x": 356.33,
+      "y": 122.0,
+      "w": 787.35,
+      "h": 2245.0,
+      "texW": 567,
+      "texH": 1616
+    }
+  },
   "skeletonPivots": {
     "neck": [
       750.0,
@@ -327,12 +401,12 @@
       "lounge_shorts": {
         "pelvis": {
           "file": "wardrobe/bottom_lounge_shorts_pelvis.png",
-          "x": 535.5,
+          "x": 542.5,
           "y": 867.5,
-          "w": 424.0,
-          "h": 333.5,
-          "texW": 424,
-          "texH": 334
+          "w": 417.5,
+          "h": 331.5,
+          "texW": 418,
+          "texH": 332
         }
       }
     },
@@ -379,38 +453,38 @@
         "lapelL": {
           "file": "wardrobe/outerwear_oversized_cardigan_lapelL.png",
           "x": 802.5,
-          "y": 615.0,
-          "w": 154.5,
-          "h": 608.0,
-          "texW": 154,
-          "texH": 608
+          "y": 666.0,
+          "w": 162.5,
+          "h": 557.0,
+          "texW": 162,
+          "texH": 557
         },
         "lapelR": {
           "file": "wardrobe/outerwear_oversized_cardigan_lapelR.png",
-          "x": 543.0,
+          "x": 535.5,
           "y": 549.5,
-          "w": 160.0,
+          "w": 167.5,
           "h": 674.0,
-          "texW": 160,
+          "texW": 168,
           "texH": 674
         },
         "armL": {
           "file": "wardrobe/outerwear_oversized_cardigan_armL.png",
-          "x": 882.0,
+          "x": 908.0,
           "y": 613.5,
-          "w": 231.0,
-          "h": 539.5,
-          "texW": 231,
-          "texH": 540
+          "w": 205.0,
+          "h": 500.0,
+          "texW": 205,
+          "texH": 500
         },
         "armR": {
           "file": "wardrobe/outerwear_oversized_cardigan_armR.png",
           "x": 388.5,
-          "y": 575.5,
-          "w": 237.5,
-          "h": 577.5,
-          "texW": 238,
-          "texH": 578
+          "y": 580.5,
+          "w": 213.0,
+          "h": 533.0,
+          "texW": 213,
+          "texH": 533
         }
       }
     },

@@ -6,7 +6,8 @@ import {
   createLookAtController,
   createWardrobeController,
 } from "../runtime-core/src/index.js";
-import { Character3DViewport } from "./character3d/character-viewport.js";
+import * as THREE from "./vendor/three.module.min.js";
+import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -342,9 +343,15 @@ async function init() {
   const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  const ASSET_VER = "v=7.0";
+  const ASSET_VER = "v=7.1";
   let activeEngineMode = "character"; // "character" | "skeleton" | "anatomy" | "psd2d"
-  let viewport3d = null;
+  let activeAngle3D = "front"; // "front" | "three_quarter" | "left" | "right" | "back" | "top" | "bottom"
+  let turntableActive = false;
+  let turntableYawDeg = 0; // 0 = front, 45 = 3/4, 90 = right, 180 = back, 270 = left
+  let activeLocomotion = "idle"; // "idle" | "walk" | "spin_dance" | "jump" | "greeting"
+  let locoTimer = 0;
+  let activeHandGesture = "natural";
+  let skelGraph = null;
   let rigBundle;
   let modelBundle;
   let wardrobeManifest;
@@ -352,6 +359,7 @@ async function init() {
   const wardrobeAssets = {
     bust: null,
     seamlessBody: {},
+    turnaroundViews: {},
     items: {},
   };
 
@@ -392,6 +400,17 @@ async function init() {
           loadImage(`./assets/${meta.file}?${ASSET_VER}`).then((img) => {
             wardrobeAssets.seamlessBody[meshKey] = { ...meta, img };
           }),
+        );
+      }
+    }
+    if (wardrobeManifest.turnaroundViews) {
+      for (const [viewKey, meta] of Object.entries(wardrobeManifest.turnaroundViews)) {
+        wardrobePromises.push(
+          loadImage(`./assets/${meta.file}?${ASSET_VER}`)
+            .then((img) => {
+              wardrobeAssets.turnaroundViews[viewKey] = { ...meta, img };
+            })
+            .catch(() => {}),
         );
       }
     }
@@ -467,9 +486,6 @@ async function init() {
       canvas.width = targetW;
       canvas.height = targetH;
     }
-    if (viewport3d) {
-      viewport3d.resize();
-    }
   }
   syncCanvasResolution();
   const resizeObs = new ResizeObserver(() => syncCanvasResolution());
@@ -544,8 +560,8 @@ async function init() {
   function setPose(poseId, { temporaryMs = 0 } = {}) {
     if (!poseById.has(poseId)) return activePoseId;
     activePoseId = poseId;
-    if (viewport3d) {
-      viewport3d.char.motion.setPose(poseId);
+    if (skelGraph) {
+      skelGraph.motion.setPose(poseId);
     }
     for (const b of document.querySelectorAll("#pose-chips button[data-pose]")) {
       b.classList.toggle("active", b.dataset.pose === poseId);
@@ -783,56 +799,43 @@ async function init() {
   }
 
   // =========================================================================
-  // 3D 360° Living Character + 59-Bone Skeleton + Conforming 3D Wardrobe Engine
+  // 4K Anime 360° Turnaround + Live 59-Bone X-Ray Skeleton Engine
+  // (NEVER renders low-poly 3D cylinders — 100% authentic 4K Anime Ai!)
   // =========================================================================
-  const ZONE_TO_CANONICAL_TAP = {
-    head: [750, 290],
-    bust: [750, 625],
-    shoulder: [875, 520],
-    hand: [465, 985],
-    torso: [750, 760],
-    legs: [750, 1380],
-  };
-
-  let lastTearReactionAt = 0;
-  if (char3dHost) {
-    try {
-      viewport3d = new Character3DViewport(char3dHost, {
-        onHoverGaze: (gx, gy) => {
-          if (pointerTracking && activeEngineMode !== "psd2d") {
-            lookAt.setTargetFromCanvasPoint(750 + gx * 260, 324 - gy * 220, 750, 324);
-          }
-        },
-        onTapZone: (zone) => {
-          const [zx, zy] = ZONE_TO_CANONICAL_TAP[zone] || [750, 625];
-          interaction.handleTap(zx, zy);
-          playVoiceCue(zone === "head" ? "curious" : zone === "bust" ? "gasp" : "greeting");
-        },
-        onClothTear: (res) => {
-          const pct = Math.min(100, Math.round((res?.damage || 0) * 100));
-          tensionBadge.textContent = `Разрыв 3D: ${pct}%`;
-          tensionBadge.classList.toggle("high", pct >= 25);
-          const nowMs = performance.now();
-          if (nowMs - lastTearReactionAt > 950) {
-            lastTearReactionAt = nowMs;
-            interaction.notifyClothTear(res?.slot || "top");
-            playVoiceCue("gasp");
-          }
-        },
-      });
-      viewport3d.syncWardrobe(wardrobe.getState().equipped);
-      viewport3d.char.motion.setPose(activePoseId);
-    } catch (err3d) {
-      console.warn("WebGL 3D fallback to 2D PSD mode:", err3d);
-      activeEngineMode = "psd2d";
-      char3dHost.hidden = true;
-      canvas.hidden = false;
-      if (floatingAngleBar) floatingAngleBar.hidden = true;
-    }
+  try {
+    skelGraph = buildCharacter3DSceneGraph();
+    skelGraph.motion.setPose(activePoseId);
+  } catch (errSkel) {
+    console.warn("59-bone skeleton init warning:", errSkel);
   }
 
+  if (char3dHost) char3dHost.hidden = true;
+  canvas.hidden = false;
+
+  const ANGLE_TO_YAW_DEG = {
+    front: 0,
+    three_quarter: 40,
+    right: 90,
+    back: 180,
+    left: 270,
+    top: 0,
+    bottom: 0,
+  };
+
+  function yawToAngleKey(yawRaw) {
+    const y = ((yawRaw % 360) + 360) % 360;
+    if (y < 24 || y >= 336) return "front";
+    if (y < 68) return "three_quarter";
+    if (y < 135) return "right";
+    if (y < 225) return "back";
+    if (y < 292) return "left";
+    return "three_quarter";
+  }
+
+  let savedOutfitBeforeAnatomy = null;
+
   function applyEngineMode(mode) {
-    if (!viewport3d && mode !== "psd2d") mode = "psd2d";
+    const prevMode = activeEngineMode;
     activeEngineMode = mode;
     for (const b of document.querySelectorAll("#engine-mode-chips button[data-emode]")) {
       b.classList.toggle("active", b.dataset.emode === mode);
@@ -841,44 +844,49 @@ async function init() {
     if (quickSkelBtn) {
       quickSkelBtn.classList.toggle("active", mode === "skeleton");
     }
-    const cam3dContainer = document.getElementById("camera-3d-chips");
-    const cam2dContainer = document.getElementById("camera-chips");
-    if (mode === "psd2d") {
-      if (char3dHost) char3dHost.hidden = true;
-      canvas.hidden = false;
-      if (floatingAngleBar) floatingAngleBar.hidden = true;
-      if (cam3dContainer) cam3dContainer.hidden = true;
-      if (cam2dContainer) cam2dContainer.hidden = false;
-      hudStatus.textContent = "v7.0 · 2D Инспектор 92 слоёв PSD · 31 параметр";
-    } else {
-      if (char3dHost) char3dHost.hidden = false;
-      canvas.hidden = true;
-      if (floatingAngleBar) floatingAngleBar.hidden = false;
-      if (cam3dContainer) cam3dContainer.hidden = false;
-      if (cam2dContainer) cam2dContainer.hidden = true;
-      viewport3d.setViewMode(mode);
-      viewport3d.resize();
-      const modeLabels = {
-        character: "3D 360° Живой персонаж · 59 костей · Прилегающий 3D-гардероб",
-        skeleton: "🦴 Скелетная копия X-Ray (59 костей, запястья, 20 фаланг пальцев, физика)",
-        anatomy: "🏛️ Скульптурная 3D-анатомия · Обзор 360° со всех сторон",
-      };
-      hudStatus.textContent = `v7.0 · ${modeLabels[mode] || modeLabels.character}`;
+
+    if (char3dHost) char3dHost.hidden = true;
+    canvas.hidden = false;
+
+    if (mode === "anatomy" && prevMode !== "anatomy") {
+      savedOutfitBeforeAnatomy = { ...wardrobe.getState().equipped };
+      wardrobe.applyPreset("base_lingerie");
+      refreshWardrobeSelectors("base_lingerie");
+    } else if (prevMode === "anatomy" && mode !== "anatomy" && savedOutfitBeforeAnatomy) {
+      for (const [sl, it] of Object.entries(savedOutfitBeforeAnatomy)) {
+        wardrobe.equip(sl, it);
+      }
+      savedOutfitBeforeAnatomy = null;
+      refreshWardrobeSelectors(null);
     }
+
+    if (mode === "psd2d") {
+      turntableActive = false;
+      activeAngle3D = "front";
+      turntableYawDeg = 0;
+      sync3DCameraUI("front");
+    }
+
+    const modeLabels = {
+      character: "4K Anime 360° Живая модель · 59 костей · Модульный гардероб",
+      skeleton: "🦴 Рентген 59-костного скелета (запястья, 20 фаланг пальцев, физика)",
+      anatomy: "🏛️ Скульптурная 4K анатомия Ай · Обзор 360° со всех сторон",
+      psd2d: "📑 Инспектор 92 слоёв PSD · 31 параметр Live2D",
+    };
+    hudStatus.textContent = `v7.1 · ${modeLabels[mode] || modeLabels.character}`;
   }
 
   function sync3DCameraUI(presetKey) {
-    const isTurntable = viewport3d?.turntable || false;
     for (const b of document.querySelectorAll("#camera-3d-chips button[data-cam3d]")) {
       if (b.dataset.cam3d === "turntable") {
-        b.classList.toggle("active", isTurntable);
+        b.classList.toggle("active", turntableActive);
       } else if (presetKey) {
         b.classList.toggle("active", b.dataset.cam3d === presetKey);
       }
     }
     for (const b of document.querySelectorAll("#floating-angle-bar button[data-qcam]")) {
       if (b.dataset.qcam === "turntable") {
-        b.classList.toggle("active", isTurntable);
+        b.classList.toggle("active", turntableActive);
       } else if (b.dataset.qcam === "skeleton_toggle") {
         b.classList.toggle("active", activeEngineMode === "skeleton");
       } else if (presetKey) {
@@ -888,22 +896,80 @@ async function init() {
   }
 
   function select3DCamera(camKey) {
-    if (!viewport3d) return;
-    if (activeEngineMode === "psd2d") {
-      applyEngineMode("character");
-    }
-    if (camKey === "turntable") {
-      const next = !viewport3d.turntable;
-      viewport3d.setTurntable(next);
-      sync3DCameraUI(null);
-      return;
-    }
     if (camKey === "skeleton_toggle") {
       applyEngineMode(activeEngineMode === "skeleton" ? "character" : "skeleton");
+      sync3DCameraUI(activeAngle3D);
       return;
     }
-    viewport3d.setCameraPreset(camKey);
+    if (camKey === "turntable") {
+      turntableActive = !turntableActive;
+      if (activeEngineMode === "psd2d" && turntableActive) {
+        applyEngineMode("character");
+      }
+      sync3DCameraUI(activeAngle3D);
+      return;
+    }
+    if (camKey === "bust") {
+      activeCamKey = "portrait";
+      userZoom = 1.0;
+      syncCameraChipUI("portrait");
+      sync3DCameraUI(camKey);
+      return;
+    }
+    if (camKey === "face") {
+      activeCamKey = "face";
+      userZoom = 1.0;
+      syncCameraChipUI("face");
+      sync3DCameraUI(camKey);
+      return;
+    }
+    turntableActive = false;
+    if (activeEngineMode === "psd2d" && camKey !== "front") {
+      applyEngineMode("character");
+    }
+    activeAngle3D = camKey;
+    turntableYawDeg = ANGLE_TO_YAW_DEG[camKey] ?? 0;
+    activeCamKey = "full";
+    userZoom = 1.0;
+    syncCameraChipUI("full");
     sync3DCameraUI(camKey);
+  }
+
+  function startLocomotion(loco) {
+    activeLocomotion = loco;
+    locoTimer = 0;
+    for (const b of document.querySelectorAll("#locomotion-chips button[data-loco]")) {
+      b.classList.toggle("active", b.dataset.loco === loco);
+    }
+    if (skelGraph) {
+      skelGraph.motion.playAction3D(loco);
+    }
+    if (loco === "greeting") {
+      setPose("friendly_wave", { temporaryMs: 3100 });
+      runtime.playMotion("greeting", { restart: true });
+      playVoiceCue("greeting");
+      setTimeout(() => {
+        if (activeLocomotion === "greeting") startLocomotion("idle");
+      }, 3150);
+    } else if (loco === "jump") {
+      runtime.setExpression("happy", { fadeMs: 140 });
+      impulseBust(0, -16);
+      playVoiceCue("laugh");
+      setTimeout(() => {
+        if (activeLocomotion === "jump") startLocomotion("idle");
+      }, 1450);
+    } else if (loco === "spin_dance") {
+      if (activeEngineMode === "psd2d") applyEngineMode("character");
+      playVoiceCue("laugh");
+      setTimeout(() => {
+        if (activeLocomotion === "spin_dance") {
+          activeAngle3D = "front";
+          turntableYawDeg = 0;
+          sync3DCameraUI("front");
+          startLocomotion("idle");
+        }
+      }, 3200);
+    }
   }
 
   document.getElementById("engine-mode-chips")?.addEventListener("click", (e) => {
@@ -926,23 +992,20 @@ async function init() {
 
   document.getElementById("locomotion-chips")?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-loco]");
-    if (!btn || !viewport3d) return;
-    const loco = btn.dataset.loco;
-    for (const b of e.currentTarget.querySelectorAll("button")) {
-      b.classList.toggle("active", b === btn);
-    }
-    viewport3d.char.motion.playAction3D(loco);
-    if (loco === "greeting") playVoiceCue("greeting");
-    else if (loco === "jump" || loco === "spin_dance") playVoiceCue("laugh");
+    if (!btn) return;
+    startLocomotion(btn.dataset.loco);
   });
 
   document.getElementById("hand-gesture-chips")?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-hgest]");
-    if (!btn || !viewport3d) return;
+    if (!btn) return;
+    activeHandGesture = btn.dataset.hgest;
     for (const b of e.currentTarget.querySelectorAll("button")) {
       b.classList.toggle("active", b === btn);
     }
-    viewport3d.char.motion.setHandGesture(btn.dataset.hgest);
+    if (skelGraph) {
+      skelGraph.motion.setHandGesture(activeHandGesture);
+    }
   });
 
   // =========================================================================
@@ -984,25 +1047,25 @@ async function init() {
     btn.classList.add("active");
     activeToolMode = btn.dataset.tool;
     canvas.style.cursor = activeToolMode === "cloth" ? "grab" : "crosshair";
-    if (viewport3d) {
-      viewport3d.setInteractionTool(activeToolMode === "cloth" ? "tear" : "touch");
+    if (activeToolMode === "cloth" && activeAngle3D !== "front") {
+      select3DCamera("front");
     }
     showReactionToast(
-      activeToolMode === "cloth" ? "3D Физика ткани" : "Вращение 360° и касания",
+      activeToolMode === "cloth" ? "Физика ткани и чулок" : "Поворот 360° и касания",
       activeToolMode === "cloth"
-        ? "Зажмите ЛКМ на любой 3D-одежде и ведите — ткань натянется в 3D и надорвётся с изгибом краёв!"
-        : "Вращайте камеру 360° мышью со всех сторон или нажимайте на зоны тела Ай",
+        ? "Зажмите ЛКМ на одежде или чулках и потяните — появятся стрелки и реалистичные надрывы ткани!"
+        : "Потяните мышью вправо/влево для 360° разворота Ай или нажимайте на зоны тела",
     );
   });
 
   document.getElementById("btn-repair-cloth").addEventListener("click", () => {
     clothPhysics.repairAll();
-    if (viewport3d) {
-      viewport3d.char.wardrobe.repairAll();
+    if (skelGraph) {
+      skelGraph.wardrobe.repairAll();
     }
     tensionBadge.textContent = "Ткань: целая";
     tensionBadge.classList.remove("high");
-    showReactionToast("Гардероб", "Фух… Вся одежда снова целая и аккуратная!");
+    showReactionToast("Гардероб", "Фух… Вся одежда и чулки снова целые и аккуратные!");
     runtime.setExpression("smile", { fadeMs: 220 });
   });
 
@@ -1135,8 +1198,8 @@ async function init() {
       fShadow.visible = hs !== "open_forehead";
       if (layerCheckboxes.has("Face_Shadow")) layerCheckboxes.get("Face_Shadow").checked = fShadow.visible;
     }
-    if (viewport3d) {
-      viewport3d.syncWardrobe(state.equipped);
+    if (skelGraph) {
+      skelGraph.wardrobe.applyEquipped(state.equipped);
     }
     syncClothSlotMeta();
   }
@@ -1230,10 +1293,10 @@ async function init() {
       btn.classList.add("active");
       if (kind === "loop") {
         runtime.setIdleMotion(id);
-        if (viewport3d) viewport3d.char.motion.playAction3D("idle");
+        if (skelGraph) skelGraph.motion.playAction3D("idle");
       } else {
         runtime.playMotion(id, { restart: true });
-        if (viewport3d) viewport3d.char.motion.playAction3D(id);
+        if (skelGraph) skelGraph.motion.playAction3D(id);
         playVoiceCue(id);
         setTimeout(() => btn.classList.remove("active"), 2300);
       }
@@ -1409,12 +1472,15 @@ async function init() {
   }
 
   let isGrabbingCloth = false;
+  let isDraggingTurn = false;
+  let dragStartClientX = 0;
+  let dragStartYaw = 0;
+  let dragMovedPx = 0;
   let lastWorldPointer = { worldX: 750, worldY: 380, inside: false };
 
   viewport.addEventListener(
     "wheel",
     (e) => {
-      if (activeEngineMode !== "psd2d") return;
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.91;
       userZoom = clamp(userZoom * factor, 0.55, 4.5);
@@ -1430,7 +1496,7 @@ async function init() {
       lookAt.setTargetFromCanvasPoint(worldX, worldY, 750, 324);
     }
 
-    if (activeToolMode === "cloth" || e.shiftKey || e.button === 2) {
+    if ((activeToolMode === "cloth" || e.shiftKey || e.button === 2) && activeAngle3D === "front") {
       const hitGarment = findGarmentAtWorld(worldX, worldY);
       if (hitGarment) {
         isGrabbingCloth = true;
@@ -1452,6 +1518,13 @@ async function init() {
       }
     }
 
+    if (activeToolMode === "interact" && activeEngineMode !== "psd2d" && e.button === 0) {
+      isDraggingTurn = true;
+      dragStartClientX = e.clientX;
+      dragStartYaw = turntableYawDeg;
+      dragMovedPx = 0;
+    }
+
     interaction.handlePointerDown(worldX, worldY, latestBoneOffsets);
   });
 
@@ -1461,6 +1534,21 @@ async function init() {
 
     if (pointerTracking) {
       lookAt.setTargetFromCanvasPoint(worldX, worldY, 750, 324);
+    }
+
+    if (isDraggingTurn && !isGrabbingCloth) {
+      const dxPx = e.clientX - dragStartClientX;
+      dragMovedPx = Math.max(dragMovedPx, Math.abs(dxPx));
+      if (dragMovedPx > 28) {
+        turntableActive = false;
+        turntableYawDeg = (((dragStartYaw + dxPx * 0.65) % 360) + 360) % 360;
+        const nextAngle = yawToAngleKey(turntableYawDeg);
+        if (nextAngle !== activeAngle3D) {
+          activeAngle3D = nextAngle;
+          sync3DCameraUI(activeAngle3D);
+        }
+        return;
+      }
     }
 
     if (isGrabbingCloth) {
@@ -1474,6 +1562,7 @@ async function init() {
   });
 
   function finishPointer() {
+    isDraggingTurn = false;
     if (isGrabbingCloth) {
       isGrabbingCloth = false;
       clothPhysics.endGrab();
@@ -1630,7 +1719,7 @@ async function init() {
     },
     setEngineMode: (m) => applyEngineMode(m),
     setCamera3D: (c) => select3DCamera(c),
-    viewport3d,
+    skelGraph,
   };
 
   applyEngineMode(activeEngineMode);
@@ -1638,6 +1727,147 @@ async function init() {
   const [headPx, headPy] = rigBundle.pivots.head;
   const [bodyPx, bodyPy] = rigBundle.pivots.body;
   const [mouthPx, mouthPy] = rigBundle.pivots.mouth || [750.0, 395.5];
+
+  // =========================================================================
+  // Live 59-Bone X-Ray Skeleton Projector onto 1500x2500 4K Anime Canvas
+  // =========================================================================
+  const tmpBoneVecA = new THREE.Vector3();
+  const tmpBoneVecB = new THREE.Vector3();
+
+  function project3DBoneTo2D(v3, angleKey, yawDeg) {
+    let yawRad = (yawDeg * Math.PI) / 180;
+    let pitchRad = 0;
+    if (angleKey === "top") {
+      yawRad = 0;
+      pitchRad = 0.72;
+    } else if (angleKey === "bottom") {
+      yawRad = 0;
+      pitchRad = -0.34;
+    } else if (angleKey === "three_quarter" && !turntableActive && activeLocomotion !== "spin_dance") {
+      yawRad = (38 * Math.PI) / 180;
+    } else if (angleKey === "left" && !turntableActive && activeLocomotion !== "spin_dance") {
+      yawRad = -Math.PI * 0.5;
+    } else if (angleKey === "right" && !turntableActive && activeLocomotion !== "spin_dance") {
+      yawRad = Math.PI * 0.5;
+    } else if (angleKey === "back" && !turntableActive && activeLocomotion !== "spin_dance") {
+      yawRad = Math.PI;
+    }
+
+    // Rotate 3D bone around character vertical axis (x=0, z=0) & camera elevation around center y=0.88m
+    const cy3d = 0.88;
+    const cosY = Math.cos(yawRad);
+    const sinY = Math.sin(yawRad);
+    // Widen lateral arm/hand reach slightly (`1.16x` outside torso) & lower hands below shoulder (`y < 1.33m`)
+    // so 3D `HandL`/`HandR` + 20 finger phalanges land DEAD-ON Ai's 4K anime hands `[1038, 995]` & `[462, 995]`!
+    const armOutT = clamp((Math.abs(v3.x) - 0.11) / 0.17, 0, 1);
+    const calX = v3.x * (1.0 + 0.36 * armOutT);
+    const calY = v3.y - 0.052 * armOutT * clamp((1.33 - v3.y) / 0.45, 0, 1.35);
+
+    const rx = calX * cosY + v3.z * sinY;
+    const rz = -calX * sinY + v3.z * cosY;
+    const dy0 = calY - cy3d;
+    const cosP = Math.cos(pitchRad);
+    const sinP = Math.sin(pitchRad);
+    const ry = cy3d + dy0 * cosP - rz * sinP;
+    const depthZ = dy0 * sinP + rz * cosP;
+
+    const persp = 1.0 / Math.max(0.55, 1.0 - depthZ * 0.24);
+    const sx = 750.0 + rx * 920.0 * persp;
+    const baseY =
+      ry >= 0.875
+        ? 955.0 - ((ry - 0.875) / (1.66 - 0.875)) * (955.0 - 155.0)
+        : 2350.0 - (ry / 0.875) * (2350.0 - 955.0);
+    const sy = 1180.0 + (baseY - 1180.0) * persp;
+    return [sx, sy];
+  }
+
+  function draw59BoneSkeletonOverlay(mainCtx, angleKey, yawDeg) {
+    if (!skelGraph) return;
+    skelGraph.root.updateMatrixWorld(true);
+    const bones = skelGraph.rig.bones;
+
+    mainCtx.save();
+    // Clean dark X-Ray stage tint over the fully-opaque rendered anime character -> ZERO triangle seam lines!
+    mainCtx.fillStyle = "rgba(13, 9, 18, 0.48)";
+    mainCtx.fillRect(-400, -400, 2300, 3400);
+
+    mainCtx.lineCap = "round";
+    mainCtx.lineJoin = "round";
+
+    for (const bone of bones) {
+      if (!bone.parent || !bone.parent.isBone) continue;
+      if (bone.parent.name === "Root") continue; // skip non-anatomical floor-origin helper line!
+      bone.parent.getWorldPosition(tmpBoneVecA);
+      bone.getWorldPosition(tmpBoneVecB);
+      const [x0, y0] = project3DBoneTo2D(tmpBoneVecA, angleKey, yawDeg);
+      const [x1, y1] = project3DBoneTo2D(tmpBoneVecB, angleKey, yawDeg);
+
+      const nm = bone.name;
+      const isSpring = nm.startsWith("Bust") || nm.startsWith("Hair") || nm.startsWith("Skirt");
+      const isFinger =
+        nm.startsWith("Thumb") ||
+        nm.startsWith("Index") ||
+        nm.startsWith("Middle") ||
+        nm.startsWith("Ring") ||
+        nm.startsWith("Pinky") ||
+        nm.startsWith("Toes");
+
+      // Dark outer halo so skeleton reads crisply on both dark and light backgrounds
+      mainCtx.strokeStyle = "rgba(12, 6, 18, 0.78)";
+      mainCtx.lineWidth = isFinger ? 4.2 : isSpring ? 4.8 : 7.2;
+      mainCtx.beginPath();
+      mainCtx.moveTo(x0, y0);
+      mainCtx.lineTo(x1, y1);
+      mainCtx.stroke();
+
+      // Glowing cyber-cyan / crimson bone vector
+      mainCtx.strokeStyle = isSpring
+        ? "rgba(255, 92, 152, 0.92)"
+        : isFinger
+          ? "rgba(110, 245, 255, 0.95)"
+          : "rgba(68, 226, 255, 0.94)";
+      mainCtx.lineWidth = isFinger ? 2.1 : isSpring ? 2.5 : 3.8;
+      mainCtx.beginPath();
+      mainCtx.moveTo(x0, y0);
+      mainCtx.lineTo(x1, y1);
+      mainCtx.stroke();
+    }
+
+    // Draw articulated joint pivots (59 bones: wrists, 20 finger phalanges, spine, bust/skirt springs, knees, ankles)
+    for (const bone of bones) {
+      if (bone.name === "Root") continue;
+      bone.getWorldPosition(tmpBoneVecA);
+      const [jx, jy] = project3DBoneTo2D(tmpBoneVecA, angleKey, yawDeg);
+      const nm = bone.name;
+      const isWrist = nm === "HandL" || nm === "HandR";
+      const isFinger =
+        nm.startsWith("Thumb") ||
+        nm.startsWith("Index") ||
+        nm.startsWith("Middle") ||
+        nm.startsWith("Ring") ||
+        nm.startsWith("Pinky");
+      const isSpring = nm.startsWith("Bust") || nm.startsWith("Hair") || nm.startsWith("Skirt");
+      const r = isWrist ? 6.8 : isFinger ? 3.1 : isSpring ? 4.4 : 5.6;
+
+      mainCtx.fillStyle = "rgba(14, 8, 22, 0.88)";
+      mainCtx.beginPath();
+      mainCtx.arc(jx, jy, r + 1.8, 0, Math.PI * 2);
+      mainCtx.fill();
+
+      mainCtx.fillStyle = isWrist
+        ? "#ffbd4a"
+        : isSpring
+          ? "#ff4f93"
+          : isFinger
+            ? "#9affdf"
+            : "#ffffff";
+      mainCtx.beginPath();
+      mainCtx.arc(jx, jy, r, 0, Math.PI * 2);
+      mainCtx.fill();
+    }
+
+    mainCtx.restore();
+  }
 
   // =========================================================================
   // Stencil-Composited Anime Eyes & Expressive Jaw-Synced Mouth Renderer
@@ -2037,44 +2267,61 @@ async function init() {
 
     drawSkinnedMesh(cctx, part.img, part.x, part.y, part.w, part.h, meshCols + 2, meshRows + 2, evalDeformedPoint, 0.72);
 
-    // Carve realistic directional fibrous fabric slits + frayed yarn threads!
+    // Carve realistic directional fibrous fabric slits & vertical nylon stocking runs (`стрелки`)!
     for (const tear of partTears) {
-      const restX = part.x + tear.u * part.w;
+      let restX = part.x + tear.u * part.w;
       const restY = part.y + tear.v * part.h;
+      // On skirts/shorts below pelvis (`restY > 1090`), nudge center tears slightly onto left/right thigh
+      // so a rip NEVER punches into the empty black gap between her legs!
+      if (slotId === "bottom" && restY > 1085 && Math.abs(restX - 750) < 28) {
+        restX = restX >= 750 ? 782 : 718;
+      }
       const [tcx, tcy] = evalDeformedPoint(restX, restY, tear.u, tear.v);
-      const halfLen = Math.max(20, tear.radiusU * Math.max(part.w, 220) * 1.25);
-      const halfGap = Math.max(5.5, tear.radiusV * Math.max(part.h, 220) * 1.05);
-      const poly = buildFibrousSlitPolygon(tcx, tcy, halfLen, halfGap, tear.angle, tear.seed);
+      const isStocking = slotId === "legwear";
+      // Sleek world-pixel slit size (NEVER multiplied by 1480px stocking height — zero fat white blobs!)
+      const halfLen = isStocking
+        ? clamp(28 + tear.radiusU * 140, 26, 56)
+        : clamp(18 + tear.radiusU * 125, 18, 42);
+      const halfGap = isStocking
+        ? clamp(3.0 + tear.radiusV * 55, 2.8, 5.6)
+        : clamp(3.6 + tear.radiusV * 75, 3.5, 7.8);
+      const ripAngle = isStocking
+        ? Math.PI * 0.5 + (tear.seed - 0.5) * 0.18 // vertical nylon run (`стрелка`)!
+        : tear.angle;
+      const poly = buildFibrousSlitPolygon(tcx, tcy, halfLen, halfGap, ripAngle, tear.seed);
 
-      // 1. Dark frayed edge + pale stretched yarn threads strictly inside existing fabric alpha
+      // 1. Dark frayed edge strictly inside existing fabric alpha (NO bright white paint border!)
       cctx.globalCompositeOperation = "source-atop";
       cctx.beginPath();
       poly.forEach(([px, py], idx) => (idx === 0 ? cctx.moveTo(px, py) : cctx.lineTo(px, py)));
       cctx.closePath();
       cctx.lineJoin = "round";
-      cctx.lineWidth = 4.6;
-      cctx.strokeStyle = "rgba(28, 12, 20, 0.82)";
+      cctx.lineWidth = isStocking ? 2.6 : 3.4;
+      cctx.strokeStyle = isStocking ? "rgba(24, 14, 20, 0.78)" : "rgba(32, 10, 18, 0.85)";
       cctx.stroke();
 
-      cctx.lineWidth = 1.9;
-      cctx.strokeStyle = "rgba(235, 224, 230, 0.42)";
-      cctx.stroke();
-
-      // 2. Carve out the slit opening to expose satin underwear / porcelain skin underneath!
+      // 2. Carve out the slit opening (`0.76` alpha on sheer stockings for realistic nylon run, `1.0` on cloth)
+      cctx.save();
       cctx.globalCompositeOperation = "destination-out";
+      cctx.globalAlpha = isStocking ? 0.76 : 0.96;
       cctx.fillStyle = "#000";
       cctx.fill();
+      cctx.restore();
 
-      // 3. Draw delicate frayed cross-threads spanning partway across narrow parts of the rip!
+      // 3. Subtle recessed inner fabric shadow + fine horizontal ladder threads across the slit!
       cctx.globalCompositeOperation = "source-over";
-      const cosA = Math.cos(tear.angle);
-      const sinA = Math.sin(tear.angle);
-      cctx.strokeStyle = "rgba(220, 210, 218, 0.36)";
-      cctx.lineWidth = 0.85;
-      for (let f = -2; f <= 2; f++) {
-        if (f === 0) continue;
-        const s = f * 0.34;
-        const env = Math.pow(Math.max(0, 1 - s * s), 0.65) * 0.82;
+      cctx.fillStyle = isStocking ? "rgba(26, 16, 22, 0.18)" : "rgba(28, 10, 18, 0.26)";
+      cctx.fill();
+
+      const cosA = Math.cos(ripAngle);
+      const sinA = Math.sin(ripAngle);
+      cctx.strokeStyle = isStocking ? "rgba(38, 24, 30, 0.52)" : "rgba(180, 155, 168, 0.28)";
+      cctx.lineWidth = isStocking ? 0.75 : 0.80;
+      const rungCount = isStocking ? 5 : 2;
+      for (let f = -rungCount; f <= rungCount; f++) {
+        if (f === 0 && !isStocking) continue;
+        const s = f / (rungCount + 0.8);
+        const env = Math.pow(Math.max(0, 1 - s * s), 0.65) * 0.88;
         const lx = s * halfLen;
         const ly0 = -halfGap * env;
         const ly1 = halfGap * env;
@@ -2181,18 +2428,62 @@ async function init() {
       frame.ParamAngleZ = clamp((frame.ParamAngleZ ?? 0) + Math.cos(now * 0.006) * 2.2 * mouthOpenInput, -30, 30);
     }
 
-    // Step 3: 2D Dual-Spring Soft-Body Bust Solver (inertia + breath + arm swing + touch!)
+    // Step 3: Live Locomotion (Walk, Jump, 360° Turn) + 2D Soft-Body Bust Solver
+    locoTimer += dtSec;
+    if (turntableActive && !isDraggingTurn) {
+      turntableYawDeg = (turntableYawDeg + dtSec * 38.0) % 360;
+      const nextA = yawToAngleKey(turntableYawDeg);
+      if (nextA !== activeAngle3D) {
+        activeAngle3D = nextA;
+        sync3DCameraUI(activeAngle3D);
+      }
+    } else if (activeLocomotion === "spin_dance") {
+      const spinP = clamp(locoTimer / 3.1, 0, 1);
+      turntableYawDeg = (spinP * 360) % 360;
+      const nextA = yawToAngleKey(turntableYawDeg);
+      if (nextA !== activeAngle3D) {
+        activeAngle3D = nextA;
+        sync3DCameraUI(activeAngle3D);
+      }
+    }
+
+    let walkStrideL = 0;
+    let walkStrideR = 0;
+    let locoBodyBobY = 0;
+    let locoHipSwayAdd = 0;
+    let locoArmAdd = 0;
+    if (activeLocomotion === "walk") {
+      const wp = locoTimer * 5.2;
+      walkStrideL = Math.sin(wp);
+      walkStrideR = -walkStrideL;
+      locoBodyBobY = -Math.abs(Math.cos(wp)) * 12.5 + 5.5;
+      locoHipSwayAdd = Math.sin(wp) * 10.5;
+      locoArmAdd = Math.sin(wp) * 14.5;
+    } else if (activeLocomotion === "jump") {
+      const jp = clamp(locoTimer / 1.4, 0, 1);
+      if (jp < 0.20) {
+        locoBodyBobY = Math.sin((jp / 0.20) * Math.PI * 0.5) * 22.0;
+      } else if (jp < 0.78) {
+        const air = (jp - 0.20) / 0.58;
+        locoBodyBobY = 22.0 * (1 - smoothstep(0, 0.18, air)) - Math.sin(air * Math.PI) * 86.0;
+        locoArmAdd = -Math.sin(air * Math.PI) * 22.0;
+      } else {
+        const land = (jp - 0.78) / 0.22;
+        locoBodyBobY = Math.sin(land * Math.PI) * 11.0;
+      }
+    }
+
     const breathVal = frame.ParamBreath ?? 0;
-    const breathY = -breathVal * 4.2;
+    const breathY = -breathVal * 4.2 + locoBodyBobY;
     const bodyYawX = (frame.ParamBodyAngleX ?? 0) * 0.52;
     const bodyPitchY = -(frame.ParamBodyAngleY ?? 0) * 0.45;
     const bodyRollRad = ((frame.ParamBodyAngleZ ?? 0) * 0.28 * Math.PI) / 180;
 
-    const armLDeg = (frame.ParamArmLAngle ?? 0) + Math.sin(now * 0.0018) * 1.2;
-    const armRDeg = (frame.ParamArmRAngle ?? 0) - Math.sin(now * 0.0018) * 1.2;
+    const armLDeg = (frame.ParamArmLAngle ?? 0) + Math.sin(now * 0.0018) * 1.2 + locoArmAdd;
+    const armRDeg = (frame.ParamArmRAngle ?? 0) - Math.sin(now * 0.0018) * 1.2 + locoArmAdd;
     const foreLDeg = frame.ParamForearmLAngle ?? 0;
     const foreRDeg = frame.ParamForearmRAngle ?? 0;
-    const hipSwayPx = (frame.ParamHipSway ?? 0) * 1.35;
+    const hipSwayPx = (frame.ParamHipSway ?? 0) * 1.35 + locoHipSwayAdd;
     const legShiftPx = (frame.ParamLegShift ?? 0) * 0.95;
 
     // World anchor of ribcage driving inertial bust acceleration
@@ -2236,18 +2527,18 @@ async function init() {
       entry.val.textContent = val.toFixed(2);
     }
 
-    // =======================================================================
-    // Primary 3D 360° WebGL Render Path (59-bone skeleton + 3D wardrobe + physics)
-    // =======================================================================
-    if (viewport3d && activeEngineMode !== "psd2d") {
+    // Step 59-bone kinematic + spring-physics rig in sync with all 31 Live2D parameters!
+    if (skelGraph) {
       frame._expression = status.expression || "neutral";
-      viewport3d.renderFrame(dtSec, frame);
-      requestAnimationFrame(renderFrame);
-      return;
+      skelGraph.motion.update(dtSec, frame);
+      skelGraph.physics.step(dtSec, {
+        bustImpulseX: (frame.ParamBustX ?? 0) * 0.25,
+        bustImpulseY: (frame.ParamBustY ?? 0) * 0.25,
+      });
     }
 
     // =======================================================================
-    // Secondary 2D 92-Layer PSD Inspector Path
+    // 2D / 2.5D Continuous Skeletal Point-Field Evaluators (ZERO Stair-Steps!)
     // =======================================================================
     const angleX = frame.ParamAngleX ?? 0;
     const angleY = frame.ParamAngleY ?? 0;
@@ -2267,7 +2558,6 @@ async function init() {
 
     // 1. Continuous Spine + Neck + Ribcage + Pelvis Point Transform
     const transformSpineBase = (wx, wy) => {
-      // Smooth head-neck coupling above collarbones (y < 512)
       const neckW = (1 - smoothstep(415, 515, wy)) * 0.72;
       const waistW = smoothstep(520, 935, wy);
       const ribBreathScale = 1 + breathVal * 0.014 * Math.exp(-(((wy - 615) / 110) ** 2));
@@ -2281,7 +2571,7 @@ async function init() {
       let ny = bodyPy + rxBody * sinB + ryBody * cosB;
 
       nx += bodyYawX * (1 - 0.38 * waistW) + hipSwayPx * waistW;
-      ny += (breathY + bodyPitchY) * (1 - 0.62 * waistW);
+      ny += (breathY + bodyPitchY) * (1 - 0.62 * waistW) + locoBodyBobY * waistW * 0.55;
 
       if (neckW > 0.001) {
         const neckBendX = -Math.sin(totalHeadRot) * (wy - headPy) * 0.55;
@@ -2303,52 +2593,77 @@ async function init() {
         (1 - smoothstep(690, 755, wy));
       if (bustWeight < 0.002) return [bx, by];
 
-      // Subtle volumetric squash-and-stretch when bouncing vertically!
       const stretchScaleX = 1 - clamp(bustDispY / 95.0, -0.06, 0.06) * bustWeight;
       const sx = 750.0 + (bx - 750.0) * stretchScaleX + bustDispX * bustWeight;
       const sy = by + bustDispY * bustWeight;
       return [sx, sy];
     };
 
-    // 3. True 2-Bone Rotational Linear Blend Skinning for Arms & Sleeves (ZERO Stair-Steps!)
+    // 3. Calibrated 3-Joint Arm + Wrist + 5-Finger Transform (NO Crab-Claws, Active Wrist Wave!)
+    const isWavingNow =
+      activeLocomotion === "greeting" ||
+      activePoseId === "friendly_wave" ||
+      (status.motion === "greeting" && status.motionPlaying);
+
     const makeArmPointTransform = (isLeft) => {
       const [shX, shY] = isLeft ? skelPivots.shoulderL : skelPivots.shoulderR;
       const [elX, elY] = isLeft ? skelPivots.elbowL : skelPivots.elbowR;
+      const [wrX, wrY] = isLeft ? skelPivots.wristL : skelPivots.wristR;
       const degUpper = isLeft ? armLDeg : armRDeg;
       const degFore = isLeft ? foreLDeg : foreRDeg;
 
-      // Exact verified screen-space angles (`armL < 0` = outward right; `armR > 0` = outward left)
-      const thUpper = (degUpper * 1.38 * Math.PI) / 180;
-      const thFore = (degFore * 1.48 * Math.PI) / 180;
+      // Natural 1:1 anatomical limb angles + true upward elbow bend when waving (`Привет! 👋`)!
+      let thUpper = (degUpper * 0.64 * Math.PI) / 180;
+      let thFore = (degFore * 0.58 * Math.PI) / 180;
+      if (!isLeft && isWavingNow) {
+        thUpper = Math.max(thUpper, (30.0 * Math.PI) / 180);
+        thFore = (98.0 * Math.PI) / 180; // bends right forearm UPWARD beside her shoulder!
+      }
 
       const [shWorldX, shWorldY] = transformSpineBase(shX, shY);
       const shShiftX = shWorldX - shX;
       const shShiftY = shWorldY - shY;
 
-      const cosU = Math.cos(thUpper);
-      const sinU = Math.sin(thUpper);
-      const rotElX = shX + (elX - shX) * cosU - (elY - shY) * sinU;
-      const rotElY = shY + (elX - shX) * sinU + (elY - shY) * cosU;
+      const bothInward = isLeft ? degUpper > 5 && degFore > 16 : degUpper < -5 && degFore < -16;
+      const foreShorten = bothInward
+        ? 1.0 - 0.24 * clamp((Math.abs(degFore) - 14) / 48, 0, 1)
+        : !isLeft && isWavingNow
+          ? 0.78
+          : 1.0;
+      // Stagger L/R forearm elevation slightly when crossing gently so wrists never collide head-on!
+      const crossLiftY = bothInward ? (isLeft ? -14.0 : 8.0) * clamp(Math.abs(degFore) / 55, 0, 1) : 0;
 
-      // Natural 3D forearm foreshortening when folding arms forward across chest (`protective_cover`)
-      const bothInward = isLeft ? degUpper > 6 && degFore > 24 : degUpper < -6 && degFore < -24;
-      const foreShorten = bothInward ? 1.0 - 0.42 * clamp((Math.abs(degFore) - 24) / 42, 0, 1) : 1.0;
+      // 3rd Joint: Active Wrist Articulation (`thWrist`) + 5-Finger Phalanx Gestures!
+      let thWrist = bothInward
+        ? -0.34 * thFore
+        : (isLeft ? 1 : -1) * Math.sin(now * 0.0021 + (isLeft ? 0 : 1.1)) * 0.045;
+      if (!isLeft && isWavingNow) {
+        thWrist += Math.sin(now * 0.0115) * 0.34; // lively ±20° wrist wave!
+      } else if (activeHandGesture === "heart_wave") {
+        thWrist += Math.sin(now * 0.0085 + (isLeft ? 0 : Math.PI)) * 0.22;
+      }
 
       return (wx, wy) => {
-        const wShoulder = smoothstep(shY - 34, shY + 42, wy);
-        const wElbow = smoothstep(elY - 54, elY + 54, wy);
+        const wShoulder = smoothstep(shY - 34, shY + 46, wy);
+        const wElbow = smoothstep(elY - 62, elY + 62, wy);
+        const wWrist = smoothstep(wrY - 32, wrY + 26, wy);
+        const wFingers = smoothstep(wrY + 8, wrY + 95, wy);
 
-        // Smoothly interpolate joint angle along shoulder & elbow skinning envelopes
+        // 1) Upper arm rotation around shoulder
         const a1 = thUpper * wShoulder;
         const c1 = Math.cos(a1);
         const s1 = Math.sin(a1);
-
         let px = shX + (wx - shX) * c1 - (wy - shY) * s1;
         let py = shY + (wx - shX) * s1 + (wy - shY) * c1;
 
-        if (wElbow > 0.001 && Math.abs(thFore) > 0.001) {
-          const curElX = shX + (elX - shX) * c1 - (elY - shY) * s1;
-          const curElY = shY + (elX - shX) * s1 + (elY - shY) * c1;
+        // Current rotated elbow pivot
+        const curElX = shX + (elX - shX) * c1 - (elY - shY) * s1;
+        const curElY = shY + (elX - shX) * s1 + (elY - shY) * c1;
+
+        // 2) Forearm rotation + foreshortening around elbow
+        let curWrX = shX + (wrX - shX) * c1 - (wrY - shY) * s1;
+        let curWrY = shY + (wrX - shX) * s1 + (wrY - shY) * c1;
+        if (Math.abs(thFore) > 0.001 || foreShorten < 0.999) {
           const a2 = thFore * wElbow;
           const c2 = Math.cos(a2);
           const s2 = Math.sin(a2);
@@ -2356,7 +2671,38 @@ async function init() {
           const fx = (px - curElX) * scaleFore;
           const fy = (py - curElY) * scaleFore;
           px = curElX + fx * c2 - fy * s2;
-          py = curElY + fx * s2 + fy * c2;
+          py = curElY + fx * s2 + fy * c2 + crossLiftY * wElbow;
+
+          const wfx = (curWrX - curElX) * foreShorten;
+          const wfy = (curWrY - curElY) * foreShorten;
+          curWrX = curElX + wfx * Math.cos(thFore) - wfy * Math.sin(thFore);
+          curWrY = curElY + wfx * Math.sin(thFore) + wfy * Math.cos(thFore) + crossLiftY;
+        }
+
+        // 3) Wrist rotation + 5-Finger Phalanx Gestures (`natural`, `open`, `peace`, `fist`, `heart_wave`)
+        if (wWrist > 0.001) {
+          let fingerLenScale = 1.0;
+          let fingerSpreadX = 0;
+          if (activeHandGesture === "fist") {
+            fingerLenScale = 1.0 - 0.34 * wFingers;
+          } else if (activeHandGesture === "open") {
+            fingerLenScale = 1.0 + 0.06 * wFingers;
+            fingerSpreadX = (wx - wrX) * 0.18 * wFingers;
+          } else if (activeHandGesture === "peace") {
+            const outerFinger = Math.abs(wx - wrX) > 14 ? 1 : 0;
+            fingerLenScale = 1.0 - 0.24 * outerFinger * wFingers;
+            fingerSpreadX = (wx - wrX) * 0.14 * (1 - outerFinger) * wFingers;
+          } else if (activeHandGesture === "heart_wave" || (!isLeft && isWavingNow)) {
+            fingerSpreadX = Math.sin(now * 0.013 + (wx - wrX) * 0.12) * 3.8 * wFingers;
+          }
+
+          const a3 = thWrist * wWrist;
+          const c3 = Math.cos(a3);
+          const s3 = Math.sin(a3);
+          const hx = (px - curWrX) + fingerSpreadX;
+          const hy = (py - curWrY) * fingerLenScale;
+          px = curWrX + hx * c3 - hy * s3;
+          py = curWrY + hx * s3 + hy * c3;
         }
 
         return [px + shShiftX, py + shShiftY];
@@ -2366,23 +2712,39 @@ async function init() {
     const transformArmL = makeArmPointTransform(true);
     const transformArmR = makeArmPointTransform(false);
 
-    // Record approximate wrist/elbow world offsets for interactive hit-zones & cloth picking
     const [elWorldLX, elWorldLY] = transformArmL(skelPivots.elbowL[0], skelPivots.elbowL[1]);
     const [elWorldRX, elWorldRY] = transformArmR(skelPivots.elbowR[0], skelPivots.elbowR[1]);
 
-    // 4. Continuous 2-Bone Contrapposto Leg, Stocking & Boot Point Transform
-    const transformLegPoint = (wx, wy) => {
-      const hipBell = Math.sin(clamp((wy - 860) / 1360, 0, 1) * Math.PI);
-      const ankleT = smoothstep(980, 2180, wy);
-      const kneeBendX = Math.sin(clamp((wy - 980) / 1120, 0, 1) * Math.PI) * (legShiftPx * 0.28);
-      const dx =
-        bodyYawX * (1 - ankleT) * 0.55 +
-        hipSwayPx * (0.42 + 0.58 * hipBell) * (1 - ankleT * 0.78) +
-        legShiftPx * ankleT +
-        kneeBendX;
-      const dy = (breathY + bodyPitchY) * 0.38 * (1 - ankleT);
-      return [wx + dx, wy + dy];
+    // 4. Independent 2-Leg Contrapposto + Walking Stride + Jump Transform (`legL` & `legR`)
+    const makeLegPointTransform = (isLeftLeg) => {
+      const stride = isLeftLeg ? walkStrideL : walkStrideR;
+      const hipPivotX = isLeftLeg ? 824.0 : 676.0;
+      return (wx, wy) => {
+        const hipBell = Math.sin(clamp((wy - 860) / 1360, 0, 1) * Math.PI);
+        const ankleT = smoothstep(980, 2180, wy);
+        const kneeT = smoothstep(1020, 1580, wy);
+        const kneeBendX = Math.sin(clamp((wy - 980) / 1120, 0, 1) * Math.PI) * (legShiftPx * 0.28);
+
+        // Walking stride: lifted knee foreshortens leg slightly upward + subtle perspective width scale
+        const stepLiftY = -Math.max(0, stride) * 34.0 * kneeT - (stride < 0 ? stride * 8.0 * ankleT : 0);
+        const stepDepthScale = 1.0 + stride * 0.032 * kneeT;
+        const stepSwingX = stride * (isLeftLeg ? 7.5 : -7.5) * ankleT;
+
+        const scaledWx = hipPivotX + (wx - hipPivotX) * stepDepthScale;
+        const dx =
+          bodyYawX * (1 - ankleT) * 0.55 +
+          hipSwayPx * (0.42 + 0.58 * hipBell) * (1 - ankleT * 0.78) +
+          legShiftPx * ankleT +
+          kneeBendX +
+          stepSwingX;
+        const dy = (breathY + bodyPitchY) * 0.38 * (1 - ankleT) + locoBodyBobY * 0.62 + stepLiftY;
+        return [scaledWx + dx, wy + dy];
+      };
     };
+
+    const transformLegL = makeLegPointTransform(true);
+    const transformLegR = makeLegPointTransform(false);
+    const transformLegPoint = (wx, wy) => (wx >= 750 ? transformLegL(wx, wy) : transformLegR(wx, wy));
 
     // 5. Skirt / Shorts Sway + Contrapposto Field
     const transformSkirtPoint = (wx, wy) => {
@@ -2462,6 +2824,103 @@ async function init() {
       ctx.globalAlpha = 0.82;
       ctx.drawImage(redGlow.img, redGlow.x, redGlow.y, redGlow.w, redGlow.h);
       ctx.restore();
+    }
+
+    // =======================================================================
+    // 4K Anime 360° Multi-Angle Turnaround Render Path (`3/4`, `Слева`, `Справа`, `Сзади`, `Сверху`, `Снизу`)
+    // =======================================================================
+    if (activeAngle3D !== "front" && activeEngineMode !== "psd2d") {
+      const isBaseAnatomy =
+        activeEngineMode === "anatomy" || (eq.top === "none" && eq.bottom === "none");
+      let viewKey = activeAngle3D;
+      let flipHoriz = false;
+      if (activeAngle3D === "left") {
+        viewKey = isBaseAnatomy ? "anatomy_side" : "side";
+      } else if (activeAngle3D === "right") {
+        viewKey = isBaseAnatomy ? "anatomy_side" : "side";
+        flipHoriz = true;
+      } else if (activeAngle3D === "three_quarter") {
+        viewKey = isBaseAnatomy ? "anatomy_three_quarter" : "three_quarter";
+      } else if (activeAngle3D === "back") {
+        viewKey = isBaseAnatomy ? "anatomy_back" : "back";
+      }
+
+      const tv =
+        wardrobeAssets.turnaroundViews?.[viewKey] ||
+        wardrobeAssets.turnaroundViews?.[activeAngle3D] ||
+        wardrobeAssets.turnaroundViews?.three_quarter;
+
+      if (tv?.img) {
+        ctx.save();
+        if (flipHoriz) {
+          ctx.translate(750, 0);
+          ctx.scale(-1, 1);
+          ctx.translate(-750, 0);
+        }
+        const mirrorSign = flipHoriz ? -1 : 1;
+        drawSkinnedMesh(
+          ctx,
+          tv.img,
+          tv.x,
+          tv.y,
+          tv.w,
+          tv.h,
+          12,
+          20,
+          (wx, wy) => {
+            const vNorm = clamp((wy - tv.y) / Math.max(1, tv.h), 0, 1);
+            const headW = 1 - smoothstep(0.0, 0.22, vNorm);
+            const bustW = Math.exp(-(((vNorm - 0.255) / 0.065) ** 2));
+            const hipW = Math.exp(-(((vNorm - 0.44) / 0.14) ** 2));
+            const hemW = smoothstep(0.36, 0.62, vNorm) * (1 - smoothstep(0.62, 0.85, vNorm));
+            const footAnchor = smoothstep(0.68, 0.98, vNorm);
+
+            const ribScale = 1 + breathVal * 0.015 * bustW;
+            let nx = 750 + (wx - 750) * ribScale;
+            let ny = wy;
+
+            nx +=
+              mirrorSign *
+              (headYawX * 0.85 * headW +
+                bodyYawX * (1 - footAnchor * 0.75) +
+                hipSwayPx * hipW * 0.88 +
+                bustDispX * 0.65 * bustW +
+                (skirtSwayPx + breeze * 1.15) * hemW +
+                walkStrideL * 6.5 * footAnchor * (wx >= 750 ? 1 : -1));
+            ny +=
+              headPitchY * 0.75 * headW +
+              (breathY + bodyPitchY) * (1 - footAnchor * 0.78) +
+              bustDispY * 0.72 * bustW +
+              locoBodyBobY * 0.75 -
+              Math.max(0, wx >= 750 ? walkStrideL : walkStrideR) * 24.0 * footAnchor;
+            return [nx, ny];
+          },
+          seamOpaquePx,
+        );
+        ctx.restore();
+      }
+
+      // Floating crimson butterflies & ambient particles in front of turnaround views too!
+      for (const fxId of ["Effect_Particles", "Effect_Butterflies"]) {
+        const fx = layerById.get(fxId);
+        if (fx?.visible && eq.effects !== "none") {
+          ctx.save();
+          ctx.globalAlpha = activeEngineMode === "skeleton" ? 0.35 : 0.92;
+          const fxBobX = Math.sin(now * 0.0014 + (fxId === "Effect_Butterflies" ? 1.2 : 0)) * 8.5;
+          const fxBobY = Math.cos(now * 0.0019) * 6.5;
+          ctx.drawImage(fx.img, fx.x + fxBobX, fx.y + fxBobY, fx.w, fx.h);
+          ctx.restore();
+        }
+      }
+
+      if (activeEngineMode === "skeleton") {
+        ctx.globalAlpha = 1.0;
+        draw59BoneSkeletonOverlay(ctx, activeAngle3D, turntableYawDeg);
+      }
+
+      ctx.restore();
+      requestAnimationFrame(renderFrame);
+      return;
     }
 
     // 2. Back Hair (`short_bob.bobBack` OR flowing `01_BackHair` triangle meshes)
@@ -2931,6 +3390,11 @@ async function init() {
           seamOpaquePx,
         );
       }
+    }
+
+    if (activeEngineMode === "skeleton") {
+      ctx.globalAlpha = 1.0;
+      draw59BoneSkeletonOverlay(ctx, activeAngle3D, turntableYawDeg);
     }
 
     ctx.restore();

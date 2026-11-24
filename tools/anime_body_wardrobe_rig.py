@@ -680,12 +680,17 @@ def build_all_wardrobe_items(
         & (yy_cs <= 532)
         & (xx_cs >= 390)
         & (xx_cs <= 605)
+        & (~((csrf.min(axis=2) > 224) & (yy_cs >= 492) & (np.abs(xx_cs - BPM_CX) <= 16)))
         & (~((csrf.max(axis=2) < 68) & ((xx_cs < 402) | (xx_cs > 593) | ((yy_cs >= 506) & (np.abs(xx_cs - BPM_CX) < 8)))))
     )
-    # Close any 3-4px vertical source gap at the center denim crotch seam (`y=484..505`)
-    crotch_gap = (yy_cs >= 482) & (yy_cs <= 505) & (np.abs(xx_cs - BPM_CX) <= 7) & (~is_denim)
-    cs_dn = _inpaint_masked_rgba(cs_rgba, crotch_gap, sigma=5.0)
-    is_denim_closed = is_denim | (crotch_gap & (yy_cs <= 502))
+    # Zero out any pure-white studio background pixels under the crotch before inpainting seam!
+    crotch_white_bg = (csrf.min(axis=2) > 218) & ((csrf.max(axis=2) - csrf.min(axis=2)) < 14) & (yy_cs >= 488) & (np.abs(xx_cs - BPM_CX) <= 18)
+    cs_rgba_clean_crotch = cs_rgba.copy()
+    cs_rgba_clean_crotch[crotch_white_bg, 3] = 0
+    is_denim = is_denim & (~crotch_white_bg)
+    crotch_gap = (yy_cs >= 482) & (yy_cs <= 492) & (np.abs(xx_cs - BPM_CX) <= 5) & (~is_denim)
+    cs_dn = _inpaint_masked_rgba(cs_rgba_clean_crotch, crotch_gap, sigma=5.0)
+    is_denim_closed = is_denim | crotch_gap
     cs_dn[:, :, 3] = np.round(
         np.where(is_denim_closed, 255.0, 0.0)
         * ndimage.gaussian_filter(is_denim_closed.astype(np.float32), sigma=0.70)
@@ -725,12 +730,27 @@ def build_all_wardrobe_items(
     wy1, wx1 = min(MASTER_H, sk_oy + socks_pl.shape[0]), min(MASTER_W, sk_ox + socks_pl.shape[1])
     foot_sil = np.zeros(socks_pl.shape[:2], dtype=bool)
     foot_sil[wy0 - sk_oy : wy1 - sk_oy, wx0 - sk_ox : wx1 - sk_ox] = body_alpha_master[wy0:wy1, wx0:wx1]
-    sock_foot_fill = (ym_sk_f >= 4120) & (ym_sk_f <= 4740) & foot_sil & (socks_pl[:, :, 3] < 220)
-    rib = 5.5 * (0.5 + 0.5 * np.sin((xm_sk_f - DST_CX) * 0.30))
-    socks_pl[sock_foot_fill, 0] = np.round(244.0 - rib[sock_foot_fill]).astype(np.uint8)
-    socks_pl[sock_foot_fill, 1] = np.round(241.0 - rib[sock_foot_fill]).astype(np.uint8)
-    socks_pl[sock_foot_fill, 2] = np.round(245.0 - rib[sock_foot_fill] * 0.8).astype(np.uint8)
-    socks_pl[sock_foot_fill, 3] = 255
+    # Replace lower foot region (`ym >= 4260`, where Mary-Jane strap/sole lived) with clean shaded ribbed knit sock!
+    r0_foot = max(0, 4260 - sk_oy)
+    if r0_foot < socks_pl.shape[0]:
+        sub_sil = foot_sil[r0_foot:]
+        ym_sub = (np.arange(r0_foot, socks_pl.shape[0], dtype=np.float32) + sk_oy)[:, None]
+        xm_sub = (np.arange(socks_pl.shape[1], dtype=np.float32) + sk_ox)[None, :]
+        sock_foot_zone = (ym_sub <= 4745.0) & sub_sil
+        rib = 5.0 * (0.5 + 0.5 * np.sin((xm_sub - DST_CX) * 0.28))
+        toe_shade = 16.0 * np.clip((ym_sub - 4580.0) / 155.0, 0.0, 1.0)
+        edge_band = sub_sil & (~ndimage.binary_erosion(sub_sil, iterations=3))
+        sub_pl = socks_pl[r0_foot:]
+        r_arr = np.round(244.0 - rib - toe_shade).astype(np.uint8)
+        g_arr = np.round(240.0 - rib - toe_shade * 1.05).astype(np.uint8)
+        b_arr = np.round(245.0 - rib * 0.8 - toe_shade * 0.85).astype(np.uint8)
+        sub_pl[sock_foot_zone, 0] = r_arr[sock_foot_zone]
+        sub_pl[sock_foot_zone, 1] = g_arr[sock_foot_zone]
+        sub_pl[sock_foot_zone, 2] = b_arr[sock_foot_zone]
+        sub_pl[sock_foot_zone, 3] = 255
+        sub_pl[edge_band, :3] = [118, 104, 114]
+        sub_pl[edge_band, 3] = 255
+        sub_pl[~sub_sil, 3] = 0
     # Clip socks strictly to `body_alpha_master` (dilated by 1px) so zero skin peeks and zero fringe overhangs!
     body_sock_clip = ndimage.binary_dilation(body_alpha_master, iterations=1)
     socks_pl[wy0 - sk_oy : wy1 - sk_oy, wx0 - sk_ox : wx1 - sk_ox, 3] = np.where(
@@ -818,9 +838,9 @@ def build_all_wardrobe_items(
     ch_min = chrf.min(axis=2)
     ch_max = chrf.max(axis=2)
 
-    # Curved inner-thigh shorts hem so zero rectangular notch appears between thighs!
+    # Curved inner-thigh shorts hem (`y = 507` at center, strictly BELOW panties bottom `y = 500` so ZERO crotch gap!)
     sh_dx = np.abs(xx_ch - BPM_CX)
-    sh_inner_arch_y = 484.0 + 38.0 * np.clip((sh_dx - 5.0) / 22.0, 0.0, 1.0) ** 1.4
+    sh_inner_arch_y = 507.0 + 16.0 * np.clip((sh_dx - 4.0) / 24.0, 0.0, 1.0) ** 1.35
     is_grey_shorts_core = (
         (ch_rgba[:, :, 3] > 60)
         & (yy_ch >= 370)
@@ -828,24 +848,41 @@ def build_all_wardrobe_items(
         & (xx_ch >= 404)
         & (xx_ch <= 591)
         & (ch_min >= 92)
-        & (ch_max <= 225)
+        & (ch_max <= 220)
         & ((ch_max - ch_min) <= 22)
     )
     lbl_sh, _ = ndimage.label(ndimage.binary_closing(is_grey_shorts_core, iterations=2))
-    # Keep connected components seeded on left & right shorts panels `(450, 445)` and `(450, 550)`
     sh_labels = {int(lbl_sh[450, 445]), int(lbl_sh[450, 550])} - {0}
     shorts_clean_mask = np.isin(lbl_sh, list(sh_labels))
-    # Include the clean 2px dark outline of the grey shorts ONLY where adjacent to `shorts_clean_mask` and inside body hips!
+    # Seal center crotch inseam (`y = 468..507, |dx| <= 26`) so panties NEVER peek through the crotch!
+    crotch_seal_zone = (yy_ch >= 468) & (yy_ch <= sh_inner_arch_y) & (sh_dx <= 26.0) & bsl_fg_src
+    shorts_sealed = shorts_clean_mask | crotch_seal_zone
+    # Include clean dark outline ONLY where not bright white background (`ch_min <= 222`)!
     shorts_with_outline = (
-        ndimage.binary_dilation(shorts_clean_mask, iterations=2)
+        ndimage.binary_dilation(shorts_sealed, iterations=2)
         & (ch_rgba[:, :, 3] > 40)
+        & (ch_min <= 222)
         & bsl_fg_src
-        & (yy_ch <= (sh_inner_arch_y + 2.0))
-    )
+        & (yy_ch <= (sh_inner_arch_y + 1.5))
+    ) | crotch_seal_zone
+    # Keep strictly the single main connected shorts component so zero stray edge dashes survive!
+    lbl_sw, num_sw = ndimage.label(shorts_with_outline)
+    if num_sw > 1:
+        main_sw = int(lbl_sw[450, int(BPM_CX)])
+        if main_sw > 0:
+            shorts_with_outline = lbl_sw == main_sw
     lsh_rgba = ch_rgba.copy()
+    need_crotch_fill = crotch_seal_zone & (~shorts_clean_mask)
+    seam_shade = np.where(sh_dx <= 1.2, 128.0, 168.0 - 16.0 * np.clip((yy_ch - 486.0) / 20.0, 0.0, 1.0))
+    hem_line = crotch_seal_zone & (yy_ch >= (sh_inner_arch_y - 1.8))
+    lsh_rgba[need_crotch_fill, 0] = np.round(seam_shade[need_crotch_fill]).astype(np.uint8)
+    lsh_rgba[need_crotch_fill, 1] = np.round(seam_shade[need_crotch_fill]).astype(np.uint8)
+    lsh_rgba[need_crotch_fill, 2] = np.round(seam_shade[need_crotch_fill] + 4.0).astype(np.uint8)
+    lsh_rgba[need_crotch_fill, 3] = 255
+    lsh_rgba[hem_line, :3] = [74, 72, 78]
     lsh_rgba[:, :, 3] = np.round(
-        lsh_rgba[:, :, 3].astype(np.float32)
-        * ndimage.gaussian_filter(shorts_with_outline.astype(np.float32), sigma=0.7)
+        np.where(shorts_with_outline, 255.0, 0.0)
+        * ndimage.gaussian_filter(shorts_with_outline.astype(np.float32), sigma=0.65)
     ).astype(np.uint8)
     lsh_pl, ls_ox, ls_oy = place_to_master(lsh_rgba, src_cx=BPM_CX, src_top_y=BPM_TOP_Y, sx=BPM_SCALE * 1.045, sy=BPM_SCALE)
     lounge_shorts = {
@@ -1048,23 +1085,23 @@ def build_all_wardrobe_items(
     oversized_cardigan = {
         "lapelL": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(DST_CX, cdy(245)), (cdx(640), cdy(245)), (cdx(595), cdy(1185)), (DST_CX, cdy(1185))],
-            feather=2.2,
+            [(DST_CX, cdy(245)), (cdx(598), cdy(245)), (cdx(646), cdy(1185)), (DST_CX, cdy(1185))],
+            feather=2.0,
         ),
         "lapelR": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(210), cdy(245)), (DST_CX, cdy(245)), (DST_CX, cdy(1185)), (cdx(255), cdy(1185))],
-            feather=2.2,
+            [(cdx(252), cdy(245)), (DST_CX, cdy(245)), (DST_CX, cdy(1185)), (cdx(204), cdy(1185))],
+            feather=2.0,
         ),
         "armL": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(555), cdy(275)), (cdx(805), cdy(275)), (cdx(805), cdy(1080)), (cdx(590), cdy(1080))],
-            feather=2.2,
+            [(cdx(580), cdy(275)), (cdx(808), cdy(275)), (cdx(808), cdy(1025)), (cdx(630), cdy(1025))],
+            feather=2.0,
         ),
         "armR": cut_master_poly(
             cd_pl, cd_ox, cd_oy,
-            [(cdx(45), cdy(275)), (cdx(295), cdy(275)), (cdx(260), cdy(1080)), (cdx(45), cdy(1080))],
-            feather=2.2,
+            [(cdx(42), cdy(275)), (cdx(270), cdy(275)), (cdx(220), cdy(1025)), (cdx(42), cdy(1025))],
+            feather=2.0,
         ),
     }
 
@@ -1239,11 +1276,111 @@ def export_wardrobe_web_bundle(
     }
     bust_meta = save_part("body_bust.png", bust_sub)
 
+    # Export clean 4K Anime Multi-Angle Turnaround Views (`3/4`, `Side`, `Back`, `Top`, `Bottom` + `Anatomy`)
+    tdir = assets_dir / "turnaround"
+    tdir.mkdir(parents=True, exist_ok=True)
+    for old_tf in tdir.glob("*.png"):
+        old_tf.unlink()
+
+    turnaround_sources = {
+        "three_quarter": ("turnaround_three_quarter.png", 2245.0, 122.0),
+        "side": ("turnaround_side.png", 2245.0, 122.0),
+        "back": ("turnaround_back.png", 2245.0, 122.0),
+        "top": ("turnaround_top.png", 2140.0, 165.0),
+        "bottom": ("turnaround_bottom.png", 2270.0, 118.0),
+        "anatomy_three_quarter": ("anatomy_three_quarter.png", 2245.0, 122.0),
+        "anatomy_side": ("anatomy_side.png", 2245.0, 122.0),
+        "anatomy_back": ("anatomy_back.png", 2245.0, 122.0),
+    }
+    plates_dir = Path(__file__).resolve().parents[1] / "artwork/source/plates"
+    turnaround_meta: dict[str, dict[str, Any]] = {}
+    for view_key, (src_fname, target_logical_h, target_top_y) in turnaround_sources.items():
+        src_path = plates_dir / src_fname
+        if not src_path.exists():
+            continue
+        rgba = extract_clean_studio_plate(src_path, min_bg_area=14)
+        tr_rgb = rgba[:, :, :3].astype(np.float32)
+        tr_min = tr_rgb.min(axis=2)
+        tr_max = tr_rgb.max(axis=2)
+        tr_chroma = tr_max - tr_min
+        yy_tr = np.arange(rgba.shape[0])[:, None]
+
+        # 1) On clothed long-hair turnarounds ONLY (never `anatomy_*`), clear true enclosed neutral-white
+        # studio pockets (`area >= 24 px`) trapped between dark hair locks, NEVER touching 1..6px skin highlights!
+        if not view_key.startswith("anatomy_"):
+            cand_white = (
+                (rgba[:, :, 3] > 0)
+                & (yy_tr > int(rgba.shape[0] * 0.14))
+                & (tr_min >= 245.0)
+                & (tr_chroma <= 6.5)
+            )
+            lbl_w, num_w = ndimage.label(cand_white)
+            if num_w > 0:
+                cnt_w = np.bincount(lbl_w.ravel())
+                cnt_w[0] = 0
+                trapped_hair_white = cnt_w[lbl_w] >= 24
+                if np.any(trapped_hair_white):
+                    soft_clear = 1.0 - np.clip(
+                        ndimage.gaussian_filter(
+                            ndimage.binary_dilation(trapped_hair_white, iterations=1).astype(np.float32), sigma=0.85
+                        )
+                        * 1.4,
+                        0.0,
+                        1.0,
+                    )
+                    rgba[:, :, 3] = np.round(rgba[:, :, 3].astype(np.float32) * soft_clear).astype(np.uint8)
+                    rim_z = (
+                        ndimage.binary_dilation(trapped_hair_white, iterations=2)
+                        & (~trapped_hair_white)
+                        & (tr_min > 170.0)
+                    )
+                    rgba[rim_z, :3] = (rgba[rim_z, :3].astype(np.float32) * 0.30).astype(np.uint8)
+
+        # 2) Defringe neutral white/gray anti-aliased studio halo within 3px of transparent silhouette boundary!
+        # Warm skin has `R - B >= 16`, crimson hair/glow has `R - G >= 18`, whereas studio halo has `chroma <= 13`!
+        near_bg = ndimage.binary_dilation(rgba[:, :, 3] < 24, iterations=3) & (rgba[:, :, 3] > 0)
+        neutral_halo_rim = near_bg & (tr_min >= 188.0) & (tr_chroma <= 13.5)
+        if np.any(neutral_halo_rim):
+            halo_fade = 1.0 - np.clip(
+                ndimage.gaussian_filter(neutral_halo_rim.astype(np.float32), sigma=0.7) * 1.65,
+                0.0,
+                1.0,
+            )
+            rgba[:, :, 3] = np.round(rgba[:, :, 3].astype(np.float32) * halo_fade).astype(np.uint8)
+            rgba[neutral_halo_rim, :3] = [28, 18, 28]
+        ys_fg, xs_fg = np.where(rgba[:, :, 3] > 20)
+        if ys_fg.size == 0:
+            continue
+        y0, y1 = int(ys_fg.min()), int(ys_fg.max()) + 1
+        x0, x1 = int(xs_fg.min()), int(xs_fg.max()) + 1
+        cropped = Image.fromarray(rgba[y0:y1, x0:x1], "RGBA")
+        # Scale to sharp HiDPI (up to 1650px tall PNG for instant loading + razor-sharp 4K anime lineart)
+        logical_s = target_logical_h / max(1.0, float(cropped.height))
+        logical_w = cropped.width * logical_s
+        logical_x = 750.0 - logical_w * 0.5
+        tex_h = min(1680, max(900, int(round(target_logical_h * 0.72))))
+        tex_w = max(2, int(round(cropped.width * (tex_h / max(1.0, float(cropped.height))))))
+        out_im = resize_premult(cropped, tex_w, tex_h)
+        out_fname = f"{view_key}.png"
+        out_im.save(tdir / out_fname, format="PNG", optimize=True)
+        turnaround_meta[view_key] = {
+            "file": f"turnaround/{out_fname}",
+            "x": round(logical_x, 2),
+            "y": round(target_top_y, 2),
+            "w": round(logical_w, 2),
+            "h": round(target_logical_h, 2),
+            "texW": tex_w,
+            "texH": tex_h,
+        }
+        del rgba, cropped, out_im
+        import gc; gc.collect()
+
     manifest = {
         "schemaVersion": 2,
         "logicalScale": scale,
         "softBodyBust": bust_meta,
         "seamlessBody": seamless_meta,
+        "turnaroundViews": turnaround_meta,
         "skeletonPivots": {
             "neck": [750.0, 465.0],
             "shoulderL": [886.0, 520.0],
