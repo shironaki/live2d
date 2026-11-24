@@ -514,7 +514,76 @@ details.group-node summary {
   z-index: 10;
 }
 
+.character-3d-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+}
+
+.character-3d-host[hidden],
+#rig-canvas[hidden] {
+  display: none !important;
+}
+
+.webgl-character-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+.webgl-character-canvas:active {
+  cursor: grabbing;
+}
+
+.floating-angle-bar {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: rgba(14, 9, 22, 0.78);
+  border: 1px solid rgba(235, 72, 125, 0.28);
+  backdrop-filter: blur(8px);
+  z-index: 12;
+  max-width: 96%;
+}
+
+.angle-pill {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.angle-pill:hover {
+  border-color: var(--accent-glow);
+  color: #fff;
+}
+
+.angle-pill.active {
+  background: var(--accent);
+  border-color: var(--accent-glow);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(232, 62, 118, 0.45);
+}
+
 html.widget-mode .stage-hint,
+html.widget-mode .floating-angle-bar,
 html.widget-mode .reaction-toast {
   display: none !important;
 }

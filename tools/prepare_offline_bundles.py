@@ -60,9 +60,11 @@ def stage_android_assets(repo_root: Path = ROOT, target_dir: Path | None = None)
         shutil.rmtree(dest)
     (dest / "preview").mkdir(parents=True, exist_ok=True)
 
-    # Copy preview static shell + 92 layer PNGs + model_bundle.json + runtime-core ES modules
+    # Copy preview static shell + 3D 360° engine + Three.js vendor + 92 layer PNGs + runtime-core
     for fname in ("index.html", "app.js", "styles.css"):
         shutil.copy2(repo_root / "preview" / fname, dest / "preview" / fname)
+    shutil.copytree(repo_root / "preview/character3d", dest / "preview/character3d")
+    shutil.copytree(repo_root / "preview/vendor", dest / "preview/vendor")
     shutil.copytree(repo_root / "preview/assets", dest / "preview/assets")
     shutil.copytree(repo_root / "runtime-core/src", dest / "runtime-core/src")
     shutil.copy2(repo_root / "artwork/source/ai_reference.jpg", dest / "fallback-portrait.jpg")

@@ -6,15 +6,16 @@ import {
   createLookAtController,
   createWardrobeController,
 } from "../runtime-core/src/index.js";
+import { Character3DViewport } from "./character3d/character-viewport.js";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
- * Dynamically fitted to any viewport width/height so Full Body, Portrait, and
- * Face Close-Up always frame Ai cleanly without clipping crown, hands, or boots.
+ * Dynamically fitted to any viewport width/height so Full Body (including raised waving hands!),
+ * Portrait, and Face Close-Up always frame Ai cleanly without clipping crown, hands, or boots.
  */
 const CAMERA_BOXES = {
-  full: { cx: 750, cy: 1235, boxW: 1020, boxH: 2320 },
-  portrait: { cx: 750, cy: 575, boxW: 720, boxH: 980 },
+  full: { cx: 750, cy: 1185, boxW: 1080, boxH: 2450 },
+  portrait: { cx: 750, cy: 565, boxW: 740, boxH: 1010 },
   face: { cx: 750, cy: 382, boxW: 455, boxH: 560 },
 };
 
@@ -335,11 +336,15 @@ async function init() {
   const reactionZoneEl = document.getElementById("reaction-zone");
   const reactionTextEl = document.getElementById("reaction-text");
   const canvas = document.getElementById("rig-canvas");
+  const char3dHost = document.getElementById("character-3d-host");
+  const floatingAngleBar = document.getElementById("floating-angle-bar");
   const viewport = document.getElementById("viewport");
   const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  const ASSET_VER = "v=6.1";
+  const ASSET_VER = "v=7.0";
+  let activeEngineMode = "character"; // "character" | "skeleton" | "anatomy" | "psd2d"
+  let viewport3d = null;
   let rigBundle;
   let modelBundle;
   let wardrobeManifest;
@@ -462,6 +467,9 @@ async function init() {
       canvas.width = targetW;
       canvas.height = targetH;
     }
+    if (viewport3d) {
+      viewport3d.resize();
+    }
   }
   syncCanvasResolution();
   const resizeObs = new ResizeObserver(() => syncCanvasResolution());
@@ -536,6 +544,9 @@ async function init() {
   function setPose(poseId, { temporaryMs = 0 } = {}) {
     if (!poseById.has(poseId)) return activePoseId;
     activePoseId = poseId;
+    if (viewport3d) {
+      viewport3d.char.motion.setPose(poseId);
+    }
     for (const b of document.querySelectorAll("#pose-chips button[data-pose]")) {
       b.classList.toggle("active", b.dataset.pose === poseId);
     }
@@ -772,6 +783,169 @@ async function init() {
   }
 
   // =========================================================================
+  // 3D 360° Living Character + 59-Bone Skeleton + Conforming 3D Wardrobe Engine
+  // =========================================================================
+  const ZONE_TO_CANONICAL_TAP = {
+    head: [750, 290],
+    bust: [750, 625],
+    shoulder: [875, 520],
+    hand: [465, 985],
+    torso: [750, 760],
+    legs: [750, 1380],
+  };
+
+  let lastTearReactionAt = 0;
+  if (char3dHost) {
+    try {
+      viewport3d = new Character3DViewport(char3dHost, {
+        onHoverGaze: (gx, gy) => {
+          if (pointerTracking && activeEngineMode !== "psd2d") {
+            lookAt.setTargetFromCanvasPoint(750 + gx * 260, 324 - gy * 220, 750, 324);
+          }
+        },
+        onTapZone: (zone) => {
+          const [zx, zy] = ZONE_TO_CANONICAL_TAP[zone] || [750, 625];
+          interaction.handleTap(zx, zy);
+          playVoiceCue(zone === "head" ? "curious" : zone === "bust" ? "gasp" : "greeting");
+        },
+        onClothTear: (res) => {
+          const pct = Math.min(100, Math.round((res?.damage || 0) * 100));
+          tensionBadge.textContent = `Разрыв 3D: ${pct}%`;
+          tensionBadge.classList.toggle("high", pct >= 25);
+          const nowMs = performance.now();
+          if (nowMs - lastTearReactionAt > 950) {
+            lastTearReactionAt = nowMs;
+            interaction.notifyClothTear(res?.slot || "top");
+            playVoiceCue("gasp");
+          }
+        },
+      });
+      viewport3d.syncWardrobe(wardrobe.getState().equipped);
+      viewport3d.char.motion.setPose(activePoseId);
+    } catch (err3d) {
+      console.warn("WebGL 3D fallback to 2D PSD mode:", err3d);
+      activeEngineMode = "psd2d";
+      char3dHost.hidden = true;
+      canvas.hidden = false;
+      if (floatingAngleBar) floatingAngleBar.hidden = true;
+    }
+  }
+
+  function applyEngineMode(mode) {
+    if (!viewport3d && mode !== "psd2d") mode = "psd2d";
+    activeEngineMode = mode;
+    for (const b of document.querySelectorAll("#engine-mode-chips button[data-emode]")) {
+      b.classList.toggle("active", b.dataset.emode === mode);
+    }
+    const quickSkelBtn = document.getElementById("btn-quick-skeleton");
+    if (quickSkelBtn) {
+      quickSkelBtn.classList.toggle("active", mode === "skeleton");
+    }
+    const cam3dContainer = document.getElementById("camera-3d-chips");
+    const cam2dContainer = document.getElementById("camera-chips");
+    if (mode === "psd2d") {
+      if (char3dHost) char3dHost.hidden = true;
+      canvas.hidden = false;
+      if (floatingAngleBar) floatingAngleBar.hidden = true;
+      if (cam3dContainer) cam3dContainer.hidden = true;
+      if (cam2dContainer) cam2dContainer.hidden = false;
+      hudStatus.textContent = "v7.0 · 2D Инспектор 92 слоёв PSD · 31 параметр";
+    } else {
+      if (char3dHost) char3dHost.hidden = false;
+      canvas.hidden = true;
+      if (floatingAngleBar) floatingAngleBar.hidden = false;
+      if (cam3dContainer) cam3dContainer.hidden = false;
+      if (cam2dContainer) cam2dContainer.hidden = true;
+      viewport3d.setViewMode(mode);
+      viewport3d.resize();
+      const modeLabels = {
+        character: "3D 360° Живой персонаж · 59 костей · Прилегающий 3D-гардероб",
+        skeleton: "🦴 Скелетная копия X-Ray (59 костей, запястья, 20 фаланг пальцев, физика)",
+        anatomy: "🏛️ Скульптурная 3D-анатомия · Обзор 360° со всех сторон",
+      };
+      hudStatus.textContent = `v7.0 · ${modeLabels[mode] || modeLabels.character}`;
+    }
+  }
+
+  function sync3DCameraUI(presetKey) {
+    const isTurntable = viewport3d?.turntable || false;
+    for (const b of document.querySelectorAll("#camera-3d-chips button[data-cam3d]")) {
+      if (b.dataset.cam3d === "turntable") {
+        b.classList.toggle("active", isTurntable);
+      } else if (presetKey) {
+        b.classList.toggle("active", b.dataset.cam3d === presetKey);
+      }
+    }
+    for (const b of document.querySelectorAll("#floating-angle-bar button[data-qcam]")) {
+      if (b.dataset.qcam === "turntable") {
+        b.classList.toggle("active", isTurntable);
+      } else if (b.dataset.qcam === "skeleton_toggle") {
+        b.classList.toggle("active", activeEngineMode === "skeleton");
+      } else if (presetKey) {
+        b.classList.toggle("active", b.dataset.qcam === presetKey);
+      }
+    }
+  }
+
+  function select3DCamera(camKey) {
+    if (!viewport3d) return;
+    if (activeEngineMode === "psd2d") {
+      applyEngineMode("character");
+    }
+    if (camKey === "turntable") {
+      const next = !viewport3d.turntable;
+      viewport3d.setTurntable(next);
+      sync3DCameraUI(null);
+      return;
+    }
+    if (camKey === "skeleton_toggle") {
+      applyEngineMode(activeEngineMode === "skeleton" ? "character" : "skeleton");
+      return;
+    }
+    viewport3d.setCameraPreset(camKey);
+    sync3DCameraUI(camKey);
+  }
+
+  document.getElementById("engine-mode-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-emode]");
+    if (!btn) return;
+    applyEngineMode(btn.dataset.emode);
+  });
+
+  document.getElementById("camera-3d-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-cam3d]");
+    if (!btn) return;
+    select3DCamera(btn.dataset.cam3d);
+  });
+
+  floatingAngleBar?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-qcam]");
+    if (!btn) return;
+    select3DCamera(btn.dataset.qcam);
+  });
+
+  document.getElementById("locomotion-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-loco]");
+    if (!btn || !viewport3d) return;
+    const loco = btn.dataset.loco;
+    for (const b of e.currentTarget.querySelectorAll("button")) {
+      b.classList.toggle("active", b === btn);
+    }
+    viewport3d.char.motion.playAction3D(loco);
+    if (loco === "greeting") playVoiceCue("greeting");
+    else if (loco === "jump" || loco === "spin_dance") playVoiceCue("laugh");
+  });
+
+  document.getElementById("hand-gesture-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-hgest]");
+    if (!btn || !viewport3d) return;
+    for (const b of e.currentTarget.querySelectorAll("button")) {
+      b.classList.toggle("active", b === btn);
+    }
+    viewport3d.char.motion.setHandGesture(btn.dataset.hgest);
+  });
+
+  // =========================================================================
   // Studio Controls: Camera, Background, Tool Mode, Wardrobe, Poses, Motions
   // =========================================================================
   let activeToolMode = "interact"; // "interact" | "cloth"
@@ -810,17 +984,23 @@ async function init() {
     btn.classList.add("active");
     activeToolMode = btn.dataset.tool;
     canvas.style.cursor = activeToolMode === "cloth" ? "grab" : "crosshair";
+    if (viewport3d) {
+      viewport3d.setInteractionTool(activeToolMode === "cloth" ? "tear" : "touch");
+    }
     showReactionToast(
-      activeToolMode === "cloth" ? "Физика ткани" : "Живые реакции",
+      activeToolMode === "cloth" ? "3D Физика ткани" : "Вращение 360° и касания",
       activeToolMode === "cloth"
-        ? "Зажмите любую точку на одежде и тяните — ткань локально натянется и реалистично надорвётся по шву!"
-        : "Нажимайте на зоны тела, гладьте по голове или задержите взгляд на Ай",
+        ? "Зажмите ЛКМ на любой 3D-одежде и ведите — ткань натянется в 3D и надорвётся с изгибом краёв!"
+        : "Вращайте камеру 360° мышью со всех сторон или нажимайте на зоны тела Ай",
     );
   });
 
   document.getElementById("btn-repair-cloth").addEventListener("click", () => {
     clothPhysics.repairAll();
-    tensionBadge.textContent = "Натяжение: 0%";
+    if (viewport3d) {
+      viewport3d.char.wardrobe.repairAll();
+    }
+    tensionBadge.textContent = "Ткань: целая";
     tensionBadge.classList.remove("high");
     showReactionToast("Гардероб", "Фух… Вся одежда снова целая и аккуратная!");
     runtime.setExpression("smile", { fadeMs: 220 });
@@ -955,6 +1135,9 @@ async function init() {
       fShadow.visible = hs !== "open_forehead";
       if (layerCheckboxes.has("Face_Shadow")) layerCheckboxes.get("Face_Shadow").checked = fShadow.visible;
     }
+    if (viewport3d) {
+      viewport3d.syncWardrobe(state.equipped);
+    }
     syncClothSlotMeta();
   }
 
@@ -1047,8 +1230,10 @@ async function init() {
       btn.classList.add("active");
       if (kind === "loop") {
         runtime.setIdleMotion(id);
+        if (viewport3d) viewport3d.char.motion.playAction3D("idle");
       } else {
         runtime.playMotion(id, { restart: true });
+        if (viewport3d) viewport3d.char.motion.playAction3D(id);
         playVoiceCue(id);
         setTimeout(() => btn.classList.remove("active"), 2300);
       }
@@ -1229,6 +1414,7 @@ async function init() {
   viewport.addEventListener(
     "wheel",
     (e) => {
+      if (activeEngineMode !== "psd2d") return;
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.91;
       userZoom = clamp(userZoom * factor, 0.55, 4.5);
@@ -1442,9 +1628,12 @@ async function init() {
     triggerBlink() {
       runtime.triggerBlink();
     },
+    setEngineMode: (m) => applyEngineMode(m),
+    setCamera3D: (c) => select3DCamera(c),
+    viewport3d,
   };
 
-  hudStatus.textContent = `v6.0 · 2D Triangle Skinning · Модульный гардероб и причёски · 31 параметр`;
+  applyEngineMode(activeEngineMode);
 
   const [headPx, headPy] = rigBundle.pivots.head;
   const [bodyPx, bodyPy] = rigBundle.pivots.body;
@@ -2048,7 +2237,17 @@ async function init() {
     }
 
     // =======================================================================
-    // 2D Continuous Skeletal Point-Field Evaluators (ZERO Stair-Steps!)
+    // Primary 3D 360° WebGL Render Path (59-bone skeleton + 3D wardrobe + physics)
+    // =======================================================================
+    if (viewport3d && activeEngineMode !== "psd2d") {
+      frame._expression = status.expression || "neutral";
+      viewport3d.renderFrame(dtSec, frame);
+      requestAnimationFrame(renderFrame);
+      return;
+    }
+
+    // =======================================================================
+    // Secondary 2D 92-Layer PSD Inspector Path
     // =======================================================================
     const angleX = frame.ParamAngleX ?? 0;
     const angleY = frame.ParamAngleY ?? 0;

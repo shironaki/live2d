@@ -90,7 +90,7 @@ const server = createServer(async (req, res) => {
       const payload = JSON.stringify(buildModelBundle());
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
       });
       res.end(payload);
       return;
@@ -126,7 +126,7 @@ const server = createServer(async (req, res) => {
     const body = await readFile(filePath);
     res.writeHead(200, {
       "Content-Type": contentType,
-      "Cache-Control": "no-cache",
+      "Cache-Control": "no-store, no-cache, must-revalidate",
     });
     res.end(req.method === "HEAD" ? undefined : body);
   } catch (err) {

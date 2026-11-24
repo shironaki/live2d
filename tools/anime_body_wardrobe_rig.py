@@ -770,17 +770,7 @@ def build_all_wardrobe_items(
     silk_camisole = {
         "torso": cut_master_poly(
             cam_pl, cm_ox, cm_oy,
-            [(bpmx(414), bpmy(176)), (bpmx(581), bpmy(176)), (bpmx(572), bpmy(418)), (bpmx(423), bpmy(418))],
-            feather=1.2,
-        ),
-        "armL": cut_master_poly(
-            cam_pl, cm_ox, cm_oy,
-            [(bpmx(564), bpmy(210)), (bpmx(606), bpmy(210)), (bpmx(606), bpmy(272)), (bpmx(564), bpmy(272))],
-            feather=1.2,
-        ),
-        "armR": cut_master_poly(
-            cam_pl, cm_ox, cm_oy,
-            [(bpmx(389), bpmy(210)), (bpmx(431), bpmy(210)), (bpmx(431), bpmy(272)), (bpmx(389), bpmy(272))],
+            [(bpmx(424), bpmy(176)), (bpmx(571), bpmy(176)), (bpmx(572), bpmy(418)), (bpmx(423), bpmy(418))],
             feather=1.2,
         ),
     }
@@ -791,11 +781,11 @@ def build_all_wardrobe_items(
     psk_hair = (cerf.max(axis=2) < 58) & ((xx_ce < 404) | (xx_ce > 591))
     psk_rgba[psk_hair, 3] = 0
     psk_rgba[:, :, 3] = np.round(psk_rgba[:, :, 3].astype(np.float32) * psk_w).astype(np.uint8)
-    psk_pl, ps_ox, ps_oy = place_to_master(psk_rgba, src_cx=BPM_CX, src_top_y=BPM_TOP_Y, sx=BPM_SCALE)
+    psk_pl, ps_ox, ps_oy = place_to_master(psk_rgba, src_cx=BPM_CX, src_top_y=BPM_TOP_Y, sx=BPM_SCALE * 1.045, sy=BPM_SCALE)
     crimson_pencil_skirt = {
         "pelvis": cut_master_poly(
             psk_pl, ps_ox, ps_oy,
-            [(bpmx(396), bpmy(378)), (bpmx(599), bpmy(378)), (bpmx(599), bpmy(618)), (bpmx(396), bpmy(618))],
+            [(bpmx(390), bpmy(378)), (bpmx(605), bpmy(378)), (bpmx(605), bpmy(618)), (bpmx(390), bpmy(618))],
             feather=1.0,
         ),
     }
@@ -935,7 +925,8 @@ def build_all_wardrobe_items(
     }
 
     stk_only = lg_rgba.copy()
-    stk_keep = (~lg_skin) & (yy_lg >= 368) & (yy_lg <= 858)
+    # Start strictly at the sheer thigh-high stocking lace cuff (`yy_lg >= 452`) so zero skirt pleats remain!
+    stk_keep = (~lg_skin) & (yy_lg >= 452) & (yy_lg <= 858)
     stk_only[:, :, 3] = np.round(
         stk_only[:, :, 3].astype(np.float32) * ndimage.gaussian_filter(stk_keep.astype(np.float32), sigma=0.75)
     ).astype(np.uint8)
@@ -963,12 +954,12 @@ def build_all_wardrobe_items(
     sheer_stockings_garter = {
         "legL": cut_master_poly(
             stk_pl, stk_ox, stk_oy,
-            [(DST_CX, lgy(366)), (DST_CX + 168 * stk_sx, lgy(366)), (DST_CX + 168 * stk_sx, lgy(860)), (DST_CX, lgy(860))],
+            [(DST_CX, lgy(450)), (DST_CX + 168 * stk_sx, lgy(450)), (DST_CX + 168 * stk_sx, lgy(860)), (DST_CX, lgy(860))],
             feather=1.0,
         ),
         "legR": cut_master_poly(
             stk_pl, stk_ox, stk_oy,
-            [(DST_CX - 168 * stk_sx, lgy(366)), (DST_CX, lgy(366)), (DST_CX, lgy(860)), (DST_CX - 168 * stk_sx, lgy(860))],
+            [(DST_CX - 168 * stk_sx, lgy(450)), (DST_CX, lgy(450)), (DST_CX, lgy(860)), (DST_CX - 168 * stk_sx, lgy(860))],
             feather=1.0,
         ),
     }

@@ -252,30 +252,12 @@
       "silk_camisole": {
         "torso": {
           "file": "wardrobe/top_silk_camisole_torso.png",
-          "x": 577.0,
+          "x": 592.0,
           "y": 473.5,
-          "w": 346.0,
+          "w": 316.0,
           "h": 498.5,
-          "texW": 346,
+          "texW": 316,
           "texH": 498
-        },
-        "armL": {
-          "file": "wardrobe/top_silk_camisole_armL.png",
-          "x": 889.0,
-          "y": 586.0,
-          "w": 87.0,
-          "h": 80.5,
-          "texW": 87,
-          "texH": 80
-        },
-        "armR": {
-          "file": "wardrobe/top_silk_camisole_armR.png",
-          "x": 528.5,
-          "y": 588.5,
-          "w": 82.5,
-          "h": 78.0,
-          "texW": 82,
-          "texH": 78
         }
       },
       "cropped_hoodie": {
@@ -334,11 +316,11 @@
       "crimson_pencil_skirt": {
         "pelvis": {
           "file": "wardrobe/bottom_crimson_pencil_skirt_pelvis.png",
-          "x": 544.5,
+          "x": 535.5,
           "y": 906.0,
-          "w": 411.0,
+          "w": 429.5,
           "h": 488.0,
-          "texW": 411,
+          "texW": 430,
           "texH": 488
         }
       },
@@ -436,21 +418,21 @@
       "sheer_stockings_garter": {
         "legL": {
           "file": "wardrobe/legwear_sheer_stockings_garter_legL.png",
-          "x": 749.0,
-          "y": 1153.0,
-          "w": 208.5,
-          "h": 875.0,
-          "texW": 208,
-          "texH": 875
+          "x": 763.5,
+          "y": 1302.0,
+          "w": 173.5,
+          "h": 726.0,
+          "texW": 174,
+          "texH": 726
         },
         "legR": {
           "file": "wardrobe/legwear_sheer_stockings_garter_legR.png",
-          "x": 545.0,
-          "y": 1153.0,
-          "w": 206.5,
-          "h": 875.0,
-          "texW": 206,
-          "texH": 875
+          "x": 564.0,
+          "y": 1301.5,
+          "w": 175.0,
+          "h": 726.5,
+          "texW": 175,
+          "texH": 726
         }
       },
       "white_kneehighs": {
