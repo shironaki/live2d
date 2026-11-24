@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "nameRu": "Аи",
+  "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
+  "license": "CC0-1.0 (VRoid Base) + MIT (VRMA Motion Pack)",
+  "animations": {
+    "idle": {
+      "file": "./assets/vrm/animations/idle.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "look_around": {
+      "file": "./assets/vrm/animations/look_around.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "walk": {
+      "file": "./assets/vrm/animations/walk.vrma",
+      "bytes": 66604,
+      "sourceRepo": "Kiu-Q/hikari-archive"
+    },
+    "run": {
+      "file": "./assets/vrm/animations/run.vrma",
+      "bytes": 65742,
+      "sourceRepo": "yv-was-taken/desktop-waifu"
+    },
+    "greeting": {
+      "file": "./assets/vrm/animations/greeting.vrma",
+      "bytes": 117189,
+      "sourceRepo": "Kiu-Q/hikari-archive"
+    },
+    "farewell": {
+      "file": "./assets/vrm/animations/farewell.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "spin_dance": {
+      "file": "./assets/vrm/animations/spin_dance.vrma",
+      "bytes": 97492,
+      "sourceRepo": "yv-was-taken/desktop-waifu"
+    },
+    "jump": {
+      "file": "./assets/vrm/animations/jump.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "stretch": {
+      "file": "./assets/vrm/animations/stretch.vrma",
+      "bytes": 771944,
+      "sourceRepo": "Kiu-Q/hikari-archive"
+    },
+    "v_sign": {
+      "file": "./assets/vrm/animations/v_sign.vrma",
+      "bytes": 1335704,
+      "sourceRepo": "Kiu-Q/hikari-archive"
+    },
+    "shy": {
+      "file": "./assets/vrm/animations/shy.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "thinking": {
+      "file": "./assets/vrm/animations/thinking.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "clapping": {
+      "file": "./assets/vrm/animations/clapping.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "angry": {
+      "file": "./assets/vrm/animations/angry.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "sad": {
+      "file": "./assets/vrm/animations/sad.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "surprised": {
+      "file": "./assets/vrm/animations/surprised.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "sleepy": {
+      "file": "./assets/vrm/animations/sleepy.vrma",
+      "bytes": 118448,
+      "sourceRepo": "tk256ailab/vrm-viewer"
+    },
+    "talking": {
+      "file": "./assets/vrm/animations/talking.vrma",
+      "bytes": 189471,
+      "sourceRepo": "yv-was-taken/desktop-waifu"
+    }
+  }
+}

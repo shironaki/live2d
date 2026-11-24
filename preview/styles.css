@@ -530,7 +530,8 @@ details.group-node summary {
   display: none !important;
 }
 
-.webgl-character-canvas {
+.webgl-character-canvas,
+.vrm-webgl-canvas {
   width: 100% !important;
   height: 100% !important;
   display: block;
@@ -538,7 +539,8 @@ details.group-node summary {
   cursor: grab;
 }
 
-.webgl-character-canvas:active {
+.webgl-character-canvas:active,
+.vrm-webgl-canvas:active {
   cursor: grabbing;
 }
 

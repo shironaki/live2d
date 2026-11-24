@@ -9,6 +9,7 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -344,15 +345,72 @@ async function init() {
   const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  const ASSET_VER = "v=7.1";
+  const ASSET_VER = "v=9.0";
   let activeEngineMode = "character"; // "character" | "skeleton" | "anatomy" | "psd2d"
   let activeAngle3D = "front"; // "front" | "three_quarter" | "left" | "right" | "back" | "top" | "bottom"
   let turntableActive = false;
   let turntableYawDeg = 0; // 0 = front, 45 = 3/4, 90 = right, 180 = back, 270 = left
-  let activeLocomotion = "idle"; // "idle" | "walk" | "spin_dance" | "jump" | "greeting"
+  let activeLocomotion = "idle"; // "idle" | "walk" | "run" | "spin_dance" | "jump" | "greeting"
   let locoTimer = 0;
   let activeHandGesture = "natural";
   let skelGraph = null;
+  let vrmViewport = null;
+  const isVrm3DActive = () => Boolean(vrmViewport) && activeEngineMode !== "psd2d";
+
+  // Boot the True WebGL 3D VRM Engine IMMEDIATELY (parallel with 2D PSD inspector bundle)
+  if (char3dHost) {
+    char3dHost.hidden = false;
+    canvas.hidden = true;
+    try {
+      const vp = new VrmCharacterViewport(char3dHost, {
+        vrmUrl: "./assets/vrm/Ai_Canonical_3D.vrm",
+        onProgress: (ratio, loaded) => {
+          const pct = Math.min(100, Math.round(ratio * 100));
+          const mb = (loaded / 1e6).toFixed(1);
+          hudStatus.textContent = `Загрузка 3D VRM-модели Аи: ${pct}% (${mb} МБ)…`;
+        },
+        onReady: (diag) => {
+          hudStatus.textContent = `v9.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.expressions} морфов · 18 VRMA Mocap)`;
+        },
+        onHitZone: (hit) => {
+          const zoneRuMap = {
+            head_pat: "Голова (3D)",
+            face_cheek: "Лицо / Щёки (3D)",
+            hand_touch: "Кисть руки (3D)",
+            shoulders_chest: "Плечи / Торс (3D)",
+            skirt_legs: "Юбка / Ноги (3D)",
+            torso: "Аи (3D)",
+          };
+          if ( typeof showReactionToast === "function" ) {
+            showReactionToast(zoneRuMap[hit.zone] || "Аи (3D)", hit.line);
+          }
+          if ( typeof playVoiceCue === "function" ) {
+            playVoiceCue(hit.zone === "head_pat" ? "laugh" : hit.zone === "hand_touch" ? "greeting" : "gasp");
+          }
+        },
+      });
+      vp.init()
+        .then(() => {
+          vrmViewport = vp;
+          if (activeEngineMode !== "psd2d") {
+            char3dHost.hidden = false;
+            canvas.hidden = true;
+            vp.setXrayEnabled(activeEngineMode === "skeleton");
+            if (activeEngineMode === "anatomy") vp.toggleAnatomyMode(true);
+          }
+        })
+        .catch((err3d) => {
+          console.warn("WebGL VRM fallback to 2D canvas:", err3d);
+          vrmViewport = null;
+          char3dHost.hidden = true;
+          canvas.hidden = false;
+        });
+    } catch (errInit3d) {
+      console.warn("WebGL context unavailable, falling back to 2D canvas:", errInit3d);
+      char3dHost.hidden = true;
+      canvas.hidden = false;
+    }
+  }
   let rigBundle;
   let modelBundle;
   let wardrobeManifest;
@@ -565,6 +623,9 @@ async function init() {
     activePoseId = poseId;
     if (skelGraph) {
       skelGraph.motion.setPose(poseId);
+    }
+    if (vrmViewport) {
+      vrmViewport.setPose(poseId);
     }
     for (const b of document.querySelectorAll("#pose-chips button[data-pose]")) {
       b.classList.toggle("active", b.dataset.pose === poseId);
@@ -812,9 +873,6 @@ async function init() {
     console.warn("59-bone skeleton init warning:", errSkel);
   }
 
-  if (char3dHost) char3dHost.hidden = true;
-  canvas.hidden = false;
-
   const ANGLE_TO_YAW_DEG = {
     front: 0,
     three_quarter: 40,
@@ -848,8 +906,18 @@ async function init() {
       quickSkelBtn.classList.toggle("active", mode === "skeleton");
     }
 
-    if (char3dHost) char3dHost.hidden = true;
-    canvas.hidden = false;
+    const use3D = mode !== "psd2d" && Boolean(char3dHost) && (Boolean(vrmViewport) || canvas.hidden);
+    if (char3dHost) char3dHost.hidden = !use3D;
+    canvas.hidden = use3D;
+    if (use3D && vrmViewport) {
+      vrmViewport.resize();
+      vrmViewport.setXrayEnabled(mode === "skeleton");
+      if (mode === "anatomy" && prevMode !== "anatomy") {
+        vrmViewport.toggleAnatomyMode(true);
+      } else if (prevMode === "anatomy" && mode !== "anatomy") {
+        vrmViewport.toggleAnatomyMode(false);
+      }
+    }
 
     if (mode === "anatomy" && prevMode !== "anatomy") {
       savedOutfitBeforeAnatomy = { ...wardrobe.getState().equipped };
@@ -871,12 +939,12 @@ async function init() {
     }
 
     const modeLabels = {
-      character: "4K Anime 360° Живая Аи · JCM-анатомия · 59 костей · Модульный гардероб",
-      skeleton: "🦴 Рентген 59-костного скелета Аи (ключицы, twist, 20 фаланг пальцев)",
-      anatomy: "🏛️ Скульптурная 4K анатомия Аи · Обзор 360° со всех сторон",
-      psd2d: "📑 Инспектор 92 слоёв PSD · 31 параметр Live2D",
+      character: "🌐 Живая 3D VRM Аи · MToon · 54 кости · VRMSpringBone физика волос и юбки",
+      skeleton: "🦴 3D Рентген гуманоидного скелета Аи в реальном времени",
+      anatomy: "🏛️ 3D Скульптурная анатомия Аи · Свободная камера 360°",
+      psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
-    hudStatus.textContent = `v8.0 · ${modeLabels[mode] || modeLabels.character}`;
+    hudStatus.textContent = `v9.0 · ${modeLabels[mode] || modeLabels.character}`;
   }
 
   function sync3DCameraUI(presetKey) {
@@ -905,11 +973,22 @@ async function init() {
       return;
     }
     if (camKey === "turntable") {
-      turntableActive = !turntableActive;
-      if (activeEngineMode === "psd2d" && turntableActive) {
+      if (activeEngineMode === "psd2d") {
         applyEngineMode("character");
       }
+      if (vrmViewport) {
+        turntableActive = vrmViewport.setCameraPreset("turntable");
+      } else {
+        turntableActive = !turntableActive;
+      }
       sync3DCameraUI(activeAngle3D);
+      return;
+    }
+    if (vrmViewport && activeEngineMode !== "psd2d") {
+      turntableActive = false;
+      vrmViewport.setCameraPreset(camKey);
+      activeAngle3D = camKey;
+      sync3DCameraUI(camKey);
       return;
     }
     if (camKey === "bust") {
@@ -929,6 +1008,7 @@ async function init() {
     turntableActive = false;
     if (activeEngineMode === "psd2d" && camKey !== "front") {
       applyEngineMode("character");
+      vrmViewport?.setCameraPreset(camKey);
     }
     activeAngle3D = camKey;
     turntableYawDeg = ANGLE_TO_YAW_DEG[camKey] ?? 0;
@@ -944,34 +1024,50 @@ async function init() {
     for (const b of document.querySelectorAll("#locomotion-chips button[data-loco]")) {
       b.classList.toggle("active", b.dataset.loco === loco);
     }
+    if (vrmViewport) {
+      vrmViewport.setLocomotion(loco);
+    }
     if (skelGraph) {
       skelGraph.motion.playAction3D(loco);
     }
     if (loco === "greeting") {
-      setPose("friendly_wave", { temporaryMs: 3100 });
       runtime.playMotion("greeting", { restart: true });
       playVoiceCue("greeting");
       setTimeout(() => {
-        if (activeLocomotion === "greeting") startLocomotion("idle");
-      }, 3150);
+        if (activeLocomotion === "greeting") {
+          activeLocomotion = "idle";
+          for (const b of document.querySelectorAll("#locomotion-chips button[data-loco]")) {
+            b.classList.toggle("active", b.dataset.loco === "idle");
+          }
+        }
+      }, 3200);
     } else if (loco === "jump") {
       runtime.setExpression("happy", { fadeMs: 140 });
+      vrmViewport?.setEmotion("happy");
       impulseBust(0, -16);
       playVoiceCue("laugh");
       setTimeout(() => {
-        if (activeLocomotion === "jump") startLocomotion("idle");
-      }, 1450);
+        if (activeLocomotion === "jump") {
+          activeLocomotion = "idle";
+          vrmViewport?.setEmotion("smile");
+          for (const b of document.querySelectorAll("#locomotion-chips button[data-loco]")) {
+            b.classList.toggle("active", b.dataset.loco === "idle");
+          }
+        }
+      }, 3800);
     } else if (loco === "spin_dance") {
       if (activeEngineMode === "psd2d") applyEngineMode("character");
       playVoiceCue("laugh");
-      setTimeout(() => {
-        if (activeLocomotion === "spin_dance") {
-          activeAngle3D = "front";
-          turntableYawDeg = 0;
-          sync3DCameraUI("front");
-          startLocomotion("idle");
-        }
-      }, 3200);
+      if (!vrmViewport) {
+        setTimeout(() => {
+          if (activeLocomotion === "spin_dance") {
+            activeAngle3D = "front";
+            turntableYawDeg = 0;
+            sync3DCameraUI("front");
+            startLocomotion("idle");
+          }
+        }, 3200);
+      }
     }
   }
 
@@ -1032,6 +1128,9 @@ async function init() {
     activeCamKey = btn.dataset.cam;
     userZoom = 1.0;
     syncCameraChipUI(activeCamKey);
+    if (vrmViewport && activeEngineMode !== "psd2d") {
+      vrmViewport.setCameraPreset(activeCamKey);
+    }
   });
 
   document.getElementById("bg-chips").addEventListener("click", (e) => {
@@ -1050,8 +1149,11 @@ async function init() {
     btn.classList.add("active");
     activeToolMode = btn.dataset.tool;
     canvas.style.cursor = activeToolMode === "cloth" ? "grab" : "crosshair";
-    if (activeToolMode === "cloth" && activeAngle3D !== "front") {
-      select3DCamera("front");
+    if (activeToolMode === "cloth" && activeEngineMode !== "psd2d") {
+      // Cloth tearing operates on the 92-layer 2D deformable cloth mesh
+      applyEngineMode("psd2d");
+    } else if (activeToolMode === "interact" && activeEngineMode === "psd2d" && vrmViewport) {
+      applyEngineMode("character");
     }
     showReactionToast(
       activeToolMode === "cloth" ? "Физика ткани и чулок" : "Поворот 360° и касания",
@@ -1076,6 +1178,7 @@ async function init() {
   btnPointer.addEventListener("click", () => {
     pointerTracking = !pointerTracking;
     lookAt.setEnabled(pointerTracking);
+    vrmViewport?.setPointerTracking(pointerTracking);
     btnPointer.classList.toggle("active", pointerTracking);
     btnPointer.textContent = `👁 Взгляд за курсором: ${pointerTracking ? "ВКЛ" : "ВЫКЛ"}`;
   });
@@ -1204,6 +1307,16 @@ async function init() {
     if (skelGraph) {
       skelGraph.wardrobe.applyEquipped(state.equipped);
     }
+    if (vrmViewport) {
+      if (activePresetId) {
+        vrmViewport.applyWardrobePreset(activePresetId);
+      } else {
+        vrmViewport.setGarmentSlotVisible("top", state.equipped.top !== "none" || state.equipped.outerwear !== "none");
+        vrmViewport.setGarmentSlotVisible("skirt", state.equipped.bottom !== "none");
+        vrmViewport.setGarmentSlotVisible("choker", state.equipped.choker !== "none");
+        vrmViewport.setGarmentSlotVisible("shoes", state.equipped.footwear !== "none");
+      }
+    }
     syncClothSlotMeta();
   }
 
@@ -1276,6 +1389,7 @@ async function init() {
       for (const b of exprContainer.querySelectorAll("button")) b.classList.remove("active");
       btn.classList.add("active");
       runtime.setExpression(name);
+      vrmViewport?.setEmotion(name, { withBodyClip: true });
       impulseBust((Math.random() - 0.5) * 7, -6);
     });
     exprContainer.appendChild(btn);
@@ -1297,9 +1411,23 @@ async function init() {
       if (kind === "loop") {
         runtime.setIdleMotion(id);
         if (skelGraph) skelGraph.motion.playAction3D("idle");
+        vrmViewport?.setLocomotion("idle");
       } else {
         runtime.playMotion(id, { restart: true });
         if (skelGraph) skelGraph.motion.playAction3D(id);
+        if (vrmViewport) {
+          const motionTo3D = {
+            greeting: "greeting",
+            farewell: "farewell",
+            curious: "thinking",
+            laugh: "clapping",
+          };
+          if (id === "blink") {
+            vrmViewport.triggerBlink();
+          } else if (motionTo3D[id]) {
+            vrmViewport.playOneShotClip(motionTo3D[id]);
+          }
+        }
         playVoiceCue(id);
         setTimeout(() => btn.classList.remove("active"), 2300);
       }
@@ -1370,6 +1498,7 @@ async function init() {
 
   document.getElementById("btn-blink-now").addEventListener("click", () => {
     runtime.triggerBlink();
+    vrmViewport?.triggerBlink();
   });
 
   const mouthSlider = document.getElementById("mouth-slider");
@@ -1484,6 +1613,7 @@ async function init() {
   viewport.addEventListener(
     "wheel",
     (e) => {
+      if (isVrm3DActive()) return; // OrbitControls handles smooth 3D camera zoom directly!
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.91;
       userZoom = clamp(userZoom * factor, 0.55, 4.5);
@@ -1730,9 +1860,14 @@ async function init() {
     },
     triggerBlink() {
       runtime.triggerBlink();
+      vrmViewport?.triggerBlink();
     },
     setEngineMode: (m) => applyEngineMode(m),
     setCamera3D: (c) => select3DCamera(c),
+    getVrmDiagnostics: () => vrmViewport?.getDiagnostics() || null,
+    get vrmViewport() {
+      return vrmViewport;
+    },
     skelGraph,
   };
 
@@ -2567,6 +2702,24 @@ async function init() {
       const pct = ((val - entry.def.min) / (entry.def.max - entry.def.min)) * 100;
       entry.fill.style.width = `${clamp(pct, 0, 100)}%`;
       entry.val.textContent = val.toFixed(2);
+    }
+
+    // Drive real 3D VRM vowel lip-sync + talking body motion every frame!
+    if (vrmViewport) {
+      const speakingNow = Boolean(
+        talkDemo || micStream || manualMouthOpen > 0.04 || (activeAudioElement && !activeAudioElement.paused),
+      );
+      vrmViewport.setSpeechViseme(
+        Math.max(frame.ParamMouthOpenY ?? 0, mouthOpenInput),
+        frame.ParamMouthForm ?? 0,
+        speakingNow,
+      );
+    }
+
+    // When WebGL 3D VRM is active, skip 2D canvas rasterization completely for silky 60 FPS WebGL!
+    if (isVrm3DActive()) {
+      requestAnimationFrame(renderFrame);
+      return;
     }
 
     // Step 59-bone kinematic + spring-physics rig in sync with all 31 Live2D parameters!

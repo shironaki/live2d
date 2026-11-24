@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Аи — 4K Anime 360° Живой персонаж · JCM-анатомия, 59 костей и модульный гардероб</title>
-  <link rel="stylesheet" href="./styles.css?v=8.0" />
+  <title>Аи — Живая 3D VRM Модель · 54 кости · 18 VRMA Mocap-анимаций · MToon</title>
+  <link rel="stylesheet" href="./styles.css?v=9.0" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -13,24 +13,24 @@
     <aside class="panel left-drawer" id="left-drawer">
       <div class="brand">
         <div class="brand-title">
-          Аи · 4K Anime 360°
-          <span class="badge">v8.0 · JCM · 59 костей · 92 слоя</span>
+          Аи · Настоящая 3D VRM
+          <span class="badge">v9.0 · WebGL 3D · 54 кости · 18 VRMA</span>
         </div>
         <div class="brand-sub">
-          Оригинальный 4K аниме-арт Аи со всех сторон (360°), JCM-анатомия суставов, рентген 59 костей и модульный гардероб
+          Полноценная трёхмерная VRM-модель Аи в реальном 3D-пространстве: MToon-шейдер, физика волос и юбки (VRMSpringBone), 18 скелетных mocap-анимаций и свободная орбита камеры 360°
         </div>
       </div>
 
       <section class="section accent-section">
         <div class="section-header">
-          <span>Режим отображения и скелет</span>
+          <span>Движок рендера (3D WebGL / 2D PSD)</span>
           <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="engine-mode-chips">
-          <button class="chip active" data-emode="character">✨ Живая Аи (4K)</button>
-          <button class="chip" data-emode="skeleton">🦴 Скелет X-Ray</button>
-          <button class="chip" data-emode="anatomy">🏛️ Анатомия</button>
-          <button class="chip" data-emode="psd2d">📑 Слои PSD (92)</button>
+          <button class="chip active" data-emode="character">🌐 3D VRM Модель</button>
+          <button class="chip" data-emode="skeleton">🦴 3D Скелет X-Ray</button>
+          <button class="chip" data-emode="anatomy">🏛️ 3D Анатомия</button>
+          <button class="chip" data-emode="psd2d">📑 2D PSD (92 слоя)</button>
         </div>
       </section>
 
@@ -79,14 +79,15 @@
 
       <section class="section">
         <div class="section-header">
-          <span>Живое движение тела и кистей рук</span>
+          <span>Реальная 3D-анимация скелета (.vrma Mocap)</span>
         </div>
         <div class="chip-grid" id="locomotion-chips">
-          <button class="chip active" data-loco="idle">🧘 Стойка</button>
-          <button class="chip" data-loco="walk">🚶‍♀️ Походка</button>
-          <button class="chip" data-loco="spin_dance">💃 Разворот 360°</button>
-          <button class="chip" data-loco="jump">✨ Прыжок</button>
-          <button class="chip" data-loco="greeting">👋 Взмах кистью</button>
+          <button class="chip active" data-loco="idle">🧘 Стойка 3D</button>
+          <button class="chip" data-loco="walk">🚶‍♀️ Походка 3D</button>
+          <button class="chip" data-loco="run">🏃‍♀️ Бег 3D</button>
+          <button class="chip" data-loco="spin_dance">💃 Пируэт 360°</button>
+          <button class="chip" data-loco="jump">✨ Прыжок 3D</button>
+          <button class="chip" data-loco="greeting">👋 Приветствие 3D</button>
         </div>
         <div class="section-header" style="margin-top:6px;">
           <span>Жест кистей и пальцев (20 фаланг)</span>
@@ -157,12 +158,12 @@
       </section>
     </aside>
 
-    <!-- Center 4K Anime 360° Rig Stage -->
+    <!-- Center Real-Time WebGL 3D VRM Stage -->
     <main class="viewport-wrap bg-dark" id="viewport">
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка 4K аниме-модели Аи, JCM-анатомии и 59-костного скелета…</span>
+          <span id="hud-status">Загрузка настоящей 3D VRM-модели Аи (54 кости · MToon · 18 VRMA)…</span>
         </div>
         <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Живая стойка</div>
       </div>
@@ -187,11 +188,11 @@
       </div>
 
       <div class="stage-hint" id="stage-hint">
-        Потяните ЛКМ вправо/влево для разворота 4K аниме-модели на 360° · Колесо — зум · Клик по телу — реакции · «🦴 Скелет» — рентген 59 костей
+        Зажмите ЛКМ для свободного 3D-вращения камеры 360° · ПКМ — панорама · Колесо — зум · Клик по 3D-модели — живые реакции
       </div>
 
-      <div id="character-3d-host" class="character-3d-host" hidden></div>
-      <canvas id="rig-canvas"></canvas>
+      <div id="character-3d-host" class="character-3d-host"></div>
+      <canvas id="rig-canvas" hidden></canvas>
       <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
 
@@ -235,6 +236,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=8.0"></script>
+  <script type="module" src="./app.js?v=9.0"></script>
 </body>
 </html>

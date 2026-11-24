@@ -26,6 +26,10 @@ const MIME_TYPES = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".vrm": "model/gltf-binary",
+  ".vrma": "model/gltf-binary",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json; charset=utf-8",
 };
 
 function readJsonSync(relPath) {
@@ -126,6 +130,7 @@ const server = createServer(async (req, res) => {
     const body = await readFile(filePath);
     res.writeHead(200, {
       "Content-Type": contentType,
+      "Content-Length": body.byteLength,
       "Cache-Control": "no-store, no-cache, must-revalidate",
     });
     res.end(req.method === "HEAD" ? undefined : body);
