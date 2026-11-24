@@ -24,6 +24,12 @@ const BODY_SWAY_GROUPS = new Set([
   "10_LowerBody",
 ]);
 
+const URL_PARAMS = new URLSearchParams(window.location.search);
+const IS_WIDGET = URL_PARAMS.get("widget") === "1";
+if (IS_WIDGET) {
+  document.documentElement.classList.add("widget-mode");
+}
+
 // Telegram Mini App integration when embedded inside Telegram WebApp
 if (window.Telegram?.WebApp) {
   try {
@@ -70,7 +76,8 @@ async function init() {
         return {
           ...layer,
           img,
-          visible: layer.group !== "00_Guides",
+          // In transparent desktop widget mode, omit ambient red backdrop glow so edges stay crystal-clean on any wallpaper
+          visible: layer.group !== "00_Guides" && !(IS_WIDGET && layer.id === "Effect_RedGlow"),
         };
       }),
     );
@@ -456,6 +463,40 @@ async function init() {
     else galleryModal.classList.remove("open");
   });
 
+  // Expose clean programmatic API for Windows/Android host wrappers
+  let widgetCamKey = "portrait";
+  window.aiWidget = {
+    setExpression(name) {
+      runtime.setExpression(name);
+    },
+    playMotion(id) {
+      runtime.playMotion(id, { restart: true });
+    },
+    setIdle(enabled) {
+      runtime.setIdleMotion(enabled ? "idle" : null);
+    },
+    setCamera(camKey) {
+      if (CAMERAS[camKey]) {
+        widgetCamKey = camKey;
+        targetCamera = { ...CAMERAS[camKey] };
+      }
+      return widgetCamKey;
+    },
+    cycleCamera() {
+      const order = ["portrait", "full", "face"];
+      widgetCamKey = order[(order.indexOf(widgetCamKey) + 1) % order.length];
+      targetCamera = { ...CAMERAS[widgetCamKey] };
+      return widgetCamKey;
+    },
+    toggleSpeechDemo() {
+      talkDemo = !talkDemo;
+      return talkDemo;
+    },
+    triggerBlink() {
+      runtime.triggerBlink();
+    },
+  };
+
   hudStatus.textContent = `92/92 PSD Layers Ready · 3000×5000 Source · Runtime v0.6.0`;
 
   let lastTime = performance.now();
@@ -463,8 +504,8 @@ async function init() {
   const [bodyPx, bodyPy] = rigBundle.pivots.body;
 
   function renderFrame(now) {
-    // Throttle rendering when tab is hidden
-    if (document.hidden) {
+    // Throttle rendering when tab is hidden or desktop host window is minimized
+    if (document.hidden || window.__aiHostPaused) {
       setTimeout(() => requestAnimationFrame(renderFrame), 250);
       return;
     }

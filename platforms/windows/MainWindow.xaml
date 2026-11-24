@@ -3,39 +3,103 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="Ai — Living Character"
-        Width="460" Height="760"
+        Width="440" Height="740"
         WindowStyle="None"
         AllowsTransparency="True"
         Background="Transparent"
         Topmost="True"
         ShowInTaskbar="True"
         ResizeMode="CanResizeWithGrip">
-    <Grid Background="Transparent" MouseLeftButtonDown="OnDragWindow">
-        <!-- Live2D Cubism Web / 92-Layer Rig Host Surface -->
-        <wv2:WebView2 x:Name="RigWebView" DefaultBackgroundColor="Transparent" />
+    <Window.Resources>
+        <Style x:Key="DockBtn" TargetType="Button">
+            <Setter Property="Foreground" Value="#F7EEF2" />
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="BorderBrush" Value="#4DE83E76" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#E83E76" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#FF5B95" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Transparent Live2D Rig Stage (WebView2 in dedicated row so HWND never occludes Row 1 dock) -->
+        <wv2:WebView2 x:Name="RigWebView"
+                      Grid.Row="0"
+                      DefaultBackgroundColor="Transparent" />
 
         <!-- Approved Static Portrait Fallback (Requirement #6) -->
         <Image x:Name="FallbackPortrait"
+               Grid.Row="0"
                Visibility="Collapsed"
                Stretch="Uniform"
+               MouseLeftButtonDown="OnDragWindow"
                RenderOptions.BitmapScalingMode="HighQuality" />
 
-        <!-- Minimal Floating Control Pill (never trapped: Ctrl+Alt+T also toggles click-through) -->
-        <Border HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Margin="0,0,0,12"
-                Padding="8,4"
-                CornerRadius="14"
-                Background="#CC140D1D"
-                BorderBrush="#66E83E76"
-                BorderThickness="1">
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Idle" Margin="2" Padding="6,2" Click="OnToggleIdle" />
-                <Button Content="Smile" Margin="2" Padding="6,2" Click="OnSmile" />
-                <Button Content="Laugh" Margin="2" Padding="6,2" Click="OnLaugh" />
-                <Button Content="Reset" Margin="2" Padding="6,2" Click="OnReset" />
-                <Button x:Name="BtnClickThrough" Content="Click-Through (Ctrl+Alt+T)" Margin="2" Padding="6,2" Click="OnToggleClickThrough" />
-            </StackPanel>
+        <!-- Row 1: Floating Gothic Neon Control & Drag Dock -->
+        <Border x:Name="ControlDock"
+                Grid.Row="1"
+                HorizontalAlignment="Center"
+                Margin="6,4,6,10"
+                Padding="8,5"
+                CornerRadius="12"
+                Background="#E0140D1D"
+                BorderBrush="#88E83E76"
+                BorderThickness="1"
+                MouseLeftButtonDown="OnDragWindow">
+            <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="⠿ Ai"
+                           Foreground="#FF639B"
+                           FontWeight="Bold"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Margin="4,0,6,0"
+                           Cursor="SizeAll"
+                           ToolTip="Зажми левую кнопку мыши и перетащи виджет" />
+                <Button Style="{StaticResource DockBtn}" Content="Cam" ToolTip="Сменить план (Bust / Full / Face)" Click="OnCycleCamera" />
+                <Button Style="{StaticResource DockBtn}" Content="Smile" Click="OnSmile" />
+                <Button Style="{StaticResource DockBtn}" Content="Laugh" Click="OnLaugh" />
+                <Button Style="{StaticResource DockBtn}" Content="Curious" Click="OnCurious" />
+                <Button Style="{StaticResource DockBtn}" Content="Shy" Click="OnShy" />
+                <Button Style="{StaticResource DockBtn}" Content="Greet" Click="OnGreet" />
+                <Button Style="{StaticResource DockBtn}" Content="Talk" Click="OnTalk" />
+                <Button Style="{StaticResource DockBtn}" Content="Reset" Click="OnReset" />
+                <Button x:Name="BtnClickThrough"
+                        Style="{StaticResource DockBtn}"
+                        Content="Ghost"
+                        ToolTip="Сквозной клик мышью (вкл/выкл в любой момент: Ctrl+Alt+T)"
+                        Click="OnToggleClickThrough" />
+                <Button Style="{StaticResource DockBtn}"
+                        Content="✕"
+                        ToolTip="Закрыть виджет"
+                        Click="OnCloseApp" />
+            </WrapPanel>
         </Border>
     </Grid>
 </Window>

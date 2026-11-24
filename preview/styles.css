@@ -33,36 +33,6 @@ html, body {
   width: 100vw;
 }
 
-@media (max-width: 1100px) {
-  .studio-shell {
-    grid-template-columns: 270px 1fr;
-  }
-  .right-drawer {
-    display: none;
-  }
-}
-
-@media (max-width: 760px) {
-  .studio-shell {
-    grid-template-columns: 1fr;
-  }
-  .left-drawer,
-  .right-drawer {
-    display: none;
-    position: fixed;
-    inset: 0 0 56px 0;
-    z-index: 40;
-    border: none;
-  }
-  .left-drawer.mobile-open,
-  .right-drawer.mobile-open {
-    display: flex;
-  }
-  .mobile-nav {
-    display: flex !important;
-  }
-}
-
 .mobile-nav {
   display: none;
   position: fixed;
@@ -411,3 +381,61 @@ details.group-node summary {
 .layer-item input {
   accent-color: var(--accent);
 }
+
+/* Responsive tablet & phone layout (placed after .panel so specificity/order always wins) */
+@media (max-width: 1100px) {
+  .studio-shell {
+    grid-template-columns: 270px 1fr;
+  }
+  .panel.right-drawer {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .studio-shell {
+    grid-template-columns: 1fr;
+    padding-bottom: 56px;
+  }
+  .panel.left-drawer,
+  .panel.right-drawer {
+    display: none;
+    position: fixed;
+    inset: 0 0 56px 0;
+    z-index: 40;
+    border: none;
+  }
+  .panel.left-drawer.mobile-open,
+  .panel.right-drawer.mobile-open {
+    display: flex;
+  }
+  .mobile-nav {
+    display: flex;
+  }
+}
+
+/* Transparent Desktop Mascot / Widget mode (?widget=1) */
+html.widget-mode,
+html.widget-mode body,
+html.widget-mode .viewport-wrap,
+html.widget-mode .viewport-wrap.bg-dark,
+html.widget-mode .viewport-wrap.bg-light,
+html.widget-mode .viewport-wrap.bg-checker {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+html.widget-mode .studio-shell {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  padding: 0 !important;
+}
+
+html.widget-mode .panel,
+html.widget-mode .hud-bar,
+html.widget-mode .mobile-nav,
+html.widget-mode .modal-backdrop {
+  display: none !important;
+}
+

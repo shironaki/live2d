@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 
@@ -65,23 +64,36 @@ public partial class MainWindow : Window
             await RigWebView.EnsureCoreWebView2Async();
             RigWebView.CoreWebView2.NavigationCompleted += (_, navArgs) =>
             {
-                if (!navArgs.IsSuccess) ActivateStaticPortraitFallback();
+                if (!navArgs.IsSuccess)
+                {
+                    ActivateStaticPortraitFallback();
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(_state.Expression))
+                {
+                    SendExpression(_state.Expression);
+                }
             };
 
             var customUrl = Environment.GetEnvironmentVariable("AI_STUDIO_URL");
             var repoRoot = FindRepoRoot();
             if (string.IsNullOrWhiteSpace(customUrl) && repoRoot != null)
             {
-                // Standalone zero-server mode: map local repository directly into WebView2 virtual host
+                // Standalone zero-server transparent mascot mode (?widget=1)
                 RigWebView.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "ai.studio.local",
                     repoRoot,
                     Microsoft.Web.WebView2.Core.CoreWebView2HostResourceAccessKind.Allow);
-                RigWebView.Source = new Uri("https://ai.studio.local/preview/index.html");
+                RigWebView.Source = new Uri("https://ai.studio.local/preview/index.html?widget=1");
             }
             else
             {
-                RigWebView.Source = new Uri(customUrl ?? "http://127.0.0.1:4173/");
+                var target = customUrl ?? "http://127.0.0.1:4173/?widget=1";
+                if (!target.Contains("widget="))
+                {
+                    target += target.Contains('?') ? "&widget=1" : "?widget=1";
+                }
+                RigWebView.Source = new Uri(target);
             }
         }
         catch
@@ -133,7 +145,8 @@ public partial class MainWindow : Window
             else
                 SetWindowLong(_hwnd, GWL_EXSTYLE, style & ~WS_EX_TRANSPARENT);
         }
-        BtnClickThrough.Content = enabled ? "Click-Through: ON" : "Click-Through (Ctrl+Alt+T)";
+        ControlDock.Opacity = enabled ? 0.35 : 1.0;
+        BtnClickThrough.Content = enabled ? "Ghost: ON" : "Ghost";
         _state.Save();
     }
 
@@ -150,7 +163,6 @@ public partial class MainWindow : Window
 
     private void OnWindowStateChanged(object? sender, EventArgs e)
     {
-        // Cap/pause activity when minimized
         if (RigWebView.CoreWebView2 != null)
         {
             var paused = WindowState == WindowState.Minimized ? "true" : "false";
@@ -174,30 +186,37 @@ public partial class MainWindow : Window
 
     private void OnDragWindow(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch { }
+        }
+    }
+
+    private void ExecWidgetJs(string code)
+    {
+        if (RigWebView.CoreWebView2 != null)
+        {
+            _ = RigWebView.CoreWebView2.ExecuteScriptAsync(code);
+        }
     }
 
     private void SendExpression(string expr)
     {
         _state.Expression = expr;
         _state.Save();
-        if (RigWebView.CoreWebView2 != null)
-        {
-            _ = RigWebView.CoreWebView2.ExecuteScriptAsync(
-                $"document.querySelectorAll('#expression-chips button').forEach(b=>{{if(b.textContent==='{expr}')b.click();}});");
-        }
+        ExecWidgetJs($"window.aiWidget?.setExpression('{expr}');");
     }
 
-    private void OnToggleIdle(object sender, RoutedEventArgs e)
-    {
-        _state.IdleEnabled = !_state.IdleEnabled;
-        _state.Save();
-    }
-
+    private void OnCycleCamera(object sender, RoutedEventArgs e) => ExecWidgetJs("window.aiWidget?.cycleCamera();");
     private void OnSmile(object sender, RoutedEventArgs e) => SendExpression("smile");
     private void OnLaugh(object sender, RoutedEventArgs e) => SendExpression("laugh");
+    private void OnCurious(object sender, RoutedEventArgs e) => SendExpression("curious");
+    private void OnShy(object sender, RoutedEventArgs e) => SendExpression("shy");
+    private void OnGreet(object sender, RoutedEventArgs e) => ExecWidgetJs("window.aiWidget?.playMotion('greeting');");
+    private void OnTalk(object sender, RoutedEventArgs e) => ExecWidgetJs("window.aiWidget?.toggleSpeechDemo();");
     private void OnReset(object sender, RoutedEventArgs e) => SendExpression("neutral");
     private void OnToggleClickThrough(object sender, RoutedEventArgs e) => ApplyClickThrough(!_state.ClickThrough);
+    private void OnCloseApp(object sender, RoutedEventArgs e) => Close();
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
