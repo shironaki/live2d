@@ -94,6 +94,18 @@ Rename/create parameters so IDs match **character-for-character**:
 | `ParamHairSideL` | `-1 / 0 / 1` | `FaceLocks_L`, `BackHair_L_Tips` | ±18 px pendulum sway |
 | `ParamHairSideR` | `-1 / 0 / 1` | `FaceLocks_R`, `BackHair_R_Tips` | ±18 px pendulum sway |
 | `ParamJacket` | `-1 / 0 / 1` | `Jacket_L_Panel`, `Jacket_R_Panel`, `Skirt_Fan` | ±12 px hem & chain follow-through |
+| `ParamEyeLSmile` | `0 / 0 / 1` | `EyeL_Blink` | Happy crescent eye arch |
+| `ParamEyeRSmile` | `0 / 0 / 1` | `EyeR_Blink` | Happy crescent eye arch |
+| `ParamCheek` | `0 / 0 / 1` | `Face_Blush_L`, `Face_Blush_R` | Blush opacity intensity |
+| `ParamArmLAngle` | `-45 / 0 / 45` | `Body_UpperArm_L` | Left shoulder rotation (°) |
+| `ParamArmRAngle` | `-45 / 0 / 45` | `Body_UpperArm_R` | Right shoulder rotation (°) |
+| `ParamForearmLAngle` | `-65 / 0 / 65` | `Body_Forearm_L` | Left elbow flexion (°) |
+| `ParamForearmRAngle` | `-65 / 0 / 65` | `Body_Forearm_R` | Right elbow flexion (°) |
+| `ParamHipSway` | `-15 / 0 / 15` | `LowerBody_Root` | Contrapposto hip sway |
+| `ParamLegShift` | `-15 / 0 / 15` | `Leg_L`, `Leg_R` | Stance weight transfer |
+| `ParamBustX` | `-1 / 0 / 1` | `Torso` | Soft-body lateral bust sway |
+| `ParamBustY` | `-1 / 0 / 1` | `Torso` | Soft-body vertical bust bounce |
+| `ParamSkirtSway` | `-1 / 0 / 1` | `Skirt_Fan` | Skirt & bottom garment sway |
 
 ---
 

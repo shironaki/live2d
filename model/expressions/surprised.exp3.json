@@ -32,6 +32,11 @@
       "Id": "ParamBrowRY",
       "Value": 0.8,
       "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamCheek",
+      "Value": 0.3,
+      "Blend": "Add"
     }
   ]
 }

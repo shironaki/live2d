@@ -20,7 +20,10 @@
     {"id":"HairFront_Physics","input":"ParamAngleX","output":"ParamHairFront","target":"Front hair tips","stiffness":0.32,"damping":0.78,"delay":0.18},
     {"id":"HairLeft_Physics","input":"ParamAngleZ","output":"ParamHairSideL","target":"Left long hair tips","stiffness":0.28,"damping":0.82,"delay":0.22},
     {"id":"HairRight_Physics","input":"ParamAngleZ","output":"ParamHairSideR","target":"Right long hair tips","stiffness":0.28,"damping":0.82,"delay":0.22},
-    {"id":"Jacket_Physics","input":"ParamBodyAngleX","output":"ParamJacket","target":"Jacket hem and lapel accents","stiffness":0.42,"damping":0.86,"delay":0.12}
+    {"id":"Jacket_Physics","input":"ParamBodyAngleX","output":"ParamJacket","target":"Jacket hem and lapel accents","stiffness":0.42,"damping":0.86,"delay":0.12},
+    {"id":"BustX_Physics","input":"ParamBodyAngleX","output":"ParamBustX","target":"Soft-body chest lateral sway","stiffness":0.34,"damping":0.74,"delay":0.14},
+    {"id":"BustY_Physics","input":"ParamBodyAngleY","output":"ParamBustY","target":"Soft-body chest vertical bounce","stiffness":0.36,"damping":0.72,"delay":0.13},
+    {"id":"Skirt_Physics","input":"ParamHipSway","output":"ParamSkirtSway","target":"Skirt and bottom garment follow-through","stiffness":0.30,"damping":0.80,"delay":0.16}
   ],
   "drawOrderRules": [
     "Back hair behind body and outfit.",

@@ -22,6 +22,21 @@
       "Id": "ParamBrowRY",
       "Value": -0.15,
       "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamEyeLSmile",
+      "Value": 0.25,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamEyeRSmile",
+      "Value": 0.25,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamCheek",
+      "Value": 0.92,
+      "Blend": "Add"
     }
   ]
 }

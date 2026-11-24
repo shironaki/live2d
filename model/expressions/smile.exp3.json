@@ -17,6 +17,21 @@
       "Id": "ParamEyeROpen",
       "Value": 0.92,
       "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamEyeLSmile",
+      "Value": 0.35,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamEyeRSmile",
+      "Value": 0.35,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamCheek",
+      "Value": 0.22,
+      "Blend": "Add"
     }
   ]
 }

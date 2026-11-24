@@ -302,6 +302,30 @@
         -1,
         1
       ]
+    },
+    {
+      "parameter": "ParamBustX",
+      "source": "bustPhysicsX",
+      "range": [
+        -1,
+        1
+      ]
+    },
+    {
+      "parameter": "ParamBustY",
+      "source": "bustPhysicsY",
+      "range": [
+        -1,
+        1
+      ]
+    },
+    {
+      "parameter": "ParamSkirtSway",
+      "source": "skirtPhysics",
+      "range": [
+        -1,
+        1
+      ]
     }
   ]
 }

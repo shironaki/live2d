@@ -230,6 +230,22 @@ def hcy(y: float) -> int:
     return int(round(DST_CROWN_Y + (y - HC_TOP_SRC_Y) * HC_SCALE))
 
 
+def _resize_rgba_premultiplied(im: Image.Image, tw: int, th: int) -> Image.Image:
+    """Resize RGBA in premultiplied float space so zero black/white edge fringe ever occurs on light or dark backgrounds."""
+    if tw == im.width and th == im.height:
+        return im
+    arr = np.asarray(im, dtype=np.float32)
+    a = arr[:, :, 3:4] / 255.0
+    prem = np.concatenate([arr[:, :, :3] * a, arr[:, :, 3:4]], axis=2)
+    chans = [
+        np.asarray(Image.fromarray(prem[:, :, c], mode="F").resize((tw, th), Image.Resampling.LANCZOS), dtype=np.float32)
+        for c in range(4)
+    ]
+    st = np.stack(chans, axis=2)
+    a_out = np.clip(st[:, :, 3:4], 0.0, 255.0)
+    denom = np.maximum(a_out / 255.0, 1e-4)
+    rgb = np.where(a_out > 0.35, st[:, :, :3] / denom, 0.0)
+    return Image.fromarray(np.round(np.concatenate([np.clip(rgb, 0.0, 255.0), a_out], axis=2)).astype(np.uint8), "RGBA")
 def _blur_rgba_premultiplied(im: Image.Image, radius: float) -> Image.Image:
     if radius <= 0.05:
         return im
@@ -330,8 +346,9 @@ def extract_white_plate_rgba(
     dist_to_bg = ndimage.distance_transform_edt(~bg)
     max_ink = (255.0 - rf).max(axis=2) / 255.0
     alpha = np.where(bg, 0.0, 1.0).astype(np.float32)
-    edge = (~bg) & (dist_to_bg <= 3.5)
-    alpha[edge] = np.clip((max_ink[edge] - 0.03) * 1.15, 0.0, 1.0)
+    # Only unmix the immediate 1.5-px anti-aliased border (never carve into interior light porcelain skin!)
+    edge = (~bg) & (dist_to_bg <= 1.6) & (cmin > 175)
+    alpha[edge] = np.clip((max_ink[edge] - 0.025) * 1.18, 0.0, 1.0)
 
     a_safe = np.maximum(alpha, 0.08)[:, :, None]
     fg_rgb = np.where(
@@ -381,10 +398,10 @@ def place_plate_on_master(
     sh, sw = rgba.shape[:2]
     nw = max(1, int(round(sw * scale)))
     nh = max(1, int(round(sh * scale)))
-    pil = Image.fromarray(rgba, "RGBA").resize((nw, nh), Image.Resampling.LANCZOS)
+    pil = _resize_rgba_premultiplied(Image.fromarray(rgba, "RGBA"), nw, nh)
     ox = int(round(dst_cx - src_cx * scale))
     oy = int(round(dst_top_y - src_top_y * scale))
-    return np.asarray(pil), ox, oy
+    return np.asarray(pil).copy(), ox, oy
 
 
 def cut_poly_from_placed(
@@ -523,24 +540,44 @@ def _warp_body_base_to_master(bb_rgba: np.ndarray, target_skin_rgb: np.ndarray) 
 def _extract_head_hairline_and_bust(
     hh_path: Path,
     fbl_path: Path,
-) -> tuple[np.ndarray, np.ndarray, int, int]:
-    """Extract (1) 4K head+ears+glossy plum-black hairline cap from head_hairline_no_bangs.png
-    and (2) subtle 4K central neck/clavicle shading from face_bald_blank.png."""
+) -> tuple[np.ndarray, np.ndarray, int, int, CroppedLayer, CroppedLayer]:
+    """Extract (1) pure porcelain 4K head+ears (NO dark swim-cap on Face_Base!) + separate
+    glossy plum-black hairline scalp cap split into L/R hair layers, and (2) clavicle shading."""
     hh_rgba = extract_white_plate_rgba(hh_path, min_bg_area=30)
     hh_rgba[777:, :, 3] = 0
 
-    # Harmonize the flat grey scalp cap in head_hairline_no_bangs.png to glossy plum-black hair (matching Bangs & FaceLocks!)
     hrf = hh_rgba[:, :, :3].astype(np.float32)
     yy_h, xx_h = np.mgrid[0 : hh_rgba.shape[0], 0 : hh_rgba.shape[1]]
-    scalp_cap = (hh_rgba[:, :, 3] > 40) & (yy_h < 470) & (hrf[:, :, 0] < 118) & ((hrf[:, :, 0] - hrf[:, :, 1]) < 22)
+    scalp_cap = (hh_rgba[:, :, 3] > 40) & (yy_h < 575) & (hrf[:, :, 0] < 155) & ((hrf[:, :, 0] - hrf[:, :, 1]) < 36)
+    # Exclude eyebrows & eyes (x=238..610, y>=442) from scalp_cap!
+    in_face_features = (yy_h >= 442) & (xx_h >= 238) & (xx_h <= 610)
+    scalp_cap = scalp_cap & (~in_face_features)
+
+    # 1. Build separate glossy plum-black scalp cap + baby-hair wisps for 08_FrontHair (hidden in Body-Only mode!)
+    cap_rgba = np.zeros_like(hh_rgba)
     if np.any(scalp_cap):
-        cap_w = ndimage.gaussian_filter(scalp_cap.astype(np.float32), sigma=1.8)[:, :, None]
         crown_shine = np.exp(-(((yy_h - 128.0) / 26.0) ** 2)) * np.exp(-(((xx_h - 424.0) / 165.0) ** 2))
         gloss_rgb = (
             np.array([26.0, 13.0, 20.0])[None, None, :]
             + np.array([46.0, 22.0, 34.0])[None, None, :] * crown_shine[:, :, None]
         )
-        hh_rgba[:, :, :3] = np.round(hrf * (1.0 - cap_w) + gloss_rgb * cap_w).astype(np.uint8)
+        cap_a = ndimage.gaussian_filter(ndimage.binary_dilation(scalp_cap, iterations=1).astype(np.float32), sigma=1.2)
+        cap_rgba[:, :, :3] = np.round(gloss_rgb).astype(np.uint8)
+        cap_rgba[:, :, 3] = np.round(np.clip(cap_a, 0.0, 1.0) * (hh_rgba[:, :, 3].astype(np.float32) / 255.0) * 255.0).astype(np.uint8)
+
+        # Replace dark scalp cap + hairline border on Face_Base with 100% seamless forehead-matched porcelain cranium!
+        porcelain_fill = np.array([251.0, 230.0, 225.0])[None, None, :]
+        in_head = hh_rgba[:, :, 3] > 110
+        inner_head = ndimage.binary_erosion(in_head, iterations=3)
+        smooth_forehead_zone = (ndimage.binary_dilation(scalp_cap, iterations=12) | (yy_h < 355)) & (~in_face_features)
+        cranium_rim = ndimage.binary_dilation(scalp_cap, iterations=4) & in_head & (~inner_head)
+        cranium_interior = smooth_forehead_zone & inner_head
+        soft_int = ndimage.gaussian_filter(cranium_interior.astype(np.float32), sigma=7.5)[:, :, None]
+        soft_int = np.where(inner_head[:, :, None], np.clip(soft_int * 1.18, 0.0, 1.0), 0.0)
+        hh_rgba[:, :, :3] = np.round(hrf * (1.0 - soft_int) + porcelain_fill * soft_int).astype(np.uint8)
+        hh_rgba[cranium_rim, 0] = 88
+        hh_rgba[cranium_rim, 1] = 28
+        hh_rgba[cranium_rim, 2] = 38
 
     placed_head, h_ox, h_oy = place_plate_on_master(
         hh_rgba,
@@ -548,6 +585,34 @@ def _extract_head_hairline_and_bust(
         src_top_y=59.0,
         scale=HC_SCALE,
     )
+    placed_cap, c_ox, c_oy = place_plate_on_master(
+        cap_rgba,
+        src_cx=424.0,
+        src_top_y=59.0,
+        scale=HC_SCALE,
+    )
+    # Add soft baby-hair wisps onto placed_cap
+    cap_im = Image.fromarray(placed_cap, "RGBA")
+    wisp_layer = Image.new("RGBA", cap_im.size, (26, 13, 20, 0))
+    dw = ImageDraw.Draw(wisp_layer)
+    for x_hc, y_root, dx_tip, dy_tip in [
+        (268, 222, -12, 68),
+        (288, 206, -8, 48),
+        (315, 194, -5, 32),
+        (352, 184, -3, 24),
+        (424, 178, 2, 22),
+        (495, 184, 3, 24),
+        (532, 194, 5, 32),
+        (559, 206, 8, 48),
+        (579, 222, 12, 68),
+    ]:
+        rx = hcx(x_hc) - c_ox
+        ry = hcy(y_root) - c_oy
+        dw.polygon([(rx - 9, ry - 6), (rx + 9, ry - 6), (rx + dx_tip, ry + dy_tip)], fill=(28, 14, 22, 225))
+    cap_im.alpha_composite(_blur_rgba_premultiplied(wisp_layer, 1.4))
+    cap_arr = np.asarray(cap_im)
+    scalp_r = cut_poly_from_placed(cap_arr, c_ox, c_oy, [(1050, 220), (1502, 220), (1502, 720), (1050, 720)], feather=1.5)
+    scalp_l = cut_poly_from_placed(cap_arr, c_ox, c_oy, [(1498, 220), (1950, 220), (1950, 720), (1498, 720)], feather=1.5)
 
     rgb = np.asarray(Image.open(fbl_path).convert("RGB")).astype(np.float32)
     sh, sw = rgb.shape[:2]
@@ -583,7 +648,7 @@ def _extract_head_hairline_and_bust(
     bust_rgba[:, :, :3] = np.round(rgb).astype(np.uint8)
     bust_rgba[:, :, 3] = np.round(np.clip(bust_alpha, 0.0, 1.0) * 255.0).astype(np.uint8)
     placed_bust, _, _ = place_plate_on_master(bust_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
-    return placed_head, placed_bust, h_ox, h_oy
+    return placed_head, placed_bust, h_ox, h_oy, scalp_l, scalp_r
 
 
 def _place_pose_matched_body(
@@ -847,7 +912,7 @@ def _build_face_group(
         ],
         feather=1.4,
     )
-    # Paint delicate anime double-eyelid crease lines AND soft temple hairline baby wisps on Face_Base
+    # Paint delicate anime double-eyelid crease lines on pure porcelain Face_Base (no dark swim-cap!)
     fb_im = face_base_raw.image.copy()
     dfb = ImageDraw.Draw(fb_im)
     for eye_cx, sgn in [(hcx(538), 1), (hcx(309), -1)]:
@@ -863,27 +928,6 @@ def _build_face_group(
             fill=(128, 68, 84, 145),
             width=2,
         )
-    # Soft tapered baby-hair wisps along the curved scalp hairline so hiding bangs reveals an organic anime hairline!
-    wisp_layer = Image.new("RGBA", fb_im.size, (26, 13, 20, 0))
-    dw = ImageDraw.Draw(wisp_layer)
-    for x_hc, y_root, dx_tip, dy_tip in [
-        (268, 222, -12, 68),
-        (288, 206, -8, 48),
-        (315, 194, -5, 32),
-        (352, 184, -3, 24),
-        (424, 178, 2, 22),
-        (495, 184, 3, 24),
-        (532, 194, 5, 32),
-        (559, 206, 8, 48),
-        (579, 222, 12, 68),
-    ]:
-        rx = hcx(x_hc) - face_base_raw.left
-        ry = hcy(y_root) - face_base_raw.top
-        dw.polygon(
-            [(rx - 9, ry - 6), (rx + 9, ry - 6), (rx + dx_tip, ry + dy_tip)],
-            fill=(28, 14, 22, 225),
-        )
-    fb_im.alpha_composite(_blur_rgba_premultiplied(wisp_layer, 1.4))
     face_base = _tighten(fb_im, face_base_raw.left, face_base_raw.top)
 
     nose_im = Image.new("RGBA", (44, 68), (0, 0, 0, 0))
@@ -1927,11 +1971,6 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
             (480, 385, 515, 420),
         ],
     )
-    tnj_rgba = extract_white_plate_rgba(
-        plates_dir / "torso_no_jacket_clean.png",
-        min_bg_area=14,
-        protect_boxes_src=[(478, 160, 516, 195), (478, 382, 518, 422)],
-    )
     hc_rgba = extract_white_plate_rgba(
         plates_dir / "head_closeup.png",
         min_bg_area=20,
@@ -1940,29 +1979,22 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
     hfr_rgba = extract_white_plate_rgba(plates_dir / "hair_front_isolated.png", min_bg_area=8)
 
     fb_placed, fb_ox, fb_oy = place_plate_on_master(fb_rgba, src_cx=FB_CX, src_top_y=FB_TOP_SRC_Y, scale=FB_SCALE)
-    tnj_placed, tnj_ox, tnj_oy = place_plate_on_master(tnj_rgba, src_cx=496.5, src_top_y=FB_TOP_SRC_Y, scale=FB_SCALE)
     hc_placed, hc_ox, hc_oy = place_plate_on_master(hc_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
     hfr_placed, hfr_ox, hfr_oy = place_plate_on_master(hfr_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
 
-    placed_head, placed_bust_4k, h_ox, h_oy = _extract_head_hairline_and_bust(
+    placed_head, _placed_bust_4k, h_ox, h_oy, scalp_l, scalp_r = _extract_head_hairline_and_bust(
         plates_dir / "head_hairline_no_bangs.png",
         plates_dir / "face_bald_blank.png",
     )
 
-    # Sample porcelain skin strictly from bare forehead/cheeks of placed_head (exclude dark hairline cap!)
-    hrf = placed_head[:, :, :3].astype(np.float32)
-    head_skin_mask = (placed_head[:, :, 3] > 220) & (hrf[:, :, 0] > 195) & (hrf[:, :, 1] > 140)
-    target_skin = hrf[head_skin_mask].mean(axis=0) if np.any(head_skin_mask) else np.array([252.0, 224.0, 224.0])
-
-    # Harmonize subtle 4K central clavicle shading to exact same skin tone
-    placed_bust_4k = placed_bust_4k.copy()
-    brf = placed_bust_4k[:, :, :3].astype(np.float32)
-    bm = placed_bust_4k[:, :, 3] > 40
-    if np.any(bm):
-        bgain = np.clip(target_skin / np.maximum(brf[bm].mean(axis=0), 1.0), 0.92, 1.08)
-        placed_bust_4k[:, :, :3] = np.round(np.clip(brf * bgain[None, None, :], 0.0, 255.0)).astype(np.uint8)
-
-    bpm_placed, bpm_ox, bpm_oy = _place_pose_matched_body(plates_dir / "body_pose_matched.png", target_skin)
+    from anime_body_wardrobe_rig import (
+        build_all_body_layers,
+        _render_top as _render_mod_top,
+        _render_bottom as _render_mod_bottom,
+        _render_outerwear as _render_mod_outerwear,
+        _render_legwear as _render_mod_legwear,
+        _render_footwear as _render_mod_footwear,
+    )
 
     all_layers: dict[str, CroppedLayer] = {}
     all_layers.update(_build_guide_group(fb_placed, fb_ox, fb_oy))
@@ -1974,21 +2006,102 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
         hfr_oy,
         hc_placed,
     )
+    front_hair["HairStray_Left"] = _merge_cropped(scalp_l, front_hair["HairStray_Left"])
+    front_hair["HairStray_Right"] = _merge_cropped(scalp_r, front_hair["HairStray_Right"])
     all_layers.update(back_hair)
-    all_layers.update(_build_body_group(bpm_placed, bpm_ox, bpm_oy, placed_bust_4k, h_ox, h_oy))
 
-    outfit, lower = _build_outfit_and_lower(
-        tnj_placed,
-        tnj_ox,
-        tnj_oy,
-        bpm_placed,
-        bpm_ox,
-        bpm_oy,
-        plates_dir / "jacket_isolated.png",
-        hc_placed,
-        hc_ox,
-        hc_oy,
+    raw_body_layers, bust_sub, _lingerie_sets = build_all_body_layers(plates_dir)
+    build_all_ai_layers._last_bust_sub = bust_sub  # type: ignore[attr-defined]
+    for lid, (bx, by, bim) in raw_body_layers.items():
+        all_layers[lid] = _tighten(bim, bx, by)
+
+    # Canonical PSD 09_Outfit & 10_LowerBody (zero ghost hands, zero baked hair, zero light-bg halo!)
+    top_x, top_y, top_im = _render_mod_top("burgundy_offshoulder")["torso"]
+    top_burgundy = _tighten(top_im, top_x, top_y)
+
+    choker_band_cut = cut_poly_from_placed(
+        hc_placed, hc_ox, hc_oy,
+        [(hcx(330), hcy(772)), (hcx(517), hcy(772)), (hcx(516), hcy(848)), (hcx(331), hcy(848))],
+        feather=1.2,
     )
+    cba = np.asarray(choker_band_cut.image).copy()
+    cb_rf = cba[:, :, :3].astype(np.float32)
+    cba[(cb_rf[:, :, 0] > 168) & (cb_rf[:, :, 1] > 110) & ((cb_rf[:, :, 0] - cb_rf[:, :, 2]) > 8), 3] = 0
+    choker_band = _tighten(Image.fromarray(cba, "RGBA"), choker_band_cut.left, choker_band_cut.top)
+
+    choker_ring_cut = cut_poly_from_placed(
+        hc_placed, hc_ox, hc_oy,
+        [(hcx(384), hcy(792)), (hcx(463), hcy(792)), (hcx(463), hcy(920)), (hcx(384), hcy(920))],
+        feather=1.2,
+    )
+    cra = np.asarray(choker_ring_cut.image).copy()
+    cr_rf = cra[:, :, :3].astype(np.float32)
+    cra[(cr_rf[:, :, 0] > 168) & (cr_rf[:, :, 1] > 110) & ((cr_rf[:, :, 0] - cr_rf[:, :, 2]) > 8), 3] = 0
+    choker_ring = _tighten(Image.fromarray(cra, "RGBA"), choker_ring_cut.left, choker_ring_cut.top)
+
+    jkt = _render_mod_outerwear("biker_jacket")
+    jx, jy, jim = jkt["torso"]
+    j_arr = np.asarray(jim)
+    j_mid_x = 1500 - jx
+    j_mid_y = 1480 - jy
+
+    def _crop_j(x0: int, y0: int, x1: int, y1: int) -> CroppedLayer:
+        sub = j_arr[max(0, y0):min(j_arr.shape[0], y1), max(0, x0):min(j_arr.shape[1], x1)].copy()
+        return _tighten(Image.fromarray(sub, "RGBA"), jx + max(0, x0), jy + max(0, y0))
+
+    jb_im = Image.new("RGBA", (880, 460), (0, 0, 0, 0))
+    djb = ImageDraw.Draw(jb_im)
+    djb.polygon([(20, 40), (140, 40), (150, 420), (30, 420)], fill=(20, 16, 24, 225))
+    djb.polygon([(740, 40), (860, 40), (850, 420), (730, 420)], fill=(20, 16, 24, 225))
+    seams_im = Image.new("RGBA", (620, 520), (0, 0, 0, 0))
+    dsm = ImageDraw.Draw(seams_im)
+    dsm.line([(68, 40), (96, 480)], fill=(215, 220, 232, 210), width=4)
+    dsm.line([(552, 40), (524, 480)], fill=(215, 220, 232, 210), width=4)
+    hw_im = Image.new("RGBA", (660, 320), (0, 0, 0, 0))
+    dhw = ImageDraw.Draw(hw_im)
+    for hx, hy in [(44, 68), (86, 175), (616, 68), (574, 175)]:
+        dhw.ellipse((hx - 8, hy - 8, hx + 8, hy + 8), fill=(228, 232, 242, 255), outline=(45, 45, 55, 255), width=2)
+
+    outfit = {
+        "Top_Burgundy": top_burgundy,
+        "Jacket_Back": _tighten(jb_im, 1060, 1280),
+        "Jacket_Lapel_L": _crop_j(j_mid_x, 0, j_arr.shape[1], j_mid_y),
+        "Jacket_Lapel_R": _crop_j(0, 0, j_mid_x, j_mid_y),
+        "Jacket_Panel_L": _crop_j(j_mid_x, j_mid_y - 12, j_arr.shape[1], j_arr.shape[0]),
+        "Jacket_Panel_R": _crop_j(0, j_mid_y - 12, j_mid_x, j_arr.shape[0]),
+        "Jacket_Sleeve_L": _merge_cropped(_tighten(jkt["upperArmL"][2], jkt["upperArmL"][0], jkt["upperArmL"][1]), _tighten(jkt["forearmL"][2], jkt["forearmL"][0], jkt["forearmL"][1])),
+        "Jacket_Sleeve_R": _merge_cropped(_tighten(jkt["upperArmR"][2], jkt["upperArmR"][0], jkt["upperArmR"][1]), _tighten(jkt["forearmR"][2], jkt["forearmR"][0], jkt["forearmR"][1])),
+        "Jacket_Seams": _tighten(seams_im, 1190, 1340),
+        "Jacket_Hardware": _tighten(hw_im, 1170, 1220),
+        "Choker_Band": choker_band,
+        "Choker_Ring": choker_ring,
+    }
+
+    sk_x, sk_y, sk_im = _render_mod_bottom("pleated_miniskirt")["pelvis"]
+    sk_arr = np.asarray(sk_im)
+    skirt_back_im = Image.new("RGBA", (740, 260), (0, 0, 0, 0))
+    ImageDraw.Draw(skirt_back_im).polygon([(40, 30), (700, 30), (720, 240), (20, 240)], fill=(18, 14, 22, 255))
+    chain_im = Image.new("RGBA", (260, 150), (0, 0, 0, 0))
+    ImageDraw.Draw(chain_im).line([(15, 20), (110, 118), (235, 16)], fill=(226, 230, 240, 255), width=5)
+    straps_im = Image.new("RGBA", (290, 190), (0, 0, 0, 0))
+    dst = ImageDraw.Draw(straps_im)
+    dst.polygon([(12, 32), (274, 16), (272, 54), (14, 70)], fill=(24, 18, 24, 255))
+    dst.ellipse((122, 92, 162, 132), outline=(222, 226, 236, 255), width=6)
+    legs_mod = _render_mod_legwear("sheer_stockings_garter")
+    boots_mod = _render_mod_footwear("gothic_boots")
+
+    lower = {
+        "Lower_Skirt_Front": _tighten(sk_im, sk_x, sk_y),
+        "Lower_Skirt_Back": _tighten(skirt_back_im, 1130, 1980),
+        "Lower_Belt": _tighten(Image.fromarray(sk_arr[: min(sk_arr.shape[0], 130), :].copy(), "RGBA"), sk_x, sk_y),
+        "Lower_Chain": _tighten(chain_im, 1520, 1850),
+        "Lower_Stocking_L": _tighten(legs_mod["legL"][2], legs_mod["legL"][0], legs_mod["legL"][1]),
+        "Lower_Stocking_R": _tighten(legs_mod["legR"][2], legs_mod["legR"][0], legs_mod["legR"][1]),
+        "Lower_Straps": _tighten(straps_im, 1205, 2200),
+        "Lower_Boot_L": _tighten(boots_mod["footL"][2], boots_mod["footL"][0], boots_mod["footL"][1]),
+        "Lower_Boot_R": _tighten(boots_mod["footR"][2], boots_mod["footR"][0], boots_mod["footR"][1]),
+    }
+
     all_layers.update(outfit)
     all_layers.update(lower)
     all_layers.update(_build_face_group(placed_head, h_ox, h_oy))
@@ -2004,7 +2117,7 @@ def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dic
     all_layers.update(front_hair)
     all_layers.update(_build_effects_group(plates_dir / "butterflies_fx.png"))
 
-    del fb_placed, tnj_placed, hc_placed, hfr_placed, bpm_placed, placed_head, placed_bust_4k
+    del fb_placed, hc_placed, hfr_placed, placed_head, _placed_bust_4k
 
     groups_by_id = {g["id"]: g for g in manifest["groups"]}
     composite = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
@@ -2037,7 +2150,7 @@ def export_web_rig_bundle(
     bundle_dir: Path,
     logical_scale: float = 0.50,
     head_tex_scale: float = 1.00,
-    body_tex_scale: float = 0.55,
+    body_tex_scale: float = 0.72,
 ) -> None:
     layers_dir = bundle_dir / "layers"
     layers_dir.mkdir(parents=True, exist_ok=True)
@@ -2059,7 +2172,7 @@ def export_web_rig_bundle(
             tex_s = head_tex_scale if (gid in HIDPI_HEAD_GROUPS or lid in HIDPI_EXTRA_LAYERS) else body_tex_scale
             tw = max(1, int(round(cl.image.width * tex_s)))
             th = max(1, int(round(cl.image.height * tex_s)))
-            tex = cl.image if (tw == cl.image.width and th == cl.image.height) else cl.image.resize((tw, th), Image.Resampling.LANCZOS)
+            tex = _resize_rgba_premultiplied(cl.image, tw, th)
             rel_name = f"{lid}.png"
             tex.save(layers_dir / rel_name, optimize=True)
             entries.append(
@@ -2162,7 +2275,17 @@ def main() -> int:
 
     if args.export_web_bundle is not None:
         export_web_rig_bundle(all_layers, manifest, args.export_web_bundle)
-        print(f"Exported HiDPI web rig bundle to {args.export_web_bundle}")
+        from anime_body_wardrobe_rig import export_modular_wardrobe_bundle
+        from prepare_offline_bundles import build_static_model_bundle
+
+        bust_sub = getattr(build_all_ai_layers, "_last_bust_sub", None)
+        if bust_sub is not None:
+            export_modular_wardrobe_bundle(args.export_web_bundle, bust_sub)
+        model_bundle = build_static_model_bundle(root)
+        (args.export_web_bundle / "model_bundle.json").write_text(
+            json.dumps(model_bundle, indent=2) + "\n", encoding="utf-8"
+        )
+        print(f"Exported HiDPI web rig + modular wardrobe bundle to {args.export_web_bundle}")
 
     return 0
 

@@ -21,6 +21,18 @@
     {"id":"ParamHairFront","name":"Front hair sway","min":-1,"max":1,"default":0,"group":"physics"},
     {"id":"ParamHairSideL","name":"Left side hair sway","min":-1,"max":1,"default":0,"group":"physics"},
     {"id":"ParamHairSideR","name":"Right side hair sway","min":-1,"max":1,"default":0,"group":"physics"},
-    {"id":"ParamJacket","name":"Jacket secondary motion","min":-1,"max":1,"default":0,"group":"physics"}
+    {"id":"ParamJacket","name":"Jacket secondary motion","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamEyeLSmile","name":"Left eye smile","min":0,"max":1,"default":0,"group":"eyes"},
+    {"id":"ParamEyeRSmile","name":"Right eye smile","min":0,"max":1,"default":0,"group":"eyes"},
+    {"id":"ParamCheek","name":"Cheek blush intensity","min":0,"max":1,"default":0,"group":"face"},
+    {"id":"ParamArmLAngle","name":"Left shoulder arm angle","min":-45,"max":45,"default":0,"group":"limbs"},
+    {"id":"ParamArmRAngle","name":"Right shoulder arm angle","min":-45,"max":45,"default":0,"group":"limbs"},
+    {"id":"ParamForearmLAngle","name":"Left elbow bend","min":-65,"max":65,"default":0,"group":"limbs"},
+    {"id":"ParamForearmRAngle","name":"Right elbow bend","min":-65,"max":65,"default":0,"group":"limbs"},
+    {"id":"ParamHipSway","name":"Hip lateral sway","min":-15,"max":15,"default":0,"group":"body"},
+    {"id":"ParamLegShift","name":"Leg stance weight shift","min":-15,"max":15,"default":0,"group":"limbs"},
+    {"id":"ParamBustX","name":"Soft-body bust horizontal sway","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamBustY","name":"Soft-body bust vertical bounce","min":-1,"max":1,"default":0,"group":"physics"},
+    {"id":"ParamSkirtSway","name":"Bottom garment & skirt sway","min":-1,"max":1,"default":0,"group":"physics"}
   ]
 }

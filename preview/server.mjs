@@ -45,6 +45,9 @@ function buildModelBundle() {
   const expressions = Object.fromEntries(
     expressionsIndex.expressions.map(({ name, file }) => [name, readJsonSync(file)]),
   );
+  const wardrobe = readJsonSync("wardrobe.json");
+  const poses = readJsonSync("poses.json");
+  const hitZones = readJsonSync("hit_zones.json");
 
   return {
     contract,
@@ -54,6 +57,9 @@ function buildModelBundle() {
     expressionsIndex: expressionsIndex.expressions,
     motions,
     expressions,
+    wardrobe,
+    poses,
+    hitZones,
   };
 }
 

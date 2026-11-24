@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "defaultPreset": "gothic_canon",
+  "slots": [
+    {
+      "id": "underwear",
+      "labelRu": "Бельё (база)",
+      "required": true,
+      "defaultItem": "classic_black",
+      "items": [
+        { "id": "classic_black", "labelRu": "Чёрный базовый комплект", "tearable": false },
+        { "id": "crimson_lace", "labelRu": "Бордовое кружево", "tearable": false },
+        { "id": "pure_white", "labelRu": "Белый шёлк", "tearable": false }
+      ]
+    },
+    {
+      "id": "top",
+      "labelRu": "Верх",
+      "required": false,
+      "defaultItem": "burgundy_offshoulder",
+      "items": [
+        { "id": "none", "labelRu": "Снять верх", "tearable": false },
+        { "id": "burgundy_offshoulder", "labelRu": "Бордовый топ (плечи открыты)", "tearable": true, "toughness": 1.0 },
+        { "id": "white_shirt_tied", "labelRu": "Белая завязанная рубашка", "tearable": true, "toughness": 0.9 },
+        { "id": "cropped_hoodie", "labelRu": "Тёмный кроп-свитшот", "tearable": true, "toughness": 1.25 },
+        { "id": "silk_camisole", "labelRu": "Атласный корсетный топ", "tearable": true, "toughness": 0.85 }
+      ]
+    },
+    {
+      "id": "bottom",
+      "labelRu": "Низ",
+      "required": false,
+      "defaultItem": "pleated_miniskirt",
+      "items": [
+        { "id": "none", "labelRu": "Снять низ", "tearable": false },
+        { "id": "pleated_miniskirt", "labelRu": "Плиссированная готик-юбка", "tearable": true, "toughness": 1.0 },
+        { "id": "denim_shorts", "labelRu": "Короткие джинсовые шорты", "tearable": true, "toughness": 1.35 },
+        { "id": "crimson_pencil_skirt", "labelRu": "Бордовая юбка с разрезом", "tearable": true, "toughness": 0.9 },
+        { "id": "lounge_shorts", "labelRu": "Домашние мягкие шортики", "tearable": true, "toughness": 0.95 }
+      ]
+    },
+    {
+      "id": "outerwear",
+      "labelRu": "Верхняя одежда",
+      "required": false,
+      "defaultItem": "biker_jacket",
+      "items": [
+        { "id": "none", "labelRu": "Без куртки", "tearable": false },
+        { "id": "biker_jacket", "labelRu": "Кожаная косуха", "tearable": true, "toughness": 1.5 },
+        { "id": "oversized_cardigan", "labelRu": "Уютный кардиган", "tearable": true, "toughness": 1.05 }
+      ]
+    },
+    {
+      "id": "legwear",
+      "labelRu": "Чулки / гольфы",
+      "required": false,
+      "defaultItem": "sheer_stockings_garter",
+      "items": [
+        { "id": "none", "labelRu": "Голые ноги", "tearable": false },
+        { "id": "sheer_stockings_garter", "labelRu": "Капроновые чулки с гартером", "tearable": true, "toughness": 0.65 },
+        { "id": "crimson_ribbon_thighhighs", "labelRu": "Чёрные чулки с лентой", "tearable": true, "toughness": 0.75 },
+        { "id": "white_kneehighs", "labelRu": "Белые гольфы", "tearable": true, "toughness": 0.85 }
+      ]
+    },
+    {
+      "id": "footwear",
+      "labelRu": "Обувь",
+      "required": false,
+      "defaultItem": "gothic_boots",
+      "items": [
+        { "id": "none", "labelRu": "Босиком", "tearable": false },
+        { "id": "gothic_boots", "labelRu": "Высокие ботинки на пряжках", "tearable": false },
+        { "id": "strap_heels", "labelRu": "Туфли Мэри-Джейн", "tearable": false }
+      ]
+    },
+    {
+      "id": "choker",
+      "labelRu": "Аксессуары",
+      "required": false,
+      "defaultItem": "ring_choker",
+      "items": [
+        { "id": "none", "labelRu": "Без чокера", "tearable": false },
+        { "id": "ring_choker", "labelRu": "Кожаный чокер с кольцом", "tearable": false }
+      ]
+    },
+    {
+      "id": "hairStyle",
+      "labelRu": "Причёска",
+      "required": true,
+      "defaultItem": "full_bangs",
+      "items": [
+        { "id": "full_bangs", "labelRu": "Длинные с чёлкой", "tearable": false },
+        { "id": "open_forehead", "labelRu": "Длинные (открытый лоб)", "tearable": false },
+        { "id": "short_bob", "labelRu": "Короткое каре", "tearable": false }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "id": "base_lingerie",
+      "labelRu": "База тела (в белье)",
+      "equipped": {
+        "underwear": "classic_black",
+        "top": "none",
+        "bottom": "none",
+        "outerwear": "none",
+        "legwear": "none",
+        "footwear": "none",
+        "choker": "none",
+        "hairStyle": "full_bangs"
+      }
+    },
+    {
+      "id": "gothic_canon",
+      "labelRu": "Готик-рок (канон)",
+      "equipped": {
+        "underwear": "classic_black",
+        "top": "burgundy_offshoulder",
+        "bottom": "pleated_miniskirt",
+        "outerwear": "biker_jacket",
+        "legwear": "sheer_stockings_garter",
+        "footwear": "gothic_boots",
+        "choker": "ring_choker",
+        "hairStyle": "full_bangs"
+      }
+    },
+    {
+      "id": "street_casual",
+      "labelRu": "Городской стрит",
+      "equipped": {
+        "underwear": "pure_white",
+        "top": "white_shirt_tied",
+        "bottom": "denim_shorts",
+        "outerwear": "none",
+        "legwear": "white_kneehighs",
+        "footwear": "strap_heels",
+        "choker": "ring_choker",
+        "hairStyle": "full_bangs"
+      }
+    },
+    {
+      "id": "cozy_home",
+      "labelRu": "Домашний уют",
+      "equipped": {
+        "underwear": "pure_white",
+        "top": "cropped_hoodie",
+        "bottom": "lounge_shorts",
+        "outerwear": "oversized_cardigan",
+        "legwear": "white_kneehighs",
+        "footwear": "none",
+        "choker": "none",
+        "hairStyle": "open_forehead"
+      }
+    },
+    {
+      "id": "evening_crimson",
+      "labelRu": "Вечерний бордо",
+      "equipped": {
+        "underwear": "crimson_lace",
+        "top": "silk_camisole",
+        "bottom": "crimson_pencil_skirt",
+        "outerwear": "none",
+        "legwear": "crimson_ribbon_thighhighs",
+        "footwear": "strap_heels",
+        "choker": "ring_choker",
+        "hairStyle": "open_forehead"
+      }
+    }
+  ]
+}

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Ай — Живой персонаж · 92-слойная Live2D студия</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <title>Ай — Живой персонаж · Гардероб, физика ткани и 31 параметр Live2D</title>
+  <link rel="stylesheet" href="./styles.css?v=5.0" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -14,22 +14,22 @@
       <div class="brand">
         <div class="brand-title">
           Ай · Живой персонаж
-          <span class="badge">92 слоя · HiDPI</span>
+          <span class="badge">v5.0 · 31 параметр</span>
         </div>
         <div class="brand-sub">
-          Оригинальный риг 3000×5000 PSD под управлением <code>runtime-core@0.6.0</code>
+          Полное живое тело, модульный гардероб, деформация/разрыв ткани и трекинг взгляда (<code>runtime-core</code>)
         </div>
       </div>
 
       <section class="section">
         <div class="section-header">
-          <span>Камера и фон</span>
+          <span>Камера и фон (колесо мыши — зум)</span>
           <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="camera-chips">
-          <button class="chip active" data-cam="portrait">Портрет</button>
+          <button class="chip active" data-cam="full">Полный рост</button>
+          <button class="chip" data-cam="portrait">Портрет</button>
           <button class="chip" data-cam="face">Крупный план</button>
-          <button class="chip" data-cam="full">Полный рост</button>
         </div>
         <div class="chip-grid" id="bg-chips">
           <button class="chip active" data-bg="bg-dark">Обсидиан</button>
@@ -38,12 +38,49 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section accent-section">
         <div class="section-header">
-          <span>Трекинг и липсинк</span>
+          <span>Интерактивность на сцене</span>
+          <span id="cloth-tension-badge" class="tension-pill">Натяжение: 0%</span>
+        </div>
+        <div class="chip-grid" id="tool-mode-chips">
+          <button class="chip active" data-tool="interact" title="Нажимайте, гладьте по голове или задержите взгляд">👋 Касания и реакции</button>
+          <button class="chip" data-tool="cloth" title="Зажмите мышь/тачпад на одежде, тяните и рвите при сильном натяжении">✂️ Тянуть / рвать ткань</button>
         </div>
         <div class="chip-grid">
-          <button class="chip active" id="btn-pointer-track">Взгляд: ВКЛ</button>
+          <button class="chip" id="btn-repair-cloth">🧵 Починить всю одежду</button>
+          <button class="chip active" id="btn-pointer-track">👁 Взгляд за курсором: ВКЛ</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Модульный гардероб (Mix &amp; Match)</span>
+        </div>
+        <div class="chip-grid" id="wardrobe-presets"></div>
+        <div class="wardrobe-slots" id="wardrobe-slots"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Позы и пластика тела (7 поз)</span>
+        </div>
+        <div class="chip-grid" id="pose-chips"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Эмоции (11 .exp3.json)</span>
+        </div>
+        <div class="chip-grid" id="expression-chips"></div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Анимации и голос</span>
+        </div>
+        <div class="chip-grid" id="motion-chips"></div>
+        <div class="chip-grid" style="margin-top:4px;">
           <button class="chip" id="btn-mic-sync">Микрофон: ВЫКЛ</button>
           <button class="chip" id="btn-audio-file">Аудиофайл</button>
           <button class="chip" id="btn-talk-sim">Демо речи: ВЫКЛ</button>
@@ -61,27 +98,13 @@
 
       <section class="section">
         <div class="section-header">
-          <span>Эмоции (11 .exp3.json)</span>
-        </div>
-        <div class="chip-grid" id="expression-chips"></div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <span>Анимации (6 клипов)</span>
-        </div>
-        <div class="chip-grid" id="motion-chips"></div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <span>Проверка перекрытий слоёв</span>
+          <span>Быстрые фильтры слоёв</span>
         </div>
         <div class="chip-grid" id="overlap-chips">
           <button class="chip active" data-preset="all">Все слои</button>
-          <button class="chip" data-preset="no-bangs">Скрыть чёлку (лоб/брови)</button>
-          <button class="chip" data-preset="no-jacket">Скрыть куртку (плечи/руки)</button>
-          <button class="chip" data-preset="no-outfit">Только база тела</button>
+          <button class="chip" data-preset="no-bangs">Без чёлки (чистый лоб)</button>
+          <button class="chip" data-preset="no-jacket">Без верхней одежды</button>
+          <button class="chip" data-preset="no-outfit">База тела в белье</button>
         </div>
       </section>
     </aside>
@@ -91,10 +114,21 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка 92 слоёв PSD и runtime-core…</span>
+          <span id="hud-status">Загрузка 92 слоёв PSD и модульного гардероба…</span>
         </div>
-        <div class="hud-pill" id="hud-expr">Эмоция: neutral · Движение: idle</div>
+        <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Стойка</div>
       </div>
+
+      <!-- Live Character Reaction Bubble -->
+      <div class="reaction-toast" id="reaction-toast" hidden>
+        <span class="reaction-zone" id="reaction-zone">Голова</span>
+        <span class="reaction-text" id="reaction-text">Мм?.. Приятно, когда гладят по голове~</span>
+      </div>
+
+      <div class="stage-hint" id="stage-hint">
+        Двигайте курсор/тачпад — Ай следит глазами и головой · Нажимайте на зоны тела или включите «✂️ Тянуть / рвать ткань»
+      </div>
+
       <canvas id="rig-canvas"></canvas>
       <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
@@ -103,7 +137,7 @@
     <aside class="panel right-drawer" id="right-drawer">
       <section class="section">
         <div class="section-header">
-          <span>Параметры Live2D (19)</span>
+          <span>Живые параметры Live2D (31)</span>
         </div>
         <div class="param-list" id="param-list"></div>
       </section>
@@ -120,8 +154,8 @@
   <!-- Mobile / Telegram Mini App Bottom Nav -->
   <nav class="mobile-nav" id="mobile-nav">
     <button class="chip active" data-mview="stage">Сцена</button>
-    <button class="chip" data-mview="controls">Пульт</button>
-    <button class="chip" data-mview="layers">92 слоя</button>
+    <button class="chip" data-mview="controls">Гардероб и пульт</button>
+    <button class="chip" data-mview="layers">31 пар. / Слои</button>
     <button class="chip" data-mview="gallery">TG-пак</button>
   </nav>
 
@@ -139,6 +173,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=4.0"></script>
+  <script type="module" src="./app.js?v=5.0"></script>
 </body>
 </html>

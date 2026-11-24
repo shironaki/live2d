@@ -1,0 +1,345 @@
+{
+  "logicalSize": [
+    1500,
+    2500
+  ],
+  "joints": {
+    "neck": [
+      750.0,
+      511.7
+    ],
+    "torso": [
+      750.0,
+      850.75
+    ],
+    "bust": [
+      750.0,
+      654.46
+    ],
+    "pelvis": [
+      750.0,
+      1002.44
+    ],
+    "shoulderL": [
+      922.2,
+      552.74
+    ],
+    "shoulderR": [
+      577.8,
+      552.74
+    ],
+    "elbowL": [
+      986.45,
+      852.54
+    ],
+    "elbowR": [
+      513.55,
+      852.54
+    ],
+    "wristL": [
+      1057.83,
+      1123.78
+    ],
+    "wristR": [
+      442.17,
+      1123.78
+    ],
+    "hipL": [
+      838.33,
+      1127.35
+    ],
+    "hipR": [
+      661.67,
+      1127.35
+    ],
+    "ankleL": [
+      808.0,
+      2094.55
+    ],
+    "ankleR": [
+      692.0,
+      2094.55
+    ]
+  },
+  "softBodyBust": {
+    "file": "wardrobe/body_bust.png",
+    "x": 583.5,
+    "y": 560.0,
+    "w": 333.0,
+    "h": 219.5
+  },
+  "items": {
+    "underwear": {
+      "classic_black": {
+        "bra": {
+          "file": "wardrobe/underwear_classic_black_bra.png",
+          "x": 528.0,
+          "y": 563.0,
+          "w": 453.0,
+          "h": 205.5
+        },
+        "panties": {
+          "file": "wardrobe/underwear_classic_black_panties.png",
+          "x": 541.5,
+          "y": 914.5,
+          "w": 418.5,
+          "h": 295.5
+        }
+      },
+      "crimson_lace": {
+        "bra": {
+          "file": "wardrobe/underwear_crimson_lace_bra.png",
+          "x": 528.0,
+          "y": 563.0,
+          "w": 453.0,
+          "h": 205.5
+        },
+        "panties": {
+          "file": "wardrobe/underwear_crimson_lace_panties.png",
+          "x": 541.5,
+          "y": 914.5,
+          "w": 418.5,
+          "h": 295.5
+        }
+      },
+      "pure_white": {
+        "bra": {
+          "file": "wardrobe/underwear_pure_white_bra.png",
+          "x": 528.0,
+          "y": 563.0,
+          "w": 453.0,
+          "h": 205.5
+        },
+        "panties": {
+          "file": "wardrobe/underwear_pure_white_panties.png",
+          "x": 541.5,
+          "y": 914.5,
+          "w": 418.5,
+          "h": 295.5
+        }
+      }
+    },
+    "top": {
+      "burgundy_offshoulder": {
+        "torso": {
+          "file": "wardrobe/top_burgundy_offshoulder_torso.png",
+          "x": 517.5,
+          "y": 535.5,
+          "w": 469.5,
+          "h": 296.5
+        }
+      },
+      "white_shirt_tied": {
+        "torso": {
+          "file": "wardrobe/top_white_shirt_tied_torso.png",
+          "x": 494.5,
+          "y": 427.0,
+          "w": 513.5,
+          "h": 441.5
+        }
+      },
+      "silk_camisole": {
+        "torso": {
+          "file": "wardrobe/top_silk_camisole_torso.png",
+          "x": 528.0,
+          "y": 475.5,
+          "w": 448.5,
+          "h": 501.0
+        }
+      },
+      "cropped_hoodie": {
+        "torso": {
+          "file": "wardrobe/top_cropped_hoodie_torso.png",
+          "x": 545.5,
+          "y": 412.0,
+          "w": 411.5,
+          "h": 419.0
+        },
+        "armL": {
+          "file": "wardrobe/top_cropped_hoodie_armL.png",
+          "x": 906.0,
+          "y": 484.5,
+          "w": 208.0,
+          "h": 632.0
+        },
+        "armR": {
+          "file": "wardrobe/top_cropped_hoodie_armR.png",
+          "x": 388.5,
+          "y": 486.5,
+          "w": 207.5,
+          "h": 630.0
+        }
+      }
+    },
+    "bottom": {
+      "pleated_miniskirt": {
+        "pelvis": {
+          "file": "wardrobe/bottom_pleated_miniskirt_pelvis.png",
+          "x": 506.0,
+          "y": 862.0,
+          "w": 489.5,
+          "h": 330.5
+        }
+      },
+      "denim_shorts": {
+        "pelvis": {
+          "file": "wardrobe/bottom_denim_shorts_pelvis.png",
+          "x": 530.5,
+          "y": 872.5,
+          "w": 441.5,
+          "h": 348.0
+        }
+      },
+      "crimson_pencil_skirt": {
+        "pelvis": {
+          "file": "wardrobe/bottom_crimson_pencil_skirt_pelvis.png",
+          "x": 543.0,
+          "y": 908.5,
+          "w": 416.5,
+          "h": 490.5
+        }
+      },
+      "lounge_shorts": {
+        "pelvis": {
+          "file": "wardrobe/bottom_lounge_shorts_pelvis.png",
+          "x": 530.0,
+          "y": 829.5,
+          "w": 442.5,
+          "h": 387.0
+        }
+      }
+    },
+    "outerwear": {
+      "biker_jacket": {
+        "torso": {
+          "file": "wardrobe/outerwear_biker_jacket_torso.png",
+          "x": 495.5,
+          "y": 650.5,
+          "w": 509.0,
+          "h": 371.0
+        },
+        "armL": {
+          "file": "wardrobe/outerwear_biker_jacket_armL.png",
+          "x": 917.5,
+          "y": 615.5,
+          "w": 198.0,
+          "h": 513.5
+        },
+        "armR": {
+          "file": "wardrobe/outerwear_biker_jacket_armR.png",
+          "x": 383.0,
+          "y": 615.5,
+          "w": 200.5,
+          "h": 513.5
+        }
+      },
+      "oversized_cardigan": {
+        "torso": {
+          "file": "wardrobe/outerwear_oversized_cardigan_torso.png",
+          "x": 519.0,
+          "y": 542.0,
+          "w": 461.0,
+          "h": 665.5
+        },
+        "armL": {
+          "file": "wardrobe/outerwear_oversized_cardigan_armL.png",
+          "x": 929.0,
+          "y": 605.0,
+          "w": 191.0,
+          "h": 532.0
+        },
+        "armR": {
+          "file": "wardrobe/outerwear_oversized_cardigan_armR.png",
+          "x": 380.5,
+          "y": 578.0,
+          "w": 192.5,
+          "h": 559.0
+        }
+      }
+    },
+    "legwear": {
+      "sheer_stockings_garter": {
+        "legL": {
+          "file": "wardrobe/legwear_sheer_stockings_garter_legL.png",
+          "x": 748.5,
+          "y": 1143.5,
+          "w": 209.5,
+          "h": 862.5
+        },
+        "legR": {
+          "file": "wardrobe/legwear_sheer_stockings_garter_legR.png",
+          "x": 542.5,
+          "y": 1143.5,
+          "w": 209.5,
+          "h": 862.5
+        }
+      },
+      "white_kneehighs": {
+        "legL": {
+          "file": "wardrobe/legwear_white_kneehighs_legL.png",
+          "x": 757.0,
+          "y": 1300.5,
+          "w": 177.0,
+          "h": 1034.0
+        },
+        "legR": {
+          "file": "wardrobe/legwear_white_kneehighs_legR.png",
+          "x": 566.5,
+          "y": 1300.5,
+          "w": 176.5,
+          "h": 1034.0
+        }
+      },
+      "crimson_ribbon_thighhighs": {
+        "legL": {
+          "file": "wardrobe/legwear_crimson_ribbon_thighhighs_legL.png",
+          "x": 755.0,
+          "y": 1408.5,
+          "w": 151.5,
+          "h": 932.0
+        },
+        "legR": {
+          "file": "wardrobe/legwear_crimson_ribbon_thighhighs_legR.png",
+          "x": 594.0,
+          "y": 1408.5,
+          "w": 151.5,
+          "h": 932.0
+        }
+      }
+    },
+    "footwear": {
+      "gothic_boots": {
+        "footL": {
+          "file": "wardrobe/footwear_gothic_boots_footL.png",
+          "x": 750.0,
+          "y": 1970.0,
+          "w": 115.0,
+          "h": 388.0
+        },
+        "footR": {
+          "file": "wardrobe/footwear_gothic_boots_footR.png",
+          "x": 636.5,
+          "y": 1970.0,
+          "w": 114.5,
+          "h": 388.0
+        }
+      },
+      "strap_heels": {
+        "footL": {
+          "file": "wardrobe/footwear_strap_heels_footL.png",
+          "x": 753.0,
+          "y": 2083.5,
+          "w": 124.0,
+          "h": 260.5
+        },
+        "footR": {
+          "file": "wardrobe/footwear_strap_heels_footR.png",
+          "x": 623.5,
+          "y": 2083.5,
+          "w": 124.0,
+          "h": 260.5
+        }
+      }
+    }
+  }
+}

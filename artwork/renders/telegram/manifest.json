@@ -9,77 +9,77 @@
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544741
+      "sizeBytes": 600848
     },
     "smile": {
       "file": "expressions/smile.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544744
+      "sizeBytes": 600691
     },
     "happy": {
       "file": "expressions/happy.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544561
+      "sizeBytes": 600223
     },
     "shy": {
       "file": "expressions/shy.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544774
+      "sizeBytes": 600691
     },
     "curious": {
       "file": "expressions/curious.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 545120
+      "sizeBytes": 601241
     },
     "laugh": {
       "file": "expressions/laugh.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544386
+      "sizeBytes": 599689
     },
     "surprised": {
       "file": "expressions/surprised.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 545225
+      "sizeBytes": 601290
     },
     "sad": {
       "file": "expressions/sad.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544595
+      "sizeBytes": 600681
     },
     "angry": {
       "file": "expressions/angry.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 543998
+      "sizeBytes": 600127
     },
     "annoyed": {
       "file": "expressions/annoyed.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 544039
+      "sizeBytes": 600285
     },
     "sleepy": {
       "file": "expressions/sleepy.png",
       "mediaType": "photo",
       "width": 720,
       "height": 900,
-      "sizeBytes": 543897
+      "sizeBytes": 599980
     }
   },
   "motions": {
@@ -92,7 +92,7 @@
       "fps": 15,
       "frameCount": 48,
       "fallbackExpression": "neutral",
-      "sizeBytes": 937276
+      "sizeBytes": 1194300
     },
     "greeting": {
       "file": "motions/greeting.gif",
@@ -103,7 +103,7 @@
       "fps": 15,
       "frameCount": 33,
       "fallbackExpression": "smile",
-      "sizeBytes": 1389797
+      "sizeBytes": 1563029
     },
     "blink": {
       "file": "motions/blink.gif",
@@ -114,7 +114,7 @@
       "fps": 15,
       "frameCount": 15,
       "fallbackExpression": "neutral",
-      "sizeBytes": 192791
+      "sizeBytes": 243888
     },
     "curious": {
       "file": "motions/curious.gif",
@@ -125,7 +125,7 @@
       "fps": 15,
       "frameCount": 39,
       "fallbackExpression": "curious",
-      "sizeBytes": 1718117
+      "sizeBytes": 1870795
     },
     "laugh": {
       "file": "motions/laugh.gif",
@@ -136,7 +136,7 @@
       "fps": 15,
       "frameCount": 42,
       "fallbackExpression": "laugh",
-      "sizeBytes": 1897932
+      "sizeBytes": 1925598
     },
     "farewell": {
       "file": "motions/farewell.gif",
@@ -147,7 +147,7 @@
       "fps": 15,
       "frameCount": 33,
       "fallbackExpression": "shy",
-      "sizeBytes": 1500040
+      "sizeBytes": 1548606
     }
   }
 }

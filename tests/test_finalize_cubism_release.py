@@ -14,9 +14,12 @@ from prepare_offline_bundles import build_static_model_bundle, stage_android_ass
 class FinalizeAndOfflineBundleTests(unittest.TestCase):
     def test_static_model_bundle_and_android_offline_staging(self):
         bundle = build_static_model_bundle(ROOT)
-        self.assertEqual(len(bundle["parameterDefinitions"]), 19)
+        self.assertEqual(len(bundle["parameterDefinitions"]), 31)
         self.assertEqual(len(bundle["expressionsIndex"]), 11)
         self.assertEqual(len(bundle["motionsIndex"]), 6)
+        self.assertIn("wardrobe", bundle)
+        self.assertIn("poses", bundle)
+        self.assertIn("hitZones", bundle)
 
         with tempfile.TemporaryDirectory() as tmp:
             staged = stage_android_assets(ROOT, Path(tmp) / "ai_studio")

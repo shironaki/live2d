@@ -303,6 +303,30 @@
           -1,
           1
         ]
+      },
+      {
+        "parameter": "ParamBustX",
+        "source": "bustPhysicsX",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamBustY",
+        "source": "bustPhysicsY",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamSkirtSway",
+        "source": "skirtPhysics",
+        "range": [
+          -1,
+          1
+        ]
       }
     ]
   },
@@ -458,6 +482,102 @@
       "max": 1,
       "default": 0,
       "group": "physics"
+    },
+    {
+      "id": "ParamEyeLSmile",
+      "name": "Left eye smile",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeRSmile",
+      "name": "Right eye smile",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamCheek",
+      "name": "Cheek blush intensity",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamArmLAngle",
+      "name": "Left shoulder arm angle",
+      "min": -45,
+      "max": 45,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamArmRAngle",
+      "name": "Right shoulder arm angle",
+      "min": -45,
+      "max": 45,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamForearmLAngle",
+      "name": "Left elbow bend",
+      "min": -65,
+      "max": 65,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamForearmRAngle",
+      "name": "Right elbow bend",
+      "min": -65,
+      "max": 65,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamHipSway",
+      "name": "Hip lateral sway",
+      "min": -15,
+      "max": 15,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamLegShift",
+      "name": "Leg stance weight shift",
+      "min": -15,
+      "max": 15,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamBustX",
+      "name": "Soft-body bust horizontal sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamBustY",
+      "name": "Soft-body bust vertical bounce",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamSkirtSway",
+      "name": "Bottom garment & skirt sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
     }
   ],
   "physicsGroups": [
@@ -496,6 +616,33 @@
       "stiffness": 0.42,
       "damping": 0.86,
       "delay": 0.12
+    },
+    {
+      "id": "BustX_Physics",
+      "input": "ParamBodyAngleX",
+      "output": "ParamBustX",
+      "target": "Soft-body chest lateral sway",
+      "stiffness": 0.34,
+      "damping": 0.74,
+      "delay": 0.14
+    },
+    {
+      "id": "BustY_Physics",
+      "input": "ParamBodyAngleY",
+      "output": "ParamBustY",
+      "target": "Soft-body chest vertical bounce",
+      "stiffness": 0.36,
+      "damping": 0.72,
+      "delay": 0.13
+    },
+    {
+      "id": "Skirt_Physics",
+      "input": "ParamHipSway",
+      "output": "ParamSkirtSway",
+      "target": "Skirt and bottom garment follow-through",
+      "stiffness": 0.3,
+      "damping": 0.8,
+      "delay": 0.16
     }
   ],
   "motionsIndex": [
@@ -1331,6 +1478,21 @@
           "Id": "ParamMouthOpenY",
           "Value": 0,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.0,
+          "Blend": "Add"
         }
       ]
     },
@@ -1353,6 +1515,21 @@
           "Id": "ParamEyeROpen",
           "Value": 0.92,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.35,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.35,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.22,
+          "Blend": "Add"
         }
       ]
     },
@@ -1390,6 +1567,21 @@
           "Id": "ParamBrowRY",
           "Value": 0.35,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.65,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.65,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.38,
+          "Blend": "Add"
         }
       ]
     },
@@ -1417,6 +1609,21 @@
           "Id": "ParamBrowRY",
           "Value": -0.15,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.25,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.25,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.92,
+          "Blend": "Add"
         }
       ]
     },
@@ -1486,6 +1693,21 @@
           "Id": "ParamBrowRY",
           "Value": 0.4,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.88,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.88,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.45,
+          "Blend": "Add"
         }
       ]
     },
@@ -1523,6 +1745,11 @@
           "Id": "ParamBrowRY",
           "Value": 0.8,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.3,
+          "Blend": "Add"
         }
       ]
     },
@@ -1582,6 +1809,11 @@
           "Id": "ParamBrowRY",
           "Value": -0.7,
           "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.25,
+          "Blend": "Add"
         }
       ]
     },
@@ -1639,5 +1871,572 @@
         }
       ]
     }
+  },
+  "wardrobe": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "defaultPreset": "gothic_canon",
+    "slots": [
+      {
+        "id": "underwear",
+        "labelRu": "\u0411\u0435\u043b\u044c\u0451 (\u0431\u0430\u0437\u0430)",
+        "required": true,
+        "defaultItem": "classic_black",
+        "items": [
+          {
+            "id": "classic_black",
+            "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0439 \u0431\u0430\u0437\u043e\u0432\u044b\u0439 \u043a\u043e\u043c\u043f\u043b\u0435\u043a\u0442",
+            "tearable": false
+          },
+          {
+            "id": "crimson_lace",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u043e\u0435 \u043a\u0440\u0443\u0436\u0435\u0432\u043e",
+            "tearable": false
+          },
+          {
+            "id": "pure_white",
+            "labelRu": "\u0411\u0435\u043b\u044b\u0439 \u0448\u0451\u043b\u043a",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "top",
+        "labelRu": "\u0412\u0435\u0440\u0445",
+        "required": false,
+        "defaultItem": "burgundy_offshoulder",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0421\u043d\u044f\u0442\u044c \u0432\u0435\u0440\u0445",
+            "tearable": false
+          },
+          {
+            "id": "burgundy_offshoulder",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u044b\u0439 \u0442\u043e\u043f (\u043f\u043b\u0435\u0447\u0438 \u043e\u0442\u043a\u0440\u044b\u0442\u044b)",
+            "tearable": true,
+            "toughness": 1.0
+          },
+          {
+            "id": "white_shirt_tied",
+            "labelRu": "\u0411\u0435\u043b\u0430\u044f \u0437\u0430\u0432\u044f\u0437\u0430\u043d\u043d\u0430\u044f \u0440\u0443\u0431\u0430\u0448\u043a\u0430",
+            "tearable": true,
+            "toughness": 0.9
+          },
+          {
+            "id": "cropped_hoodie",
+            "labelRu": "\u0422\u0451\u043c\u043d\u044b\u0439 \u043a\u0440\u043e\u043f-\u0441\u0432\u0438\u0442\u0448\u043e\u0442",
+            "tearable": true,
+            "toughness": 1.25
+          },
+          {
+            "id": "silk_camisole",
+            "labelRu": "\u0410\u0442\u043b\u0430\u0441\u043d\u044b\u0439 \u043a\u043e\u0440\u0441\u0435\u0442\u043d\u044b\u0439 \u0442\u043e\u043f",
+            "tearable": true,
+            "toughness": 0.85
+          }
+        ]
+      },
+      {
+        "id": "bottom",
+        "labelRu": "\u041d\u0438\u0437",
+        "required": false,
+        "defaultItem": "pleated_miniskirt",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0421\u043d\u044f\u0442\u044c \u043d\u0438\u0437",
+            "tearable": false
+          },
+          {
+            "id": "pleated_miniskirt",
+            "labelRu": "\u041f\u043b\u0438\u0441\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f \u0433\u043e\u0442\u0438\u043a-\u044e\u0431\u043a\u0430",
+            "tearable": true,
+            "toughness": 1.0
+          },
+          {
+            "id": "denim_shorts",
+            "labelRu": "\u041a\u043e\u0440\u043e\u0442\u043a\u0438\u0435 \u0434\u0436\u0438\u043d\u0441\u043e\u0432\u044b\u0435 \u0448\u043e\u0440\u0442\u044b",
+            "tearable": true,
+            "toughness": 1.35
+          },
+          {
+            "id": "crimson_pencil_skirt",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u0430\u044f \u044e\u0431\u043a\u0430 \u0441 \u0440\u0430\u0437\u0440\u0435\u0437\u043e\u043c",
+            "tearable": true,
+            "toughness": 0.9
+          },
+          {
+            "id": "lounge_shorts",
+            "labelRu": "\u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0435 \u043c\u044f\u0433\u043a\u0438\u0435 \u0448\u043e\u0440\u0442\u0438\u043a\u0438",
+            "tearable": true,
+            "toughness": 0.95
+          }
+        ]
+      },
+      {
+        "id": "outerwear",
+        "labelRu": "\u0412\u0435\u0440\u0445\u043d\u044f\u044f \u043e\u0434\u0435\u0436\u0434\u0430",
+        "required": false,
+        "defaultItem": "biker_jacket",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u0435\u0437 \u043a\u0443\u0440\u0442\u043a\u0438",
+            "tearable": false
+          },
+          {
+            "id": "biker_jacket",
+            "labelRu": "\u041a\u043e\u0436\u0430\u043d\u0430\u044f \u043a\u043e\u0441\u0443\u0445\u0430",
+            "tearable": true,
+            "toughness": 1.5
+          },
+          {
+            "id": "oversized_cardigan",
+            "labelRu": "\u0423\u044e\u0442\u043d\u044b\u0439 \u043a\u0430\u0440\u0434\u0438\u0433\u0430\u043d",
+            "tearable": true,
+            "toughness": 1.05
+          }
+        ]
+      },
+      {
+        "id": "legwear",
+        "labelRu": "\u0427\u0443\u043b\u043a\u0438 / \u0433\u043e\u043b\u044c\u0444\u044b",
+        "required": false,
+        "defaultItem": "sheer_stockings_garter",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0413\u043e\u043b\u044b\u0435 \u043d\u043e\u0433\u0438",
+            "tearable": false
+          },
+          {
+            "id": "sheer_stockings_garter",
+            "labelRu": "\u041a\u0430\u043f\u0440\u043e\u043d\u043e\u0432\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u0433\u0430\u0440\u0442\u0435\u0440\u043e\u043c",
+            "tearable": true,
+            "toughness": 0.65
+          },
+          {
+            "id": "crimson_ribbon_thighhighs",
+            "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u043b\u0435\u043d\u0442\u043e\u0439",
+            "tearable": true,
+            "toughness": 0.75
+          },
+          {
+            "id": "white_kneehighs",
+            "labelRu": "\u0411\u0435\u043b\u044b\u0435 \u0433\u043e\u043b\u044c\u0444\u044b",
+            "tearable": true,
+            "toughness": 0.85
+          }
+        ]
+      },
+      {
+        "id": "footwear",
+        "labelRu": "\u041e\u0431\u0443\u0432\u044c",
+        "required": false,
+        "defaultItem": "gothic_boots",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u043e\u0441\u0438\u043a\u043e\u043c",
+            "tearable": false
+          },
+          {
+            "id": "gothic_boots",
+            "labelRu": "\u0412\u044b\u0441\u043e\u043a\u0438\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438 \u043d\u0430 \u043f\u0440\u044f\u0436\u043a\u0430\u0445",
+            "tearable": false
+          },
+          {
+            "id": "strap_heels",
+            "labelRu": "\u0422\u0443\u0444\u043b\u0438 \u041c\u044d\u0440\u0438-\u0414\u0436\u0435\u0439\u043d",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "choker",
+        "labelRu": "\u0410\u043a\u0441\u0435\u0441\u0441\u0443\u0430\u0440\u044b",
+        "required": false,
+        "defaultItem": "ring_choker",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u0435\u0437 \u0447\u043e\u043a\u0435\u0440\u0430",
+            "tearable": false
+          },
+          {
+            "id": "ring_choker",
+            "labelRu": "\u041a\u043e\u0436\u0430\u043d\u044b\u0439 \u0447\u043e\u043a\u0435\u0440 \u0441 \u043a\u043e\u043b\u044c\u0446\u043e\u043c",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "hairStyle",
+        "labelRu": "\u041f\u0440\u0438\u0447\u0451\u0441\u043a\u0430",
+        "required": true,
+        "defaultItem": "full_bangs",
+        "items": [
+          {
+            "id": "full_bangs",
+            "labelRu": "\u0414\u043b\u0438\u043d\u043d\u044b\u0435 \u0441 \u0447\u0451\u043b\u043a\u043e\u0439",
+            "tearable": false
+          },
+          {
+            "id": "open_forehead",
+            "labelRu": "\u0414\u043b\u0438\u043d\u043d\u044b\u0435 (\u043e\u0442\u043a\u0440\u044b\u0442\u044b\u0439 \u043b\u043e\u0431)",
+            "tearable": false
+          },
+          {
+            "id": "short_bob",
+            "labelRu": "\u041a\u043e\u0440\u043e\u0442\u043a\u043e\u0435 \u043a\u0430\u0440\u0435",
+            "tearable": false
+          }
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "id": "base_lingerie",
+        "labelRu": "\u0411\u0430\u0437\u0430 \u0442\u0435\u043b\u0430 (\u0432 \u0431\u0435\u043b\u044c\u0435)",
+        "equipped": {
+          "underwear": "classic_black",
+          "top": "none",
+          "bottom": "none",
+          "outerwear": "none",
+          "legwear": "none",
+          "footwear": "none",
+          "choker": "none",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "gothic_canon",
+        "labelRu": "\u0413\u043e\u0442\u0438\u043a-\u0440\u043e\u043a (\u043a\u0430\u043d\u043e\u043d)",
+        "equipped": {
+          "underwear": "classic_black",
+          "top": "burgundy_offshoulder",
+          "bottom": "pleated_miniskirt",
+          "outerwear": "biker_jacket",
+          "legwear": "sheer_stockings_garter",
+          "footwear": "gothic_boots",
+          "choker": "ring_choker",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "street_casual",
+        "labelRu": "\u0413\u043e\u0440\u043e\u0434\u0441\u043a\u043e\u0439 \u0441\u0442\u0440\u0438\u0442",
+        "equipped": {
+          "underwear": "pure_white",
+          "top": "white_shirt_tied",
+          "bottom": "denim_shorts",
+          "outerwear": "none",
+          "legwear": "white_kneehighs",
+          "footwear": "strap_heels",
+          "choker": "ring_choker",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "cozy_home",
+        "labelRu": "\u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0439 \u0443\u044e\u0442",
+        "equipped": {
+          "underwear": "pure_white",
+          "top": "cropped_hoodie",
+          "bottom": "lounge_shorts",
+          "outerwear": "oversized_cardigan",
+          "legwear": "white_kneehighs",
+          "footwear": "none",
+          "choker": "none",
+          "hairStyle": "open_forehead"
+        }
+      },
+      {
+        "id": "evening_crimson",
+        "labelRu": "\u0412\u0435\u0447\u0435\u0440\u043d\u0438\u0439 \u0431\u043e\u0440\u0434\u043e",
+        "equipped": {
+          "underwear": "crimson_lace",
+          "top": "silk_camisole",
+          "bottom": "crimson_pencil_skirt",
+          "outerwear": "none",
+          "legwear": "crimson_ribbon_thighhighs",
+          "footwear": "strap_heels",
+          "choker": "ring_choker",
+          "hairStyle": "open_forehead"
+        }
+      }
+    ]
+  },
+  "poses": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "defaultPose": "natural_idle",
+    "poses": [
+      {
+        "id": "natural_idle",
+        "labelRu": "\u0416\u0438\u0432\u0430\u044f \u0441\u0442\u043e\u0439\u043a\u0430",
+        "parameters": {
+          "ParamArmLAngle": -4,
+          "ParamArmRAngle": 4,
+          "ParamForearmLAngle": -6,
+          "ParamForearmRAngle": 6,
+          "ParamHipSway": 0,
+          "ParamLegShift": 0,
+          "ParamBodyAngleZ": 0
+        }
+      },
+      {
+        "id": "hand_on_hip",
+        "labelRu": "\u041c\u043e\u0434\u0435\u043b\u044c\u043d\u0430\u044f (\u0431\u0435\u0434\u0440\u043e)",
+        "parameters": {
+          "ParamArmLAngle": 26,
+          "ParamArmRAngle": -8,
+          "ParamForearmLAngle": -48,
+          "ParamForearmRAngle": 12,
+          "ParamHipSway": 9,
+          "ParamLegShift": 7,
+          "ParamBodyAngleZ": -3.5,
+          "ParamAngleZ": 4
+        }
+      },
+      {
+        "id": "friendly_wave",
+        "labelRu": "\u041c\u0430\u0448\u0435\u0442 \u0440\u0443\u043a\u043e\u0439",
+        "parameters": {
+          "ParamArmLAngle": -8,
+          "ParamArmRAngle": -38,
+          "ParamForearmLAngle": -10,
+          "ParamForearmRAngle": -52,
+          "ParamHipSway": -5,
+          "ParamLegShift": -4,
+          "ParamBodyAngleZ": 2.5,
+          "ParamAngleZ": -5
+        }
+      },
+      {
+        "id": "shy_demure",
+        "labelRu": "\u0421\u0442\u0435\u0441\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u0430\u044f",
+        "parameters": {
+          "ParamArmLAngle": 16,
+          "ParamArmRAngle": -16,
+          "ParamForearmLAngle": -38,
+          "ParamForearmRAngle": 38,
+          "ParamHipSway": -4,
+          "ParamLegShift": -6,
+          "ParamBodyAngleY": -3,
+          "ParamBodyAngleZ": -2,
+          "ParamAngleY": -7,
+          "ParamAngleZ": -5
+        }
+      },
+      {
+        "id": "confident_open",
+        "labelRu": "\u0423\u0432\u0435\u0440\u0435\u043d\u043d\u0430\u044f",
+        "parameters": {
+          "ParamArmLAngle": 22,
+          "ParamArmRAngle": -24,
+          "ParamForearmLAngle": -42,
+          "ParamForearmRAngle": 42,
+          "ParamHipSway": -10,
+          "ParamLegShift": 9,
+          "ParamBodyAngleY": 4,
+          "ParamBodyAngleZ": 3.5,
+          "ParamAngleY": 4
+        }
+      },
+      {
+        "id": "morning_stretch",
+        "labelRu": "\u041f\u043e\u0442\u044f\u0433\u0438\u0432\u0430\u043d\u0438\u0435",
+        "parameters": {
+          "ParamArmLAngle": -40,
+          "ParamArmRAngle": 40,
+          "ParamForearmLAngle": -36,
+          "ParamForearmRAngle": 36,
+          "ParamHipSway": 5,
+          "ParamLegShift": 4,
+          "ParamBodyAngleY": 6,
+          "ParamAngleY": 8
+        }
+      },
+      {
+        "id": "protective_cover",
+        "labelRu": "\u041f\u0440\u0438\u043a\u0440\u044b\u0432\u0430\u0435\u0442\u0441\u044f",
+        "parameters": {
+          "ParamArmLAngle": 22,
+          "ParamArmRAngle": -22,
+          "ParamForearmLAngle": -56,
+          "ParamForearmRAngle": 56,
+          "ParamHipSway": -7,
+          "ParamLegShift": -8,
+          "ParamBodyAngleY": -4,
+          "ParamBodyAngleZ": -3
+        }
+      }
+    ]
+  },
+  "hitZones": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "logicalCanvas": [
+      1500,
+      2500
+    ],
+    "zones": [
+      {
+        "id": "head_crown",
+        "labelRu": "\u041c\u0430\u043a\u0443\u0448\u043a\u0430 / \u0432\u043e\u043b\u043e\u0441\u044b",
+        "bone": "head",
+        "bounds": [
+          630,
+          120,
+          240,
+          155
+        ],
+        "touchEmotion": "happy",
+        "rubEmotion": "smile",
+        "stareEmotion": "curious",
+        "touchLineRu": "\u041c\u043c\u2026 \u043f\u0440\u0438\u044f\u0442\u043d\u043e, \u043a\u043e\u0433\u0434\u0430 \u0433\u043b\u0430\u0434\u044f\u0442 \u043f\u043e \u0433\u043e\u043b\u043e\u0432\u0435~",
+        "rubLineRu": "\u0415\u0449\u0451 \u0447\u0443\u0442\u044c-\u0447\u0443\u0442\u044c\u2026 \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u0440\u0438\u0447\u0451\u0441\u043a\u0443 \u043d\u0435 \u0440\u0430\u0441\u0442\u0440\u0435\u043f\u043b\u0438~",
+        "affectionDelta": 4
+      },
+      {
+        "id": "eyes",
+        "labelRu": "\u0413\u043b\u0430\u0437\u0430",
+        "bone": "head",
+        "bounds": [
+          645,
+          290,
+          210,
+          62
+        ],
+        "touchEmotion": "annoyed",
+        "stareEmotion": "shy",
+        "touchLineRu": "\u0410\u0439! \u041e\u0441\u0442\u043e\u0440\u043e\u0436\u043d\u0435\u0435, \u0432 \u0433\u043b\u0430\u0437 \u0436\u0435 \u043f\u043e\u043f\u0430\u0434\u0451\u0448\u044c!",
+        "stareLineRu": "\u0427\u0435\u0433\u043e \u0442\u0430\u043a \u043f\u0440\u0438\u0441\u0442\u0430\u043b\u044c\u043d\u043e \u0441\u043c\u043e\u0442\u0440\u0438\u0448\u044c \u043c\u043d\u0435 \u0432 \u0433\u043b\u0430\u0437\u0430?..",
+        "affectionDelta": -1
+      },
+      {
+        "id": "face_cheeks",
+        "labelRu": "\u0429\u0451\u043a\u0438 / \u043b\u0438\u0446\u043e",
+        "bone": "head",
+        "bounds": [
+          640,
+          345,
+          220,
+          95
+        ],
+        "touchEmotion": "shy",
+        "rubEmotion": "happy",
+        "stareEmotion": "smile",
+        "touchLineRu": "\u042d-\u044d\u0439, \u043d\u0435 \u0449\u0438\u043f\u0430\u0439 \u0437\u0430 \u0449\u0451\u043a\u0443!..",
+        "rubLineRu": "\u0422\u0451\u043f\u043b\u0430\u044f \u043b\u0430\u0434\u043e\u043d\u044c\u2026",
+        "affectionDelta": 3
+      },
+      {
+        "id": "chest",
+        "labelRu": "\u0413\u0440\u0443\u0434\u044c",
+        "bone": "torso",
+        "bounds": [
+          618,
+          565,
+          264,
+          175
+        ],
+        "garmentSlot": "top",
+        "touchEmotion": "shy",
+        "hardTouchEmotion": "angry",
+        "stareEmotion": "shy",
+        "touchPose": "protective_cover",
+        "touchLineRu": "\u042d-\u044d\u0439!! \u0420\u0443\u043a\u0438 \u0443\u0431\u0435\u0440\u0438, \u0431\u0435\u0441\u0441\u0442\u044b\u0436\u0438\u0439!",
+        "stareLineRu": "\u042f \u0432\u043e\u043e\u0431\u0449\u0435-\u0442\u043e \u0432\u0438\u0436\u0443, \u043a\u0443\u0434\u0430 \u0442\u044b \u043f\u044f\u043b\u0438\u0448\u044c\u0441\u044f!..",
+        "affectionDelta": -2
+      },
+      {
+        "id": "midriff_waist",
+        "labelRu": "\u0422\u0430\u043b\u0438\u044f / \u0436\u0438\u0432\u043e\u0442",
+        "bone": "torso",
+        "bounds": [
+          635,
+          740,
+          230,
+          165
+        ],
+        "garmentSlot": "top",
+        "touchEmotion": "laugh",
+        "rubEmotion": "laugh",
+        "stareEmotion": "curious",
+        "touchLineRu": "\u0410\u0445\u0430\u0445\u0430, \u0449\u0435\u043a\u043e\u0442\u043d\u043e \u0436\u0435! \u041f\u0440\u0435\u043a\u0440\u0430\u0442\u0438~!",
+        "stareLineRu": "\u0427\u0442\u043e, \u043f\u0440\u0435\u0441\u0441 \u0440\u0430\u0441\u0441\u043c\u0430\u0442\u0440\u0438\u0432\u0430\u0435\u0448\u044c?..",
+        "affectionDelta": 2
+      },
+      {
+        "id": "shoulders_arms",
+        "labelRu": "\u041f\u043b\u0435\u0447\u0438 \u0438 \u0440\u0443\u043a\u0438",
+        "bone": "torso",
+        "bounds": [
+          495,
+          515,
+          510,
+          490
+        ],
+        "garmentSlot": "outerwear",
+        "priority": -1,
+        "touchEmotion": "curious",
+        "rubEmotion": "smile",
+        "touchLineRu": "\u0425\u043e\u0447\u0435\u0448\u044c \u0432\u0437\u044f\u0442\u044c \u043c\u0435\u043d\u044f \u0437\u0430 \u0440\u0443\u043a\u0443?",
+        "affectionDelta": 2
+      },
+      {
+        "id": "hips_skirt",
+        "labelRu": "\u0411\u0451\u0434\u0440\u0430 / \u044e\u0431\u043a\u0430",
+        "bone": "pelvis",
+        "bounds": [
+          575,
+          905,
+          350,
+          265
+        ],
+        "garmentSlot": "bottom",
+        "touchEmotion": "surprised",
+        "stareEmotion": "annoyed",
+        "touchPose": "shy_demure",
+        "touchLineRu": "\u042d\u0439! \u041d\u0435 \u0434\u0451\u0440\u0433\u0430\u0439 \u0437\u0430 \u043a\u0440\u0430\u0439!",
+        "stareLineRu": "\u0412\u0437\u0433\u043b\u044f\u0434 \u0432\u044b\u0448\u0435 \u043f\u043e\u0434\u043d\u0438\u043c\u0438, \u043f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430!..",
+        "affectionDelta": -1
+      },
+      {
+        "id": "thighs_legs",
+        "labelRu": "\u041d\u043e\u0433\u0438 / \u0447\u0443\u043b\u043a\u0438",
+        "bone": "legs",
+        "bounds": [
+          585,
+          1170,
+          330,
+          1020
+        ],
+        "garmentSlot": "legwear",
+        "touchEmotion": "surprised",
+        "stareEmotion": "shy",
+        "touchLineRu": "\u041e\u0439! \u0425\u043e\u043b\u043e\u0434\u043d\u044b\u0435 \u043f\u0430\u043b\u044c\u0446\u044b\u2026 \u0449\u0435\u043a\u043e\u0442\u043d\u043e!",
+        "stareLineRu": "\u041d\u0440\u0430\u0432\u044f\u0442\u0441\u044f \u044d\u0442\u0438 \u0447\u0443\u043b\u043a\u0438?..",
+        "affectionDelta": 1
+      },
+      {
+        "id": "feet",
+        "labelRu": "\u0421\u0442\u043e\u043f\u044b / \u043e\u0431\u0443\u0432\u044c",
+        "bone": "legs",
+        "bounds": [
+          595,
+          2190,
+          310,
+          265
+        ],
+        "garmentSlot": "footwear",
+        "touchEmotion": "curious",
+        "touchLineRu": "\u0410? \u0421\u043c\u043e\u0442\u0440\u0438\u0448\u044c, \u043a\u0430\u043a\u0443\u044e \u043e\u0431\u0443\u0432\u044c \u043f\u043e\u0434\u043e\u0431\u0440\u0430\u0442\u044c?",
+        "affectionDelta": 1
+      }
+    ]
   }
 }
