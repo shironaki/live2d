@@ -87,6 +87,15 @@ def validate_motion_manifest(root: Path) -> list[str]:
             continue
         if not isinstance(clip.get("loop"), bool):
             errors.append(f"{relative}: loop must be boolean")
+        entry_kind = entry.get("kind")
+        if entry_kind is not None:
+            if entry_kind not in {"loop", "one-shot"}:
+                errors.append(f"{label} kind must be 'loop' or 'one-shot'")
+            elif isinstance(clip.get("loop"), bool) and (entry_kind == "loop") != clip["loop"]:
+                errors.append(f"{relative}: loop={clip['loop']} conflicts with manifest kind={entry_kind!r}")
+        priority = clip.get("priority")
+        if priority is not None and (not _finite(priority) or priority < 0):
+            errors.append(f"{relative}: priority must be finite and non-negative")
         for fade in ("fadeInMs", "fadeOutMs"):
             value = clip.get(fade, 0)
             if not _finite(value) or value < 0:

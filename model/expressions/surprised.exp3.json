@@ -1,11 +1,11 @@
 {
   "Type": "Live2D Expression",
-  "FadeInTime": 0.25,
-  "FadeOutTime": 0.35,
+  "FadeInTime": 0.22,
+  "FadeOutTime": 0.32,
   "Parameters": [
     {
       "Id": "ParamMouthForm",
-      "Value": -0.2,
+      "Value": -0.25,
       "Blend": "Overwrite"
     },
     {
@@ -15,23 +15,38 @@
     },
     {
       "Id": "ParamEyeLOpen",
-      "Value": 1,
+      "Value": 1.0,
       "Blend": "Overwrite"
     },
     {
       "Id": "ParamEyeROpen",
-      "Value": 1,
+      "Value": 1.0,
       "Blend": "Overwrite"
     },
     {
       "Id": "ParamBrowLY",
-      "Value": 0.8,
+      "Value": 0.92,
       "Blend": "Overwrite"
     },
     {
       "Id": "ParamBrowRY",
-      "Value": 0.8,
+      "Value": 0.92,
       "Blend": "Overwrite"
+    },
+    {
+      "Id": "ParamCheek",
+      "Value": 0.25,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamAngleY",
+      "Value": 6.5,
+      "Blend": "Add"
+    },
+    {
+      "Id": "ParamBodyAngleY",
+      "Value": 3.5,
+      "Blend": "Add"
     }
   ]
 }

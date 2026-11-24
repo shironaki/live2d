@@ -23,13 +23,24 @@ class ArtworkManifestTests(unittest.TestCase):
         self.assertTrue(required)
         self.assertTrue(all(group["layers"] for group in required))
 
-    def test_lower_body_remains_approval_gated(self):
+    def test_lower_body_tracks_working_concept_and_visual_review_gate(self):
         lower = next(group for group in self.manifest["groups"] if group["id"] == "10_LowerBody")
-        self.assertTrue(lower["approvalRequired"])
+        self.assertFalse(lower["approvalRequired"])
+        self.assertTrue(lower["visualReviewRequired"])
         self.assertEqual(
             self.manifest["approvalGates"]["lowerBodyExtension"],
-            "REQUIRES_USER_APPROVAL",
+            "APPROVED_AS_WORKING_CONCEPT_PRODUCTION_ART_PENDING",
         )
+
+    def test_inconsistent_lower_body_approval_gate_is_rejected(self):
+        bad_missing_review = json.loads(json.dumps(self.manifest))
+        lower = next(group for group in bad_missing_review["groups"] if group["id"] == "10_LowerBody")
+        lower["visualReviewRequired"] = False
+        self.assertTrue(any("visualReviewRequired=true" in error for error in validate_manifest(bad_missing_review)))
+
+        bad_state = json.loads(json.dumps(self.manifest))
+        bad_state["approvalGates"]["lowerBodyExtension"] = "UNVERIFIED_PRODUCTION_COMPLETE"
+        self.assertTrue(any("approvalGates.lowerBodyExtension" in error for error in validate_manifest(bad_state)))
 
     def test_duplicate_layer_ids_are_rejected(self):
         bad = json.loads(json.dumps(self.manifest))

@@ -70,6 +70,7 @@ def validate_manifests(root: Path) -> list[str]:
                 errors.append("Missing required parameter IDs: " + ", ".join(missing))
 
     manifest = _read_json(root / "model/expressions.json", errors, root)
+    declared_expressions: dict[str, str] = {}
     if manifest is not None:
         if not isinstance(manifest, dict) or not isinstance(manifest.get("expressions"), list):
             errors.append("model/expressions.json must contain an 'expressions' array")
@@ -91,6 +92,8 @@ def validate_manifests(root: Path) -> list[str]:
                 if expression_path is None or not rel.endswith(".exp3.json"):
                     errors.append(f"{label} file must be a safe relative .exp3.json path")
                     continue
+                if isinstance(name, str) and name.strip():
+                    declared_expressions[name] = rel
                 payload = _read_json(expression_path, errors, root)
                 if payload is None:
                     continue
@@ -161,6 +164,17 @@ def validate_manifests(root: Path) -> list[str]:
                 audio_param = audio.get("parameter")
                 if not isinstance(audio_param, str) or audio_param not in parameter_ranges:
                     errors.append("Audio mapping points to an unknown parameter")
+            triggers = contract.get("expressionTriggers")
+            if isinstance(triggers, list) and declared_expressions:
+                trigger_map: dict[str, str] = {}
+                for trigger in triggers:
+                    if isinstance(trigger, dict) and isinstance(trigger.get("event"), str):
+                        trigger_map[trigger["event"]] = str(trigger.get("file", ""))
+                for exp_name, exp_file in declared_expressions.items():
+                    if trigger_map.get(exp_name) != exp_file:
+                        errors.append(
+                            f"Expression {exp_name!r} in model/expressions.json is missing or mismatched in input_contract.json expressionTriggers"
+                        )
     return errors
 
 
@@ -172,8 +186,24 @@ def missing_production_files(root: Path) -> list[str]:
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     errors = validate_manifests(root)
+    from validate_artwork_manifest import validate_manifest as validate_artwork
+    from validate_cubism_package import validate_cubism_package
     from validate_motion_manifest import validate_motion_manifest
+    from validate_rig_spec import validate_rig_spec
+
     errors.extend(validate_motion_manifest(root))
+    artwork_path = root / "artwork/layer_manifest.json"
+    artwork_data = _read_json(artwork_path, errors, root)
+    if artwork_data is not None:
+        errors.extend(validate_artwork(artwork_data))
+    rig_data = _read_json(root / "model/rig_spec.json", errors, root)
+    params_data = _read_json(root / "model/parameters.json", errors, root)
+    if rig_data is not None and params_data is not None:
+        errors.extend(validate_rig_spec(rig_data, params_data))
+    model3_path = root / "model/Ai.model3.json"
+    if model3_path.is_file():
+        errors.extend(validate_cubism_package(model3_path, parameter_manifest_path=root / "model/parameters.json"))
+
     pending = missing_production_files(root)
     print("AI — Living Character preflight")
     for error in errors:

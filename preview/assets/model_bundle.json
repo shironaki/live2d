@@ -1,0 +1,3710 @@
+{
+  "contract": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "coordinateConvention": "Left/right are from Ai's perspective. Runtime adapters must calibrate camera axis signs before release.",
+    "normalization": {
+      "clampBeforeApply": true,
+      "unknownInputs": "ignore",
+      "missingTracking": "return to neutral over 350ms",
+      "missingAudio": "mouthOpen=0"
+    },
+    "smoothing": {
+      "headMs": 120,
+      "gazeMs": 80,
+      "mouthMs": 45,
+      "bodyMs": 220,
+      "expressionMs": 180
+    },
+    "inputs": [
+      {
+        "input": "head.yawDegrees",
+        "parameter": "ParamAngleX",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees",
+        "note": "Calibrate sign against the actual camera/runtime."
+      },
+      {
+        "input": "head.pitchDegrees",
+        "parameter": "ParamAngleY",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees",
+        "note": "Positive direction must be verified on device."
+      },
+      {
+        "input": "head.rollDegrees",
+        "parameter": "ParamAngleZ",
+        "inputRange": [
+          -30,
+          30
+        ],
+        "parameterRange": [
+          -30,
+          30
+        ],
+        "unit": "degrees"
+      },
+      {
+        "input": "body.yawNormalized",
+        "parameter": "ParamBodyAngleX",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "body.pitchNormalized",
+        "parameter": "ParamBodyAngleY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "body.rollNormalized",
+        "parameter": "ParamBodyAngleZ",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -10,
+          10
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "gaze.x",
+        "parameter": "ParamEyeBallX",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "gaze.y",
+        "parameter": "ParamEyeBallY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "blink.leftOpen",
+        "parameter": "ParamEyeLOpen",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "blink.rightOpen",
+        "parameter": "ParamEyeROpen",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "face.leftBrow",
+        "parameter": "ParamBrowLY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "face.rightBrow",
+        "parameter": "ParamBrowRY",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "speech.mouthOpen",
+        "parameter": "ParamMouthOpenY",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "emotion.mouthForm",
+        "parameter": "ParamMouthForm",
+        "inputRange": [
+          -1,
+          1
+        ],
+        "parameterRange": [
+          -1,
+          1
+        ],
+        "unit": "normalized"
+      },
+      {
+        "input": "idle.breath",
+        "parameter": "ParamBreath",
+        "inputRange": [
+          0,
+          1
+        ],
+        "parameterRange": [
+          0,
+          1
+        ],
+        "unit": "normalized"
+      }
+    ],
+    "expressionTriggers": [
+      {
+        "event": "neutral",
+        "file": "expressions/neutral.exp3.json"
+      },
+      {
+        "event": "smile",
+        "file": "expressions/smile.exp3.json"
+      },
+      {
+        "event": "happy",
+        "file": "expressions/happy.exp3.json"
+      },
+      {
+        "event": "shy",
+        "file": "expressions/shy.exp3.json"
+      },
+      {
+        "event": "curious",
+        "file": "expressions/curious.exp3.json"
+      },
+      {
+        "event": "laugh",
+        "file": "expressions/laugh.exp3.json"
+      },
+      {
+        "event": "surprised",
+        "file": "expressions/surprised.exp3.json"
+      },
+      {
+        "event": "sad",
+        "file": "expressions/sad.exp3.json"
+      },
+      {
+        "event": "angry",
+        "file": "expressions/angry.exp3.json"
+      },
+      {
+        "event": "annoyed",
+        "file": "expressions/annoyed.exp3.json"
+      },
+      {
+        "event": "sleepy",
+        "file": "expressions/sleepy.exp3.json"
+      }
+    ],
+    "audio": {
+      "source": "normalized speech envelope",
+      "range": [
+        0,
+        1
+      ],
+      "parameter": "ParamMouthOpenY",
+      "note": "This is amplitude-driven mouth opening, not phoneme-level lip sync. Viseme art and a phoneme source are still needed for speech-quality lip sync.",
+      "input": "audio.mouthOpen"
+    },
+    "physicsDrivers": [
+      {
+        "parameter": "ParamHairFront",
+        "source": "frontHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamHairSideL",
+        "source": "leftHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamHairSideR",
+        "source": "rightHairPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamJacket",
+        "source": "jacketPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamBustX",
+        "source": "bustPhysicsX",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamBustY",
+        "source": "bustPhysicsY",
+        "range": [
+          -1,
+          1
+        ]
+      },
+      {
+        "parameter": "ParamSkirtSway",
+        "source": "skirtPhysics",
+        "range": [
+          -1,
+          1
+        ]
+      }
+    ]
+  },
+  "parameterDefinitions": [
+    {
+      "id": "ParamAngleX",
+      "name": "Head X",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamAngleY",
+      "name": "Head Y",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamAngleZ",
+      "name": "Head Z",
+      "min": -30,
+      "max": 30,
+      "default": 0,
+      "group": "head"
+    },
+    {
+      "id": "ParamBodyAngleX",
+      "name": "Body X",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamBodyAngleY",
+      "name": "Body Y",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamBodyAngleZ",
+      "name": "Body Z",
+      "min": -10,
+      "max": 10,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamEyeLOpen",
+      "name": "Left eye open",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeROpen",
+      "name": "Right eye open",
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeBallX",
+      "name": "Eye tracking X",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeBallY",
+      "name": "Eye tracking Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamBrowLY",
+      "name": "Left brow Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamBrowRY",
+      "name": "Right brow Y",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamMouthForm",
+      "name": "Mouth form",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "mouth"
+    },
+    {
+      "id": "ParamMouthOpenY",
+      "name": "Mouth open",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "mouth"
+    },
+    {
+      "id": "ParamBreath",
+      "name": "Breathing",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamHairFront",
+      "name": "Front hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamHairSideL",
+      "name": "Left side hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamHairSideR",
+      "name": "Right side hair sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamJacket",
+      "name": "Jacket secondary motion",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamEyeLSmile",
+      "name": "Left eye smile",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamEyeRSmile",
+      "name": "Right eye smile",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "eyes"
+    },
+    {
+      "id": "ParamCheek",
+      "name": "Cheek blush intensity",
+      "min": 0,
+      "max": 1,
+      "default": 0,
+      "group": "face"
+    },
+    {
+      "id": "ParamArmLAngle",
+      "name": "Left shoulder arm angle",
+      "min": -45,
+      "max": 45,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamArmRAngle",
+      "name": "Right shoulder arm angle",
+      "min": -45,
+      "max": 45,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamForearmLAngle",
+      "name": "Left elbow bend",
+      "min": -65,
+      "max": 65,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamForearmRAngle",
+      "name": "Right elbow bend",
+      "min": -65,
+      "max": 65,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamHipSway",
+      "name": "Hip lateral sway",
+      "min": -15,
+      "max": 15,
+      "default": 0,
+      "group": "body"
+    },
+    {
+      "id": "ParamLegShift",
+      "name": "Leg stance weight shift",
+      "min": -15,
+      "max": 15,
+      "default": 0,
+      "group": "limbs"
+    },
+    {
+      "id": "ParamBustX",
+      "name": "Soft-body bust horizontal sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamBustY",
+      "name": "Soft-body bust vertical bounce",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    },
+    {
+      "id": "ParamSkirtSway",
+      "name": "Bottom garment & skirt sway",
+      "min": -1,
+      "max": 1,
+      "default": 0,
+      "group": "physics"
+    }
+  ],
+  "physicsGroups": [
+    {
+      "id": "HairFront_Physics",
+      "input": "ParamAngleX",
+      "output": "ParamHairFront",
+      "target": "Front hair tips",
+      "stiffness": 0.32,
+      "damping": 0.78,
+      "delay": 0.18
+    },
+    {
+      "id": "HairLeft_Physics",
+      "input": "ParamAngleZ",
+      "output": "ParamHairSideL",
+      "target": "Left long hair tips",
+      "stiffness": 0.28,
+      "damping": 0.82,
+      "delay": 0.22
+    },
+    {
+      "id": "HairRight_Physics",
+      "input": "ParamAngleZ",
+      "output": "ParamHairSideR",
+      "target": "Right long hair tips",
+      "stiffness": 0.28,
+      "damping": 0.82,
+      "delay": 0.22
+    },
+    {
+      "id": "Jacket_Physics",
+      "input": "ParamBodyAngleX",
+      "output": "ParamJacket",
+      "target": "Jacket hem and lapel accents",
+      "stiffness": 0.42,
+      "damping": 0.86,
+      "delay": 0.12
+    },
+    {
+      "id": "BustX_Physics",
+      "input": "ParamBodyAngleX",
+      "output": "ParamBustX",
+      "target": "Soft-body chest lateral sway",
+      "stiffness": 0.34,
+      "damping": 0.74,
+      "delay": 0.14
+    },
+    {
+      "id": "BustY_Physics",
+      "input": "ParamBodyAngleY",
+      "output": "ParamBustY",
+      "target": "Soft-body chest vertical bounce",
+      "stiffness": 0.36,
+      "damping": 0.72,
+      "delay": 0.13
+    },
+    {
+      "id": "Skirt_Physics",
+      "input": "ParamHipSway",
+      "output": "ParamSkirtSway",
+      "target": "Skirt and bottom garment follow-through",
+      "stiffness": 0.3,
+      "damping": 0.8,
+      "delay": 0.16
+    }
+  ],
+  "motionsIndex": [
+    {
+      "id": "idle",
+      "file": "motions/idle.json",
+      "kind": "loop",
+      "status": "parameter-template"
+    },
+    {
+      "id": "greeting",
+      "file": "motions/greeting.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "blink",
+      "file": "motions/blink.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "curious",
+      "file": "motions/curious.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "laugh",
+      "file": "motions/laugh.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    },
+    {
+      "id": "farewell",
+      "file": "motions/farewell.json",
+      "kind": "one-shot",
+      "status": "parameter-template"
+    }
+  ],
+  "expressionsIndex": [
+    {
+      "name": "neutral",
+      "file": "expressions/neutral.exp3.json",
+      "description": "Soft, calm resting expression",
+      "status": "parameter-template"
+    },
+    {
+      "name": "smile",
+      "file": "expressions/smile.exp3.json",
+      "description": "Warm gentle smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "happy",
+      "file": "expressions/happy.exp3.json",
+      "description": "Bright cheerful eyes and smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "shy",
+      "file": "expressions/shy.exp3.json",
+      "description": "Subtle blush and averted gaze",
+      "status": "parameter-template"
+    },
+    {
+      "name": "curious",
+      "file": "expressions/curious.exp3.json",
+      "description": "Attentive gaze, asymmetric brow lift, and slightly parted mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "laugh",
+      "file": "expressions/laugh.exp3.json",
+      "description": "Crescent eyes, lifted brows, and open smile",
+      "status": "parameter-template"
+    },
+    {
+      "name": "surprised",
+      "file": "expressions/surprised.exp3.json",
+      "description": "Raised brows and widened eyes",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sad",
+      "file": "expressions/sad.exp3.json",
+      "description": "Softened brows and subdued mouth",
+      "status": "parameter-template"
+    },
+    {
+      "name": "angry",
+      "file": "expressions/angry.exp3.json",
+      "description": "Controlled narrowed eyes, lowered brows, and firm frown",
+      "status": "parameter-template"
+    },
+    {
+      "name": "annoyed",
+      "file": "expressions/annoyed.exp3.json",
+      "description": "Slightly narrowed eyes and restrained frown",
+      "status": "parameter-template"
+    },
+    {
+      "name": "sleepy",
+      "file": "expressions/sleepy.exp3.json",
+      "description": "Half-lidded relaxed eyes",
+      "status": "parameter-template"
+    }
+  ],
+  "motions": {
+    "idle": {
+      "schemaVersion": 1,
+      "id": "idle",
+      "name": "Living idle breathing & contrapposto",
+      "description": "Natural chest breathing, subtle contrapposto hip sway, gentle arm relaxation, and hair sway.",
+      "durationMs": 4800,
+      "loop": true,
+      "priority": 10,
+      "fadeInMs": 600,
+      "fadeOutMs": 600,
+      "tracks": [
+        {
+          "parameter": "ParamBreath",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0.1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0.88,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": 0.1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -1.2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 2.2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -1.2
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -1.4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 1.4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -1.4
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1.8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": -1.8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": 1.8
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHipSway",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -2.8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 2.8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -2.8
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -2.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 1.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -2.5
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmRAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 2.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": -1.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": 2.5
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairFront",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.14,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 0.14,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -0.14
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairSideL",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": -0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": 0.12
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHairSideR",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -0.12
+            }
+          ]
+        },
+        {
+          "parameter": "ParamJacket",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": -0.08,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2400,
+              "value": 0.08,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 4800,
+              "value": -0.08
+            }
+          ]
+        }
+      ]
+    },
+    "greeting": {
+      "schemaVersion": 1,
+      "id": "greeting",
+      "name": "Warm full-body wave greeting",
+      "description": "Raises right arm to wave warmly twice, shifts hip playfully, smiles brightly, and winks/blinks.",
+      "durationMs": 2200,
+      "loop": false,
+      "priority": 30,
+      "fadeInMs": 120,
+      "fadeOutMs": 280,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 422,
+              "value": -11,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1012,
+              "value": -7,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1628,
+              "value": -10,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 396,
+              "value": 6,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1628,
+              "value": 4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 440,
+              "value": 4.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1672,
+              "value": 3.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHipSway",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 458,
+              "value": -7.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1672,
+              "value": -6.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmRAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 370,
+              "value": 38,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1716,
+              "value": 36,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmRAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 370,
+              "value": 54,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 669,
+              "value": 26,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 986,
+              "value": 58,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1302,
+              "value": 28,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1628,
+              "value": 52,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 440,
+              "value": -14,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1672,
+              "value": -12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 440,
+              "value": 28,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1672,
+              "value": 24,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 334,
+              "value": 0.92,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1760,
+              "value": 0.88,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthOpenY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 370,
+              "value": 0.42,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1056,
+              "value": 0.22,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1672,
+              "value": 0.35,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 370,
+              "value": 0.75,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1760,
+              "value": 0.7,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeRSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 370,
+              "value": 0.75,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1760,
+              "value": 0.7,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamCheek",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 440,
+              "value": 0.45,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1760,
+              "value": 0.4,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 598,
+              "value": 0.92
+            },
+            {
+              "timeMs": 678,
+              "value": 0.04
+            },
+            {
+              "timeMs": 801,
+              "value": 0.92
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 598,
+              "value": 0.92
+            },
+            {
+              "timeMs": 678,
+              "value": 0.04
+            },
+            {
+              "timeMs": 801,
+              "value": 0.92
+            },
+            {
+              "timeMs": 2200,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "blink": {
+      "schemaVersion": 1,
+      "id": "blink",
+      "name": "Expressive double blink & nod",
+      "description": "Crisp expressive double blink with subtle head nod and hair flutter.",
+      "durationMs": 1100,
+      "loop": false,
+      "priority": 15,
+      "fadeInMs": 60,
+      "fadeOutMs": 140,
+      "tracks": [
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 110,
+              "value": 0.02,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 240,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 480,
+              "value": 1
+            },
+            {
+              "timeMs": 580,
+              "value": 0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 730,
+              "value": 1
+            },
+            {
+              "timeMs": 1100,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 110,
+              "value": 0.02,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 240,
+              "value": 1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 480,
+              "value": 1
+            },
+            {
+              "timeMs": 580,
+              "value": 0.04,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 730,
+              "value": 1
+            },
+            {
+              "timeMs": 1100,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 200,
+              "value": -5.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 650,
+              "value": 2.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1100,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 350,
+              "value": -4.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1100,
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    "curious": {
+      "schemaVersion": 1,
+      "id": "curious",
+      "name": "Curious lean & head tilt",
+      "description": "Inquisitive head tilt, raised eyebrow, forward lean, contrapposto hip shift, and hand-to-chin gesture.",
+      "durationMs": 2600,
+      "loop": false,
+      "priority": 25,
+      "fadeInMs": 180,
+      "fadeOutMs": 320,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 620,
+              "value": 16,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1750,
+              "value": 14,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 620,
+              "value": -8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1750,
+              "value": -5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 650,
+              "value": 5.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 4.8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 650,
+              "value": -4.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": -3.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHipSway",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 650,
+              "value": 8.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 7.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 600,
+              "value": -18,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": -18,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 600,
+              "value": 46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBrowLY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 550,
+              "value": 0.75,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 0.65,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBrowRY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 550,
+              "value": -0.15,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": -0.1,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 550,
+              "value": 1
+            },
+            {
+              "timeMs": 2600,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthOpenY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 600,
+              "value": 0.26,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 0.2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 600,
+              "value": 0.25,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1800,
+              "value": 0.25,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    "laugh": {
+      "schemaVersion": 1,
+      "id": "laugh",
+      "name": "Joyful full-body laugh",
+      "description": "Rhythmic joyful laughter with happy closed-arch eyes, rosy cheeks, shoulder/chest bounce, and hands raised.",
+      "durationMs": 2800,
+      "loop": false,
+      "priority": 35,
+      "fadeInMs": 140,
+      "fadeOutMs": 360,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 450,
+              "value": -9,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1050,
+              "value": 8,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1650,
+              "value": -7,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 360,
+              "value": 9,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 680,
+              "value": -3,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1020,
+              "value": 10,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1360,
+              "value": -2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1720,
+              "value": 9,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2100,
+              "value": 2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 360,
+              "value": 5.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 680,
+              "value": -2.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1020,
+              "value": 6.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1360,
+              "value": -2.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1720,
+              "value": 5.2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": -12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": -12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmRAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": 12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": 46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": 46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmRAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": -46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2200,
+              "value": -46,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 320,
+              "value": 1.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.95
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthOpenY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 340,
+              "value": 0.78,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 640,
+              "value": 0.32
+            },
+            {
+              "timeMs": 960,
+              "value": 0.85
+            },
+            {
+              "timeMs": 1280,
+              "value": 0.3
+            },
+            {
+              "timeMs": 1620,
+              "value": 0.8
+            },
+            {
+              "timeMs": 1980,
+              "value": 0.28
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.55
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 340,
+              "value": 0.16,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2250,
+              "value": 0.18
+            },
+            {
+              "timeMs": 2800,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 340,
+              "value": 0.16,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2250,
+              "value": 0.18
+            },
+            {
+              "timeMs": 2800,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 340,
+              "value": 1.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.95
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeRSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 340,
+              "value": 1.0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.95
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamCheek",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0
+            },
+            {
+              "timeMs": 400,
+              "value": 0.78,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2300,
+              "value": 0.72
+            },
+            {
+              "timeMs": 2800,
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    "farewell": {
+      "schemaVersion": 1,
+      "id": "farewell",
+      "name": "Graceful farewell wave & bow",
+      "description": "Gentle bow and left-hand farewell wave with warm smile and soft eye arch.",
+      "durationMs": 2600,
+      "loop": false,
+      "priority": 30,
+      "fadeInMs": 150,
+      "fadeOutMs": 340,
+      "tracks": [
+        {
+          "parameter": "ParamAngleZ",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 520,
+              "value": 9,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1850,
+              "value": 7,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 520,
+              "value": -9,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1200,
+              "value": 3,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1950,
+              "value": 2,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamBodyAngleY",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 520,
+              "value": -5.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1300,
+              "value": 1.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamHipSway",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 550,
+              "value": 6.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1950,
+              "value": 5.5,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamArmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 450,
+              "value": -36,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2000,
+              "value": -34,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamForearmLAngle",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 450,
+              "value": -52,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 820,
+              "value": -24,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1200,
+              "value": -56,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1580,
+              "value": -26,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 1980,
+              "value": -50,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamMouthForm",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 400,
+              "value": 0.82,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2050,
+              "value": 0.78
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": 0.68,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2050,
+              "value": 0.65
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeRSmile",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 0,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 420,
+              "value": 0.68,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2050,
+              "value": 0.65
+            },
+            {
+              "timeMs": 2600,
+              "value": 0
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeLOpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 520,
+              "value": 0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 950,
+              "value": 0.88,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 1
+            }
+          ]
+        },
+        {
+          "parameter": "ParamEyeROpen",
+          "keyframes": [
+            {
+              "timeMs": 0,
+              "value": 1
+            },
+            {
+              "timeMs": 520,
+              "value": 0.12,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 950,
+              "value": 0.88,
+              "easing": "smoothstep"
+            },
+            {
+              "timeMs": 2600,
+              "value": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expressions": {
+    "neutral": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.25,
+      "FadeOutTime": 0.35,
+      "Parameters": [
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 1,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallX",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.0,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "smile": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.65,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.88,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.88,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.28,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.28,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.65,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.65,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.35,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": -4.5,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "happy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.24,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.24,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.55,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.55,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.95,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.95,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.68,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": -7.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": 5.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleY",
+          "Value": 3.0,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "shy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.22,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.12,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallX",
+          "Value": -0.48,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallY",
+          "Value": -0.36,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 0.45,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 0.45,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.96,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": -9.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": -8.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleZ",
+          "Value": -3.0,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "curious": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.25,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.28,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.18,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": 12.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": -5.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleZ",
+          "Value": 3.5,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "laugh": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.78,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.14,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.14,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.58,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.58,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLSmile",
+          "Value": 1.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamEyeRSmile",
+          "Value": 1.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.78,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": -6.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": 7.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleY",
+          "Value": 4.5,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "surprised": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.25,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.75,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": 0.92,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": 0.92,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.25,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": 6.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleY",
+          "Value": 3.5,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "sad": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.92,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.06,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.62,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.62,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallY",
+          "Value": -0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.88,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.88,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": -10.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": -6.0,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleY",
+          "Value": -4.0,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "angry": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.95,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.34,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.76,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.76,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -1.0,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.32,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": -6.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleY",
+          "Value": 2.5,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "annoyed": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamMouthForm",
+          "Value": -0.82,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.04,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.52,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.52,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeBallX",
+          "Value": 0.42,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.72,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.45,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": 7.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleZ",
+          "Value": 3.0,
+          "Blend": "Add"
+        }
+      ]
+    },
+    "sleepy": {
+      "Type": "Live2D Expression",
+      "FadeInTime": 0.22,
+      "FadeOutTime": 0.32,
+      "Parameters": [
+        {
+          "Id": "ParamEyeLOpen",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamEyeROpen",
+          "Value": 0.35,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthForm",
+          "Value": 0.08,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamMouthOpenY",
+          "Value": 0.26,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowLY",
+          "Value": -0.32,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamBrowRY",
+          "Value": -0.32,
+          "Blend": "Overwrite"
+        },
+        {
+          "Id": "ParamCheek",
+          "Value": 0.28,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleZ",
+          "Value": 8.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamAngleY",
+          "Value": -7.5,
+          "Blend": "Add"
+        },
+        {
+          "Id": "ParamBodyAngleZ",
+          "Value": 2.5,
+          "Blend": "Add"
+        }
+      ]
+    }
+  },
+  "wardrobe": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "defaultPreset": "gothic_canon",
+    "slots": [
+      {
+        "id": "underwear",
+        "labelRu": "\u0411\u0435\u043b\u044c\u0451 (\u0431\u0430\u0437\u0430)",
+        "required": true,
+        "defaultItem": "classic_black",
+        "items": [
+          {
+            "id": "classic_black",
+            "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0439 \u0431\u0430\u0437\u043e\u0432\u044b\u0439 \u043a\u043e\u043c\u043f\u043b\u0435\u043a\u0442",
+            "tearable": false
+          },
+          {
+            "id": "crimson_lace",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u043e\u0435 \u043a\u0440\u0443\u0436\u0435\u0432\u043e",
+            "tearable": false
+          },
+          {
+            "id": "pure_white",
+            "labelRu": "\u0411\u0435\u043b\u044b\u0439 \u0448\u0451\u043b\u043a",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "top",
+        "labelRu": "\u0412\u0435\u0440\u0445",
+        "required": false,
+        "defaultItem": "burgundy_offshoulder",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0421\u043d\u044f\u0442\u044c \u0432\u0435\u0440\u0445",
+            "tearable": false
+          },
+          {
+            "id": "burgundy_offshoulder",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u044b\u0439 \u0442\u043e\u043f (\u043f\u043b\u0435\u0447\u0438 \u043e\u0442\u043a\u0440\u044b\u0442\u044b)",
+            "tearable": true,
+            "toughness": 1.0
+          },
+          {
+            "id": "white_shirt_tied",
+            "labelRu": "\u0411\u0435\u043b\u0430\u044f \u0437\u0430\u0432\u044f\u0437\u0430\u043d\u043d\u0430\u044f \u0440\u0443\u0431\u0430\u0448\u043a\u0430",
+            "tearable": true,
+            "toughness": 0.9
+          },
+          {
+            "id": "cropped_hoodie",
+            "labelRu": "\u0422\u0451\u043c\u043d\u044b\u0439 \u043a\u0440\u043e\u043f-\u0441\u0432\u0438\u0442\u0448\u043e\u0442",
+            "tearable": true,
+            "toughness": 1.25
+          },
+          {
+            "id": "silk_camisole",
+            "labelRu": "\u0410\u0442\u043b\u0430\u0441\u043d\u044b\u0439 \u043a\u043e\u0440\u0441\u0435\u0442\u043d\u044b\u0439 \u0442\u043e\u043f",
+            "tearable": true,
+            "toughness": 0.85
+          }
+        ]
+      },
+      {
+        "id": "bottom",
+        "labelRu": "\u041d\u0438\u0437",
+        "required": false,
+        "defaultItem": "pleated_miniskirt",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0421\u043d\u044f\u0442\u044c \u043d\u0438\u0437",
+            "tearable": false
+          },
+          {
+            "id": "pleated_miniskirt",
+            "labelRu": "\u041f\u043b\u0438\u0441\u0441\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u0430\u044f \u0433\u043e\u0442\u0438\u043a-\u044e\u0431\u043a\u0430",
+            "tearable": true,
+            "toughness": 1.0
+          },
+          {
+            "id": "denim_shorts",
+            "labelRu": "\u041a\u043e\u0440\u043e\u0442\u043a\u0438\u0435 \u0434\u0436\u0438\u043d\u0441\u043e\u0432\u044b\u0435 \u0448\u043e\u0440\u0442\u044b",
+            "tearable": true,
+            "toughness": 1.35
+          },
+          {
+            "id": "crimson_pencil_skirt",
+            "labelRu": "\u0411\u043e\u0440\u0434\u043e\u0432\u0430\u044f \u044e\u0431\u043a\u0430 \u0441 \u0440\u0430\u0437\u0440\u0435\u0437\u043e\u043c",
+            "tearable": true,
+            "toughness": 0.9
+          },
+          {
+            "id": "lounge_shorts",
+            "labelRu": "\u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0435 \u043c\u044f\u0433\u043a\u0438\u0435 \u0448\u043e\u0440\u0442\u0438\u043a\u0438",
+            "tearable": true,
+            "toughness": 0.95
+          }
+        ]
+      },
+      {
+        "id": "outerwear",
+        "labelRu": "\u0412\u0435\u0440\u0445\u043d\u044f\u044f \u043e\u0434\u0435\u0436\u0434\u0430",
+        "required": false,
+        "defaultItem": "biker_jacket",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u0435\u0437 \u043a\u0443\u0440\u0442\u043a\u0438",
+            "tearable": false
+          },
+          {
+            "id": "biker_jacket",
+            "labelRu": "\u041a\u043e\u0436\u0430\u043d\u0430\u044f \u043a\u043e\u0441\u0443\u0445\u0430",
+            "tearable": true,
+            "toughness": 1.5
+          },
+          {
+            "id": "oversized_cardigan",
+            "labelRu": "\u0423\u044e\u0442\u043d\u044b\u0439 \u043a\u0430\u0440\u0434\u0438\u0433\u0430\u043d",
+            "tearable": true,
+            "toughness": 1.05
+          }
+        ]
+      },
+      {
+        "id": "legwear",
+        "labelRu": "\u0427\u0443\u043b\u043a\u0438 / \u0433\u043e\u043b\u044c\u0444\u044b",
+        "required": false,
+        "defaultItem": "sheer_stockings_garter",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0413\u043e\u043b\u044b\u0435 \u043d\u043e\u0433\u0438",
+            "tearable": false
+          },
+          {
+            "id": "sheer_stockings_garter",
+            "labelRu": "\u041a\u0430\u043f\u0440\u043e\u043d\u043e\u0432\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u0433\u0430\u0440\u0442\u0435\u0440\u043e\u043c",
+            "tearable": true,
+            "toughness": 0.65
+          },
+          {
+            "id": "crimson_ribbon_thighhighs",
+            "labelRu": "\u0427\u0451\u0440\u043d\u044b\u0435 \u0447\u0443\u043b\u043a\u0438 \u0441 \u043b\u0435\u043d\u0442\u043e\u0439",
+            "tearable": true,
+            "toughness": 0.75
+          },
+          {
+            "id": "white_kneehighs",
+            "labelRu": "\u0411\u0435\u043b\u044b\u0435 \u0433\u043e\u043b\u044c\u0444\u044b",
+            "tearable": true,
+            "toughness": 0.85
+          }
+        ]
+      },
+      {
+        "id": "footwear",
+        "labelRu": "\u041e\u0431\u0443\u0432\u044c",
+        "required": false,
+        "defaultItem": "gothic_boots",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u043e\u0441\u0438\u043a\u043e\u043c",
+            "tearable": false
+          },
+          {
+            "id": "gothic_boots",
+            "labelRu": "\u0412\u044b\u0441\u043e\u043a\u0438\u0435 \u0431\u043e\u0442\u0438\u043d\u043a\u0438 \u043d\u0430 \u043f\u0440\u044f\u0436\u043a\u0430\u0445",
+            "tearable": false
+          },
+          {
+            "id": "strap_heels",
+            "labelRu": "\u0422\u0443\u0444\u043b\u0438 \u041c\u044d\u0440\u0438-\u0414\u0436\u0435\u0439\u043d",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "choker",
+        "labelRu": "\u0410\u043a\u0441\u0435\u0441\u0441\u0443\u0430\u0440\u044b",
+        "required": false,
+        "defaultItem": "ring_choker",
+        "items": [
+          {
+            "id": "none",
+            "labelRu": "\u0411\u0435\u0437 \u0447\u043e\u043a\u0435\u0440\u0430",
+            "tearable": false
+          },
+          {
+            "id": "ring_choker",
+            "labelRu": "\u041a\u043e\u0436\u0430\u043d\u044b\u0439 \u0447\u043e\u043a\u0435\u0440 \u0441 \u043a\u043e\u043b\u044c\u0446\u043e\u043c",
+            "tearable": false
+          }
+        ]
+      },
+      {
+        "id": "hairStyle",
+        "labelRu": "\u041f\u0440\u0438\u0447\u0451\u0441\u043a\u0430",
+        "required": true,
+        "defaultItem": "full_bangs",
+        "items": [
+          {
+            "id": "full_bangs",
+            "labelRu": "\u0414\u043b\u0438\u043d\u043d\u044b\u0435 \u0441 \u0447\u0451\u043b\u043a\u043e\u0439",
+            "tearable": false
+          },
+          {
+            "id": "open_forehead",
+            "labelRu": "\u0414\u043b\u0438\u043d\u043d\u044b\u0435 (\u043e\u0442\u043a\u0440\u044b\u0442\u044b\u0439 \u043b\u043e\u0431)",
+            "tearable": false
+          },
+          {
+            "id": "short_bob",
+            "labelRu": "\u041a\u043e\u0440\u043e\u0442\u043a\u043e\u0435 \u043a\u0430\u0440\u0435",
+            "tearable": false
+          }
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "id": "base_lingerie",
+        "labelRu": "\u0411\u0430\u0437\u0430 \u0442\u0435\u043b\u0430 (\u0432 \u0431\u0435\u043b\u044c\u0435)",
+        "equipped": {
+          "underwear": "classic_black",
+          "top": "none",
+          "bottom": "none",
+          "outerwear": "none",
+          "legwear": "none",
+          "footwear": "none",
+          "choker": "none",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "gothic_canon",
+        "labelRu": "\u0413\u043e\u0442\u0438\u043a-\u0440\u043e\u043a (\u043a\u0430\u043d\u043e\u043d)",
+        "equipped": {
+          "underwear": "classic_black",
+          "top": "burgundy_offshoulder",
+          "bottom": "pleated_miniskirt",
+          "outerwear": "biker_jacket",
+          "legwear": "sheer_stockings_garter",
+          "footwear": "gothic_boots",
+          "choker": "ring_choker",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "street_casual",
+        "labelRu": "\u0413\u043e\u0440\u043e\u0434\u0441\u043a\u043e\u0439 \u0441\u0442\u0440\u0438\u0442",
+        "equipped": {
+          "underwear": "pure_white",
+          "top": "white_shirt_tied",
+          "bottom": "denim_shorts",
+          "outerwear": "none",
+          "legwear": "white_kneehighs",
+          "footwear": "strap_heels",
+          "choker": "ring_choker",
+          "hairStyle": "full_bangs"
+        }
+      },
+      {
+        "id": "cozy_home",
+        "labelRu": "\u0414\u043e\u043c\u0430\u0448\u043d\u0438\u0439 \u0443\u044e\u0442",
+        "equipped": {
+          "underwear": "pure_white",
+          "top": "cropped_hoodie",
+          "bottom": "lounge_shorts",
+          "outerwear": "oversized_cardigan",
+          "legwear": "white_kneehighs",
+          "footwear": "none",
+          "choker": "none",
+          "hairStyle": "open_forehead"
+        }
+      },
+      {
+        "id": "evening_crimson",
+        "labelRu": "\u0412\u0435\u0447\u0435\u0440\u043d\u0438\u0439 \u0431\u043e\u0440\u0434\u043e",
+        "equipped": {
+          "underwear": "crimson_lace",
+          "top": "silk_camisole",
+          "bottom": "crimson_pencil_skirt",
+          "outerwear": "none",
+          "legwear": "crimson_ribbon_thighhighs",
+          "footwear": "strap_heels",
+          "choker": "ring_choker",
+          "hairStyle": "open_forehead"
+        }
+      }
+    ]
+  },
+  "poses": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "defaultPose": "natural_idle",
+    "poses": [
+      {
+        "id": "natural_idle",
+        "labelRu": "\u0416\u0438\u0432\u0430\u044f \u0441\u0442\u043e\u0439\u043a\u0430",
+        "parameters": {
+          "ParamArmLAngle": -3,
+          "ParamArmRAngle": 3,
+          "ParamForearmLAngle": -4,
+          "ParamForearmRAngle": 4,
+          "ParamHipSway": 0,
+          "ParamLegShift": 0,
+          "ParamBodyAngleZ": 0
+        }
+      },
+      {
+        "id": "hand_on_hip",
+        "labelRu": "\u041c\u043e\u0434\u0435\u043b\u044c\u043d\u0430\u044f (\u0431\u0435\u0434\u0440\u043e)",
+        "parameters": {
+          "ParamArmLAngle": -25,
+          "ParamArmRAngle": 6,
+          "ParamForearmLAngle": 54,
+          "ParamForearmRAngle": 8,
+          "ParamHipSway": 9,
+          "ParamLegShift": 7,
+          "ParamBodyAngleZ": -3.5,
+          "ParamAngleZ": 5
+        }
+      },
+      {
+        "id": "friendly_wave",
+        "labelRu": "\u041c\u0430\u0448\u0435\u0442 \u0440\u0443\u043a\u043e\u0439",
+        "parameters": {
+          "ParamArmLAngle": -10,
+          "ParamArmRAngle": 42,
+          "ParamForearmLAngle": 18,
+          "ParamForearmRAngle": 56,
+          "ParamHipSway": -6,
+          "ParamLegShift": -4,
+          "ParamBodyAngleZ": 3.0,
+          "ParamAngleZ": -6
+        }
+      },
+      {
+        "id": "shy_demure",
+        "labelRu": "\u0421\u0442\u0435\u0441\u043d\u0438\u0442\u0435\u043b\u044c\u043d\u0430\u044f",
+        "parameters": {
+          "ParamArmLAngle": 9,
+          "ParamArmRAngle": -9,
+          "ParamForearmLAngle": 28,
+          "ParamForearmRAngle": -28,
+          "ParamHipSway": -4,
+          "ParamLegShift": -6,
+          "ParamBodyAngleY": -3,
+          "ParamBodyAngleZ": -2.5,
+          "ParamAngleY": -7,
+          "ParamAngleZ": -6
+        }
+      },
+      {
+        "id": "confident_open",
+        "labelRu": "\u0423\u0432\u0435\u0440\u0435\u043d\u043d\u0430\u044f",
+        "parameters": {
+          "ParamArmLAngle": -22,
+          "ParamArmRAngle": 22,
+          "ParamForearmLAngle": 48,
+          "ParamForearmRAngle": -48,
+          "ParamHipSway": -10,
+          "ParamLegShift": 9,
+          "ParamBodyAngleY": 4,
+          "ParamBodyAngleZ": 3.5,
+          "ParamAngleY": 4
+        }
+      },
+      {
+        "id": "morning_stretch",
+        "labelRu": "\u041f\u043e\u0442\u044f\u0433\u0438\u0432\u0430\u043d\u0438\u0435",
+        "parameters": {
+          "ParamArmLAngle": -34,
+          "ParamArmRAngle": 34,
+          "ParamForearmLAngle": -56,
+          "ParamForearmRAngle": 56,
+          "ParamHipSway": 5,
+          "ParamLegShift": 4,
+          "ParamBodyAngleY": 6,
+          "ParamAngleY": 8
+        }
+      },
+      {
+        "id": "protective_cover",
+        "labelRu": "\u041f\u0440\u0438\u043a\u0440\u044b\u0432\u0430\u0435\u0442\u0441\u044f",
+        "parameters": {
+          "ParamArmLAngle": 11,
+          "ParamArmRAngle": -11,
+          "ParamForearmLAngle": 38,
+          "ParamForearmRAngle": -38,
+          "ParamHipSway": -7,
+          "ParamLegShift": -8,
+          "ParamBodyAngleY": -4,
+          "ParamBodyAngleZ": -3
+        }
+      }
+    ]
+  },
+  "hitZones": {
+    "schemaVersion": 1,
+    "character": "Ai",
+    "logicalCanvas": [
+      1500,
+      2500
+    ],
+    "zones": [
+      {
+        "id": "head_crown",
+        "labelRu": "\u041c\u0430\u043a\u0443\u0448\u043a\u0430 / \u0432\u043e\u043b\u043e\u0441\u044b",
+        "bone": "head",
+        "bounds": [
+          630,
+          120,
+          240,
+          155
+        ],
+        "touchEmotion": "happy",
+        "rubEmotion": "smile",
+        "stareEmotion": "curious",
+        "touchLineRu": "\u041c\u043c\u2026 \u043f\u0440\u0438\u044f\u0442\u043d\u043e, \u043a\u043e\u0433\u0434\u0430 \u0433\u043b\u0430\u0434\u044f\u0442 \u043f\u043e \u0433\u043e\u043b\u043e\u0432\u0435~",
+        "rubLineRu": "\u0415\u0449\u0451 \u0447\u0443\u0442\u044c-\u0447\u0443\u0442\u044c\u2026 \u0442\u043e\u043b\u044c\u043a\u043e \u043f\u0440\u0438\u0447\u0451\u0441\u043a\u0443 \u043d\u0435 \u0440\u0430\u0441\u0442\u0440\u0435\u043f\u043b\u0438~",
+        "affectionDelta": 4
+      },
+      {
+        "id": "eyes",
+        "labelRu": "\u0413\u043b\u0430\u0437\u0430",
+        "bone": "head",
+        "bounds": [
+          645,
+          290,
+          210,
+          62
+        ],
+        "touchEmotion": "annoyed",
+        "stareEmotion": "shy",
+        "touchLineRu": "\u0410\u0439! \u041e\u0441\u0442\u043e\u0440\u043e\u0436\u043d\u0435\u0435, \u0432 \u0433\u043b\u0430\u0437 \u0436\u0435 \u043f\u043e\u043f\u0430\u0434\u0451\u0448\u044c!",
+        "stareLineRu": "\u0427\u0435\u0433\u043e \u0442\u0430\u043a \u043f\u0440\u0438\u0441\u0442\u0430\u043b\u044c\u043d\u043e \u0441\u043c\u043e\u0442\u0440\u0438\u0448\u044c \u043c\u043d\u0435 \u0432 \u0433\u043b\u0430\u0437\u0430?..",
+        "affectionDelta": -1
+      },
+      {
+        "id": "face_cheeks",
+        "labelRu": "\u0429\u0451\u043a\u0438 / \u043b\u0438\u0446\u043e",
+        "bone": "head",
+        "bounds": [
+          640,
+          345,
+          220,
+          95
+        ],
+        "touchEmotion": "shy",
+        "rubEmotion": "happy",
+        "stareEmotion": "smile",
+        "touchLineRu": "\u042d-\u044d\u0439, \u043d\u0435 \u0449\u0438\u043f\u0430\u0439 \u0437\u0430 \u0449\u0451\u043a\u0443!..",
+        "rubLineRu": "\u0422\u0451\u043f\u043b\u0430\u044f \u043b\u0430\u0434\u043e\u043d\u044c\u2026",
+        "affectionDelta": 3
+      },
+      {
+        "id": "chest",
+        "labelRu": "\u0413\u0440\u0443\u0434\u044c",
+        "bone": "torso",
+        "bounds": [
+          618,
+          565,
+          264,
+          175
+        ],
+        "garmentSlot": "top",
+        "touchEmotion": "shy",
+        "hardTouchEmotion": "angry",
+        "stareEmotion": "shy",
+        "touchPose": "protective_cover",
+        "touchLineRu": "\u042d-\u044d\u0439!! \u0420\u0443\u043a\u0438 \u0443\u0431\u0435\u0440\u0438, \u0431\u0435\u0441\u0441\u0442\u044b\u0436\u0438\u0439!",
+        "stareLineRu": "\u042f \u0432\u043e\u043e\u0431\u0449\u0435-\u0442\u043e \u0432\u0438\u0436\u0443, \u043a\u0443\u0434\u0430 \u0442\u044b \u043f\u044f\u043b\u0438\u0448\u044c\u0441\u044f!..",
+        "affectionDelta": -2
+      },
+      {
+        "id": "midriff_waist",
+        "labelRu": "\u0422\u0430\u043b\u0438\u044f / \u0436\u0438\u0432\u043e\u0442",
+        "bone": "torso",
+        "bounds": [
+          635,
+          740,
+          230,
+          165
+        ],
+        "garmentSlot": "top",
+        "touchEmotion": "laugh",
+        "rubEmotion": "laugh",
+        "stareEmotion": "curious",
+        "touchLineRu": "\u0410\u0445\u0430\u0445\u0430, \u0449\u0435\u043a\u043e\u0442\u043d\u043e \u0436\u0435! \u041f\u0440\u0435\u043a\u0440\u0430\u0442\u0438~!",
+        "stareLineRu": "\u0427\u0442\u043e, \u043f\u0440\u0435\u0441\u0441 \u0440\u0430\u0441\u0441\u043c\u0430\u0442\u0440\u0438\u0432\u0430\u0435\u0448\u044c?..",
+        "affectionDelta": 2
+      },
+      {
+        "id": "shoulders_arms",
+        "labelRu": "\u041f\u043b\u0435\u0447\u0438 \u0438 \u0440\u0443\u043a\u0438",
+        "bone": "torso",
+        "bounds": [
+          495,
+          515,
+          510,
+          490
+        ],
+        "garmentSlot": "outerwear",
+        "priority": -1,
+        "touchEmotion": "curious",
+        "rubEmotion": "smile",
+        "touchLineRu": "\u0425\u043e\u0447\u0435\u0448\u044c \u0432\u0437\u044f\u0442\u044c \u043c\u0435\u043d\u044f \u0437\u0430 \u0440\u0443\u043a\u0443?",
+        "affectionDelta": 2
+      },
+      {
+        "id": "hips_skirt",
+        "labelRu": "\u0411\u0451\u0434\u0440\u0430 / \u044e\u0431\u043a\u0430",
+        "bone": "pelvis",
+        "bounds": [
+          575,
+          905,
+          350,
+          265
+        ],
+        "garmentSlot": "bottom",
+        "touchEmotion": "surprised",
+        "stareEmotion": "annoyed",
+        "touchPose": "shy_demure",
+        "touchLineRu": "\u042d\u0439! \u041d\u0435 \u0434\u0451\u0440\u0433\u0430\u0439 \u0437\u0430 \u043a\u0440\u0430\u0439!",
+        "stareLineRu": "\u0412\u0437\u0433\u043b\u044f\u0434 \u0432\u044b\u0448\u0435 \u043f\u043e\u0434\u043d\u0438\u043c\u0438, \u043f\u043e\u0436\u0430\u043b\u0443\u0439\u0441\u0442\u0430!..",
+        "affectionDelta": -1
+      },
+      {
+        "id": "thighs_legs",
+        "labelRu": "\u041d\u043e\u0433\u0438 / \u0447\u0443\u043b\u043a\u0438",
+        "bone": "legs",
+        "bounds": [
+          585,
+          1170,
+          330,
+          1020
+        ],
+        "garmentSlot": "legwear",
+        "touchEmotion": "surprised",
+        "stareEmotion": "shy",
+        "touchLineRu": "\u041e\u0439! \u0425\u043e\u043b\u043e\u0434\u043d\u044b\u0435 \u043f\u0430\u043b\u044c\u0446\u044b\u2026 \u0449\u0435\u043a\u043e\u0442\u043d\u043e!",
+        "stareLineRu": "\u041d\u0440\u0430\u0432\u044f\u0442\u0441\u044f \u044d\u0442\u0438 \u0447\u0443\u043b\u043a\u0438?..",
+        "affectionDelta": 1
+      },
+      {
+        "id": "feet",
+        "labelRu": "\u0421\u0442\u043e\u043f\u044b / \u043e\u0431\u0443\u0432\u044c",
+        "bone": "legs",
+        "bounds": [
+          595,
+          2190,
+          310,
+          265
+        ],
+        "garmentSlot": "footwear",
+        "touchEmotion": "curious",
+        "touchLineRu": "\u0410? \u0421\u043c\u043e\u0442\u0440\u0438\u0448\u044c, \u043a\u0430\u043a\u0443\u044e \u043e\u0431\u0443\u0432\u044c \u043f\u043e\u0434\u043e\u0431\u0440\u0430\u0442\u044c?",
+        "affectionDelta": 1
+      }
+    ]
+  }
+}

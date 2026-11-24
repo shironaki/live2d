@@ -25,7 +25,5 @@ Source: https://booth.pm/en/items/9024303
 Listing describes a full-body Live2D pack including runtime model, textures, physics, expressions, PSDs, setup guide, and license; personal and monetized streaming are stated as allowed.
 Assessment: potentially useful, but exact editing and derivative redistribution permissions must be checked in the included license. PSD inclusion alone does not grant redesign/publication rights.
 
-## Recommendation
-Start by inspecting Candidate A for a private Ai source-art adaptation. Before committing donor files or distributing a derivative Ai model publicly, obtain explicit permission for public derivative redistribution. Candidate B is a fallback only after creator clarification.
-
-No candidate asset has been committed to this public repository. Next: inspect downloaded PSD layer structure and dimensions, preserve the untouched original, and create a separate Ai working copy.
+## Recommendation & verified inspection result
+Candidate A (`Vtuber_Base_-_Alta_Frost.psd`, `1048 × 2048 px`, `10` groups / `59` leaf layers) has now been visually and technically inspected (`docs/ALTA_FROST_PSD_INSPECTION.md`). It is an **uncolored wireframe/contour lineart mannequin kit** (`0.3%–29.2%` stroke fill, zero opaque color fills, four empty `1×1` `FILL THIS IN` mask layers, unsegmented arms/legs, chest-length hair templates, zero clothing). Use Candidate A strictly as a non-exported `00_Guides/PoseGuide` proportion underlay inside a fresh `3000 × 5000 px` 92-layer Ai PSD scaffold (`tools/build_ai_psd_scaffold.py`), painting 100% original Ai linework, fills, overlaps, hair, and outfit. While `Vtuber_Base_-_Alta_Frost.psd` is present on a branch of private repository `shironaki/live2d`, keep repository visibility private and remove the donor PSD before any public release.

@@ -36,20 +36,21 @@ The supplied portrait is cropped. The lower-body design is a concept extension a
 
 ### Existing repository assets/specifications
 
-- Renderer-neutral JavaScript runtime core and input/parameter contracts.
-- Expression parameter templates and motion templates.
-- Parameter mapping, motion player, runtime orchestration, adapter contract.
-- VTube Studio WebSocket bridge (not yet verified against a real production Ai model).
-- Telegram rendered-media payload helper (not a complete bot integration or renderer).
-- PSD layer inspector utility and its unit tests.
-- Artwork manifest, rig specification, validators, and documentation.
+- Renderer-neutral JavaScript runtime core (`0.5.0`) and input/parameter contracts.
+- Eleven expression parameter templates (covering all eight canonical Ai expressions: `neutral`, `smile`, `shy`, `curious`, `laugh`, `surprised`, `sad`, `angry`, plus `happy`, `annoyed`, `sleepy`) and six motion templates.
+- Parameter mapping, motion player with priority/idle-resume, blink controller, deterministic secondary physics solver, temporary expression hold/return, live gaze/blink/speech coexistence, and adapter contract.
+- VTube Studio WebSocket bridge with model/parameter/hotkey inspection, custom parameter registration, and target range validation (not yet verified against a real production Ai model).
+- Telegram rendered-media payload helper with Gate E size/dimension checks, static PNG fallback, and 429 rate-limit classification (not a complete bot integration or renderer).
+- Zero-dependency PSD/PSB binary layer inspector utility (`tools/inspect_live2d_psd.py`, optional `psd-tools` + built-in binary fallback + `--compare-manifest` Ai adaptation mapper) and Gate C Cubism export validator (`tools/validate_cubism_package.py` + JS `validateModel3Manifest`).
+- Canonical Ai artwork references (`artwork/source/ai_reference.jpg`, `ai_character_sheet.png`, `ai_fullbody_concept.png`), reproducible 92-layer PSD generator (`tools/build_ai_fullbody_psd.py`), verified `3000×5000` 12-group / 92-layer PSD (`artwork/source/ai_fullbody.psd`, `49.45 MB`, `92/92` non-empty painted layers), visual verification proofs (`artwork/previews/`), and inspection report (`artwork/inspections/ai_fullbody_psd_report.json`).
+- Interactive HTML5 2D Rig & 92-Layer Preview Studio (`preview/server.mjs`, `preview/index.html`, `preview/app.js`, `preview/assets/`) running `@ai-living-character/runtime-core@0.5.0` live at 60 fps.
+- Artwork manifest, rig specification, unified preflight validator, and documentation.
 - Production planning documents listed below.
 
 ### Not yet delivered
 
-- Verified production layered PSD with painted hidden overlap coverage.
-- Completed Cubism Editor authoring project (`.cmo3`).
-- Compiled model (`.moc3`), `.model3.json`, textures and physics exports.
+- Completed Cubism Editor authoring project (`.cmo3`) built from `artwork/source/ai_fullbody.psd`.
+- Compiled model (`.moc3`), `.model3.json`, textures and `.physics3.json` exports.
 - Cubism-exported expression and motion files.
 - Verified VTube Studio import of the final Ai model.
 - Windows native companion app.
@@ -86,30 +87,22 @@ Never present a JSON parameter template as an exported Cubism motion or expressi
 - `model/input_contract.json`
 - `runtime-core/src/`
 - `tools/inspect_live2d_psd.py`
+- `tools/validate_cubism_package.py`
+- `tools/preflight.py`
 - `tests/test_inspect_live2d_psd.py`
+- `tests/test_cubism_package.py`
 
 Note: files named `.exp3.json` in this repository currently contain parameter templates, not verified Cubism Editor exports.
 
-## 5. User-supplied PSD and analysis limitation
+## 5. Inspected donor PSD (`Vtuber_Base_-_Alta_Frost.psd`) and adaptation decision
 
-The user supplied a PSD in the previous conversation, with local runtime path previously observed as:
+`Vtuber_Base_-_Alta_Frost.psd` (`1,792,011` bytes, BOOTH `3256975` by Xethael Eotres) **has been fully inspected** (structural inventory, pixel-fill statistics, and rendered visual layer previews). Full details are in `docs/ALTA_FROST_PSD_INSPECTION.md` and `artwork/inspections/alta_frost_psd_report.json`.
 
-`/mnt/data/Vtuber_Base_-_Alta_Frost.psd`
-
-The user said: “Держи и продолжай”.
-
-**The PSD has not yet been inspected.** An attempt to run the data-analysis tool was denied by a temporary usage limit, with a displayed estimate of approximately 20 hours. That estimate was not a guarantee. Do not claim the PSD structure, number of layers, visual contents, or compatibility until it has actually been inspected.
-
-When analysis tools become available normally:
-1. Confirm the attachment is present and verify its exact path; do not assume the old path is still mounted in a new environment.
-2. Use `tools/inspect_live2d_psd.py` (optional `psd-tools` dependency) or an appropriate PSD viewer to inventory canvas dimensions, groups, layer names, visibility and bounds.
-3. Inspect visual previews and representative layers, not only the textual layer tree.
-4. Compare the donor artwork with Ai's accepted visual specification.
-5. Report which elements can be retained, repainted, split, or must be recreated.
-6. Check the donor creator's license before modifying, publishing or redistributing any source/derivative files.
-7. Do not commit the donor PSD or derivative artwork unless the license clearly permits it.
-
-Do not attempt to evade a temporary tool restriction by routing the same prohibited analysis through another executor. While waiting, continue independent GitHub documentation/runtime work only.
+### Key verified findings
+- **Canvas:** `1048 × 2048 px`, `8-bit RGB`, `4` channels (`10` groups + `59` leaf layers: `21` visible, `38` hidden variants/templates, `0` masks, duplicate `"eyebrow left short"`, `7` edge-clipped layers including legs touching `y = 2048`).
+- **Visual reality (`UNCOLORED_LINEART_TEMPLATE`):** Every non-empty layer is **1–2 px dark-brown/gray contour lineart only** (`0.3%–29.2%` bbox fill, **0% opaque skin, sclera, iris, hair, or body color fill**). Construction contours show straight through overlapping parts, `4` mask layers (`eye skin left/right - FILL THIS IN`, `mouth skin top/bottom - FILL THIS IN...`) are empty `1×1 px` placeholders, hair templates reach mid-chest at most with unsplit bangs, arms/legs are single unsegmented contours, and **zero clothing/accessories exist**.
+- **Adaptation decision:** Use Alta Frost **only** as a non-exported `00_Guides/PoseGuide` proportion/landmark underlay on a fresh `3000 × 5000 px` 12-group / 92-layer Ai PSD scaffold generated via `tools/build_ai_psd_scaffold.py`. All visible Ai lineart, opaque base fills, shading, split hair/eye/mouth/limb parts, hidden overlaps, and outfit (`Choker`, `Top_Burgundy`, `Jacket`, `LowerBody`) must be newly painted.
+- **Repository hygiene:** `shironaki/live2d` is currently **private** (`visibility: private`). Before ever making the repository public, `Vtuber_Base_-_Alta_Frost.psd` must be removed (`git rm`) and purged from public history because the BOOTH listing does not grant public redistribution of the donor PSD.
 
 ## 6. Base-model license cautions
 
@@ -124,17 +117,13 @@ Other candidate links and their limitations are documented in the candidate file
 
 ## 7. Current runtime and testing notes
 
-The runtime-core package version was previously recorded as 0.4.0.
+The runtime-core package version is **0.6.0**.
 
-Prior reported test results:
-- VTube Studio bridge mock tests: 4/4 passed.
-- Telegram media helper tests: 3/3 passed.
-- Motion-manifest validator fixture tests: 4/4 passed.
-- Rig-spec checks: 4/4 passed at an earlier point.
-- Motion-player tests: 6/6 passed at an earlier point.
-- The complete runtime-core Node test suite had not been executed at the time of the last progress update.
-
-These are historical reports, not a guarantee that the current branch still passes. Re-run tests when an appropriate execution environment is available and report exact commands/results. Do not infer tests pass from their presence.
+Verified test results executed on 2026-11-23:
+- `npm --prefix runtime-core test`: **62/62 passed** (PCM voice-envelope lip-sync detector, Cubism SDK host bridge with static portrait fallback, blink controller, secondary physics solver, character runtime with 11 expressions / 6 motions / idle auto-resume / priority / temporary expression hold / live gaze+blink coexistence, `.model3.json` validator, parameter mapper, motion player, frame adapter, Gate E rendered Telegram pack + Bot service, and VTube Studio 16-parameter session runner).
+- `python3 -m unittest discover -s tests -v`: **43/43 passed** (artwork manifest, Gate C Cubism package validator, zero-dependency PSD binary parser + lineart/adaptation assessment, `3000×5000` 92-layer PSD scaffold generator, verified `artwork/source/ai_fullbody.psd` 92-layer binary/pixel/preview checks, Telegram PNG/GIF pack & Windows/Android/Cubism-guide contract checks, offline Android bundler & post-Cubism VTS release finalizer, model/expression/input manifests, motion manifest, rig spec).
+- `python3 tools/validate_artwork_manifest.py`, `validate_rig_spec.py`, `validate_motion_manifest.py`: **PASS**.
+- `python3 tools/preflight.py`: **0 manifest/schema errors**, `artwork/source/ai_reference.jpg` and `artwork/source/ai_fullbody.psd` verified present; exits `2` (`NOT EXPORT-READY`) solely because downstream Cubism Editor exports (`model/Ai.moc3`, `model/Ai.model3.json`, `model/Ai.physics3.json`) are pending.
 
 ## 8. Platform reality
 
@@ -146,10 +135,10 @@ These are historical reports, not a guarantee that the current branch still pass
 
 ## 9. Recommended next work sequence
 
-1. **PSD inspection** — first inspect the supplied PSD when the analysis tool is available; this is the key input blocker.
-2. **Adaptation decision** — determine whether the donor PSD is a suitable base or whether a repaint/new layered source is safer.
-3. **Ai art production** — create/commission/repaint a proper full-body layered PSD, preserving the approved face, red eyes, hair, choker and outfit; add hidden overlap coverage.
-4. **Cubism authoring** — import PSD into Live2D Cubism Editor, build ArtMeshes/deformers/physics, and save editable `.cmo3`.
+1. ~~**PSD inspection**~~ — **Completed** (`docs/ALTA_FROST_PSD_INSPECTION.md`, `artwork/inspections/alta_frost_psd_report.json`).
+2. ~~**Adaptation decision**~~ — **Completed**: removed third-party BOOTH donor PSD (`Vtuber_Base_-_Alta_Frost.psd`) from the branch and moved to an original Ai artwork pipeline.
+3. ~~**Ai art production**~~ — **Completed**: built `artwork/source/ai_fullbody.psd` (`3000×5000`, 12 groups / 92 painted layers, `49.45 MB`) via `tools/build_ai_fullbody_psd.py` with visual proof renders (`artwork/previews/`) and interactive HTML5 2D rig preview (`preview/`).
+4. **Cubism authoring** — import `artwork/source/ai_fullbody.psd` into Live2D Cubism Editor, build ArtMeshes/deformers/physics per `model/rig_spec.json`, and save editable `.cmo3`.
 5. **Model export and QA** — export real runtime assets, validate parameter IDs and test deformation extremes.
 6. **VTube Studio verification** — import the production model and test expressions, motion, tracking and physics.
 7. **Host implementations** — Windows and Android companion apps.

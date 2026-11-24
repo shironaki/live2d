@@ -1,10 +1,15 @@
-import { createCharacterMapper } from "./parameter-mapper.js";
+import { createBlinkController } from "./blink-controller.js";
 import { validateCharacterContract } from "./contract-validator.js";
 import { createMotionPlayer, validateMotionClip } from "./motion-player.js";
+import { createCharacterMapper } from "./parameter-mapper.js";
+import { createSecondaryPhysicsSolver } from "./secondary-physics.js";
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const lerp = (from, to, weight) => from + (to - from) * weight;
+
+const GAZE_IDS = ["ParamEyeBallX", "ParamEyeBallY"];
+const EYE_OPEN_IDS = ["ParamEyeLOpen", "ParamEyeROpen"];
 
 function validateExpression(expression, definitions, name) {
   const errors = [];
@@ -63,7 +68,12 @@ function applyWeightedLayer(frame, layer, definitions, weight) {
  * a platform adapter is responsible for sending it to Cubism's model API.
  */
 export function createCharacterRuntime({
-  contract, parameterDefinitions, motions = {}, expressions = {},
+  contract,
+  parameterDefinitions,
+  motions = {},
+  expressions = {},
+  autoBlink = false,
+  physicsGroups = null,
 }) {
   const contractErrors = validateCharacterContract(contract, parameterDefinitions);
   if (contractErrors.length) throw new TypeError(`Invalid runtime contract:\n- ${contractErrors.join("\n- ")}`);
@@ -83,15 +93,26 @@ export function createCharacterRuntime({
     if (errors.length) throw new TypeError(`Invalid expression:\n- ${errors.join("\n- ")}`);
   }
 
+  const blinkController = autoBlink
+    ? createBlinkController(typeof autoBlink === "object" ? autoBlink : {})
+    : null;
+  const physicsSolver = physicsGroups
+    ? createSecondaryPhysicsSolver({ physicsGroups, parameterDefinitions })
+    : null;
+
+  let idleMotion = null;
   let activeMotion = null;
   let motionWeight = 0;
-  let motionFadeOut = false;
+
+  let baseExpressionName = null;
   let expressionFrom = {};
   let expressionTo = {};
   let expressionWeight = 1;
   let expressionElapsed = 0;
   let expressionDuration = 0;
   let expressionName = null;
+  let temporaryHold = null;
+
   let lastFrame = Object.fromEntries(parameterDefinitions.map((item) => [item.id, item.default]));
 
   function currentExpressionLayer() {
@@ -105,77 +126,206 @@ export function createCharacterRuntime({
     return layer;
   }
 
-  function setExpression(name, { fadeMs } = {}) {
-    if (!Object.hasOwn(expressions, name)) throw new RangeError(`Unknown expression: ${name}`);
-    const defaultFade = expressions[name].FadeInTime ?? 0.25;
-    const nextDuration = fadeMs === undefined ? defaultFade * 1000 : fadeMs;
-    if (!finite(nextDuration) || nextDuration < 0) throw new TypeError("fadeMs must be finite and non-negative");
-    const current = currentExpressionLayer();
-    expressionFrom = current;
-    expressionTo = expressionFrame(expressions[name]);
+  function startExpressionTransition(targetName, targetLayer, durationMs) {
+    expressionFrom = currentExpressionLayer();
+    expressionTo = targetLayer;
     expressionElapsed = 0;
-    expressionDuration = nextDuration;
-    expressionWeight = expressionDuration === 0 ? 1 : 0;
-    expressionName = name;
+    expressionDuration = durationMs;
+    expressionWeight = durationMs === 0 ? 1 : 0;
+    expressionName = targetName;
+  }
+
+  function setExpression(name, { fadeMs, holdMs, fadeOutMs } = {}) {
+    if (!Object.hasOwn(expressions, name)) throw new RangeError(`Unknown expression: ${name}`);
+    const defaultFadeIn = (expressions[name].FadeInTime ?? 0.25) * 1000;
+    const nextDuration = fadeMs === undefined ? defaultFadeIn : fadeMs;
+    if (!finite(nextDuration) || nextDuration < 0) throw new TypeError("fadeMs must be finite and non-negative");
+
+    if (holdMs !== undefined) {
+      if (!finite(holdMs) || holdMs < 0) throw new TypeError("holdMs must be finite and non-negative");
+      const resolvedFadeOut = fadeOutMs === undefined
+        ? (expressions[name].FadeOutTime ?? 0.35) * 1000
+        : fadeOutMs;
+      if (!finite(resolvedFadeOut) || resolvedFadeOut < 0) {
+        throw new TypeError("fadeOutMs must be finite and non-negative");
+      }
+      temporaryHold = {
+        remainingMs: holdMs,
+        fadeOutMs: resolvedFadeOut,
+        returnExpression: baseExpressionName,
+      };
+    } else {
+      baseExpressionName = name;
+      temporaryHold = null;
+    }
+
+    startExpressionTransition(name, expressionFrame(expressions[name]), nextDuration);
     return name;
   }
 
-  function playMotion(name, { restart = true } = {}) {
-    if (!Object.hasOwn(motions, name)) throw new RangeError(`Unknown motion: ${name}`);
-    if (activeMotion?.name === name && !restart) return activeMotion.player.getFrame();
-    const clip = motions[name];
+  function createSlot(name, clip) {
     const player = createMotionPlayer({ clip, parameterDefinitions });
     player.play();
-    activeMotion = { name, clip, player, fadeElapsed: 0, weight: clip.fadeInMs > 0 ? 0 : 1 };
-    motionWeight = activeMotion.weight;
-    motionFadeOut = false;
-    return player.getFrame();
+    return {
+      name,
+      clip,
+      player,
+      fadeElapsed: 0,
+      weight: clip.fadeInMs > 0 ? 0 : 1,
+      fadeOut: false,
+    };
   }
 
-  function stopMotion() {
-    if (!activeMotion) return false;
-    motionFadeOut = true;
-    activeMotion.player.pause();
-    activeMotion.fadeElapsed = 0;
-    return true;
+  function setIdleMotion(name) {
+    if (name === null) {
+      idleMotion = null;
+      return null;
+    }
+    if (!Object.hasOwn(motions, name)) throw new RangeError(`Unknown motion: ${name}`);
+    const clip = motions[name];
+    if (!clip.loop) throw new TypeError(`Idle motion ${name} must be a looping clip`);
+    idleMotion = createSlot(name, clip);
+    if (!activeMotion) motionWeight = idleMotion.weight;
+    return idleMotion.player.getFrame();
+  }
+
+  function playMotion(name, { restart = true, respectPriority = false } = {}) {
+    if (!Object.hasOwn(motions, name)) throw new RangeError(`Unknown motion: ${name}`);
+    const clip = motions[name];
+    const nextPriority = clip.priority ?? 0;
+
+    if (respectPriority && activeMotion && !activeMotion.fadeOut) {
+      const currentPriority = activeMotion.clip.priority ?? 0;
+      if (currentPriority > nextPriority) {
+        if (clip.loop && idleMotion?.name !== name) {
+          idleMotion = createSlot(name, clip);
+        }
+        return null;
+      }
+    }
+
+    if (clip.loop) {
+      if (idleMotion?.name === name && !activeMotion && !restart) {
+        return idleMotion.player.getFrame();
+      }
+      idleMotion = createSlot(name, clip);
+      activeMotion = null;
+      motionWeight = idleMotion.weight;
+      return idleMotion.player.getFrame();
+    }
+
+    if (activeMotion?.name === name && !restart) return activeMotion.player.getFrame();
+    activeMotion = createSlot(name, clip);
+    motionWeight = activeMotion.weight;
+    return activeMotion.player.getFrame();
+  }
+
+  function stopMotion({ includeIdle = true } = {}) {
+    let stopped = false;
+    if (activeMotion) {
+      activeMotion.fadeOut = true;
+      activeMotion.player.pause();
+      activeMotion.fadeElapsed = 0;
+      stopped = true;
+    }
+    if (includeIdle && idleMotion) {
+      idleMotion.fadeOut = true;
+      idleMotion.player.pause();
+      idleMotion.fadeElapsed = 0;
+      stopped = true;
+    }
+    return stopped;
+  }
+
+  function advanceMotionSlot(slot, deltaMs) {
+    if (!slot) return null;
+    const { clip } = slot;
+    if (!slot.fadeOut) {
+      slot.player.update(deltaMs);
+      slot.fadeElapsed += deltaMs;
+      slot.weight = clip.fadeInMs > 0 ? Math.min(1, slot.fadeElapsed / clip.fadeInMs) : 1;
+      if (!clip.loop && !slot.player.isPlaying()) {
+        slot.fadeOut = true;
+        slot.fadeElapsed = 0;
+      }
+    } else {
+      slot.fadeElapsed += deltaMs;
+      const fadeOutMs = clip.fadeOutMs ?? 0;
+      slot.weight = fadeOutMs > 0 ? Math.max(0, 1 - slot.fadeElapsed / fadeOutMs) : 0;
+      if (slot.weight === 0) return null;
+    }
+    return slot;
   }
 
   function update(input = {}, deltaMs = 16.67) {
     if (!finite(deltaMs) || deltaMs < 0) throw new TypeError("deltaMs must be finite and non-negative");
     const frame = Object.fromEntries(parameterDefinitions.map((item) => [item.id, item.default]));
-    Object.assign(frame, mapper.update(input, deltaMs));
+    const trackedFrame = mapper.update(input, deltaMs);
+    Object.assign(frame, trackedFrame);
 
-    if (activeMotion) {
-      const clip = activeMotion.clip;
-      if (!motionFadeOut) {
-        activeMotion.player.update(deltaMs);
-        activeMotion.fadeElapsed += deltaMs;
-        activeMotion.weight = clip.fadeInMs > 0
-          ? Math.min(1, activeMotion.fadeElapsed / clip.fadeInMs) : 1;
-        if (!clip.loop && !activeMotion.player.isPlaying()) {
-          motionFadeOut = true;
-          activeMotion.fadeElapsed = 0;
-        }
-      } else {
-        activeMotion.fadeElapsed += deltaMs;
-        const fadeOutMs = clip.fadeOutMs ?? 0;
-        activeMotion.weight = fadeOutMs > 0
-          ? Math.max(0, 1 - activeMotion.fadeElapsed / fadeOutMs) : 0;
-        if (activeMotion.weight === 0) activeMotion = null;
-      }
-      if (activeMotion) {
-        motionWeight = activeMotion.weight;
-        applyWeightedLayer(frame, activeMotion.player.getFrame(), definitions, motionWeight);
-      } else {
-        motionWeight = 0;
-      }
+    idleMotion = advanceMotionSlot(idleMotion, deltaMs);
+    activeMotion = advanceMotionSlot(activeMotion, deltaMs);
+
+    const foregroundWeight = activeMotion ? activeMotion.weight : 0;
+    if (idleMotion) {
+      const effectiveIdleWeight = idleMotion.weight * (1 - foregroundWeight);
+      applyWeightedLayer(frame, idleMotion.player.getFrame(), definitions, effectiveIdleWeight);
     }
 
     if (expressionDuration > 0 && expressionWeight < 1) {
       expressionElapsed += deltaMs;
       expressionWeight = Math.min(1, expressionElapsed / expressionDuration);
+    } else if (temporaryHold && expressionWeight >= 1) {
+      temporaryHold.remainingMs -= deltaMs;
+      if (temporaryHold.remainingMs <= 0) {
+        const returnName = temporaryHold.returnExpression;
+        const returnFadeMs = temporaryHold.fadeOutMs;
+        temporaryHold = null;
+        const returnLayer = returnName ? expressionFrame(expressions[returnName]) : {};
+        startExpressionTransition(returnName, returnLayer, returnFadeMs);
+      }
     }
-    applyWeightedLayer(frame, currentExpressionLayer(), definitions, 1);
+
+    const expLayer = currentExpressionLayer();
+    applyWeightedLayer(frame, expLayer, definitions, 1);
+
+    // Apply foreground one-shot motion AFTER base expression so deliberate animations
+    // (`greeting`, `laugh`, `blink`, `curious`, `farewell`) express their full facial
+    // and body choreography even when `neutral` (Overwrite) is active!
+    if (activeMotion) {
+      applyWeightedLayer(frame, activeMotion.player.getFrame(), definitions, activeMotion.weight);
+    }
+    motionWeight = activeMotion ? activeMotion.weight : (idleMotion ? idleMotion.weight : 0);
+
+    // Preserve live gaze, live blink closure, and live speech opening alongside expressions
+    for (const gazeId of GAZE_IDS) {
+      if (definitions.has(gazeId) && Object.hasOwn(expLayer, gazeId) && finite(trackedFrame[gazeId])) {
+        const def = definitions.get(gazeId);
+        const liveOffset = trackedFrame[gazeId] - def.default;
+        if (liveOffset !== 0) {
+          frame[gazeId] = clamp(frame[gazeId] + liveOffset, def.min, def.max);
+        }
+      }
+    }
+    for (const eyeId of EYE_OPEN_IDS) {
+      if (definitions.has(eyeId) && finite(trackedFrame[eyeId])) {
+        const def = definitions.get(eyeId);
+        frame[eyeId] = clamp(Math.min(frame[eyeId], trackedFrame[eyeId]), def.min, def.max);
+      }
+    }
+    if (definitions.has("ParamMouthOpenY") && finite(trackedFrame.ParamMouthOpenY)) {
+      const def = definitions.get("ParamMouthOpenY");
+      frame.ParamMouthOpenY = clamp(Math.max(frame.ParamMouthOpenY, trackedFrame.ParamMouthOpenY), def.min, def.max);
+    }
+
+    if (blinkController) {
+      const blinkState = blinkController.update(deltaMs, {
+        leftEyeOpen: frame.ParamEyeLOpen ?? 1,
+        rightEyeOpen: frame.ParamEyeROpen ?? 1,
+      });
+      if (definitions.has("ParamEyeLOpen")) frame.ParamEyeLOpen = blinkState.ParamEyeLOpen;
+      if (definitions.has("ParamEyeROpen")) frame.ParamEyeROpen = blinkState.ParamEyeROpen;
+    }
 
     if (contract.audio) {
       const raw = input[contract.audio.input ?? "audio.mouthOpen"];
@@ -184,6 +334,16 @@ export function createCharacterRuntime({
         const definition = definitions.get(contract.audio.parameter);
         const normalized = clamp(raw, range[0], range[1]);
         frame[contract.audio.parameter] = clamp(normalized, definition.min, definition.max);
+      }
+    }
+
+    const simulatedPhysics = physicsSolver ? physicsSolver.update(frame, deltaMs) : null;
+    if (simulatedPhysics) {
+      for (const [paramId, simValue] of Object.entries(simulatedPhysics)) {
+        const definition = definitions.get(paramId);
+        if (definition && finite(simValue)) {
+          frame[paramId] = clamp(simValue, definition.min, definition.max);
+        }
       }
     }
 
@@ -201,15 +361,19 @@ export function createCharacterRuntime({
 
   function reset() {
     mapper.reset();
+    blinkController?.reset();
+    physicsSolver?.reset();
+    idleMotion = null;
     activeMotion = null;
     motionWeight = 0;
-    motionFadeOut = false;
+    baseExpressionName = null;
     expressionFrom = {};
     expressionTo = {};
     expressionWeight = 1;
     expressionElapsed = 0;
     expressionDuration = 0;
     expressionName = null;
+    temporaryHold = null;
     lastFrame = Object.fromEntries(parameterDefinitions.map((item) => [item.id, item.default]));
     return { ...lastFrame };
   }
@@ -217,16 +381,23 @@ export function createCharacterRuntime({
   return {
     update,
     playMotion,
+    setIdleMotion,
     stopMotion,
     setExpression,
+    triggerBlink: () => blinkController?.triggerBlink() ?? false,
     reset,
     getState: () => ({ ...lastFrame }),
     getStatus: () => ({
-      motion: activeMotion?.name ?? null,
+      motion: activeMotion?.name ?? idleMotion?.name ?? null,
+      idleMotion: idleMotion?.name ?? null,
       motionWeight,
-      motionPlaying: activeMotion?.player.isPlaying() ?? false,
+      motionPlaying: activeMotion
+        ? activeMotion.player.isPlaying()
+        : (idleMotion?.player.isPlaying() ?? false),
       expression: expressionName,
+      baseExpression: baseExpressionName,
       expressionWeight,
+      blinking: blinkController?.isBlinking() ?? false,
     }),
   };
 }

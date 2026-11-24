@@ -1,33 +1,174 @@
 {
   "schemaVersion": 1,
   "id": "farewell",
-  "name": "Gentle farewell",
-  "description": "A small head tilt and warm smile for a short farewell; arm waving requires separate hand/arm rig tracks.",
-  "durationMs": 2200,
+  "name": "Graceful farewell wave & bow",
+  "description": "Gentle bow and left-hand farewell wave with warm smile and soft eye arch.",
+  "durationMs": 2600,
   "loop": false,
   "priority": 30,
-  "fadeInMs": 140,
-  "fadeOutMs": 300,
+  "fadeInMs": 150,
+  "fadeOutMs": 340,
   "tracks": [
     {
       "parameter": "ParamAngleZ",
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 500,
-          "value": 4,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1350,
+          "timeMs": 520,
+          "value": 9,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1850,
+          "value": 7,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 520,
+          "value": -9,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1200,
           "value": 3,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 2200,
+          "timeMs": 1950,
+          "value": 2,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamBodyAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 520,
+          "value": -5.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1300,
+          "value": 1.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamHipSway",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 550,
+          "value": 6.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1950,
+          "value": 5.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamArmLAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 450,
+          "value": -36,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2000,
+          "value": -34,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamForearmLAngle",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 450,
+          "value": -52,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 820,
+          "value": -24,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1200,
+          "value": -56,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1580,
+          "value": -26,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1980,
+          "value": -50,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2600,
           "value": 0
         }
       ]
@@ -37,19 +178,66 @@
       "keyframes": [
         {
           "timeMs": 0,
-          "value": 0
-        },
-        {
-          "timeMs": 400,
-          "value": 0.65,
+          "value": 0,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1700,
+          "timeMs": 400,
+          "value": 0.82,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2050,
+          "value": 0.78
+        },
+        {
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeLSmile",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 420,
+          "value": 0.68,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2050,
           "value": 0.65
         },
         {
-          "timeMs": 2200,
+          "timeMs": 2600,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamEyeRSmile",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 420,
+          "value": 0.68,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 2050,
+          "value": 0.65
+        },
+        {
+          "timeMs": 2600,
           "value": 0
         }
       ]
@@ -62,20 +250,17 @@
           "value": 1
         },
         {
-          "timeMs": 900,
-          "value": 1
-        },
-        {
-          "timeMs": 980,
-          "value": 0.05,
+          "timeMs": 520,
+          "value": 0.12,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1080,
-          "value": 1
+          "timeMs": 950,
+          "value": 0.88,
+          "easing": "smoothstep"
         },
         {
-          "timeMs": 2200,
+          "timeMs": 2600,
           "value": 1
         }
       ]
@@ -88,20 +273,17 @@
           "value": 1
         },
         {
-          "timeMs": 900,
-          "value": 1
-        },
-        {
-          "timeMs": 980,
-          "value": 0.05,
+          "timeMs": 520,
+          "value": 0.12,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 1080,
-          "value": 1
+          "timeMs": 950,
+          "value": 0.88,
+          "easing": "smoothstep"
         },
         {
-          "timeMs": 2200,
+          "timeMs": 2600,
           "value": 1
         }
       ]

@@ -639,8 +639,9 @@
       "id": "10_LowerBody",
       "required": true,
       "export": true,
-      "purpose": "Proposed lower-body extension; not canonical until user approval.",
+      "purpose": "Accepted working full-body extension; final production PSD still requires visual review.",
       "approvalRequired": false,
+      "visualReviewRequired": true,
       "layers": [
         {
           "id": "Lower_Skirt_Front",

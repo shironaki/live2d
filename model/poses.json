@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "defaultPose": "natural_idle",
+  "poses": [
+    {
+      "id": "natural_idle",
+      "labelRu": "Живая стойка",
+      "parameters": {
+        "ParamArmLAngle": -3,
+        "ParamArmRAngle": 3,
+        "ParamForearmLAngle": -4,
+        "ParamForearmRAngle": 4,
+        "ParamHipSway": 0,
+        "ParamLegShift": 0,
+        "ParamBodyAngleZ": 0
+      }
+    },
+    {
+      "id": "hand_on_hip",
+      "labelRu": "Модельная (бедро)",
+      "parameters": {
+        "ParamArmLAngle": -25,
+        "ParamArmRAngle": 6,
+        "ParamForearmLAngle": 54,
+        "ParamForearmRAngle": 8,
+        "ParamHipSway": 9,
+        "ParamLegShift": 7,
+        "ParamBodyAngleZ": -3.5,
+        "ParamAngleZ": 5
+      }
+    },
+    {
+      "id": "friendly_wave",
+      "labelRu": "Машет рукой",
+      "parameters": {
+        "ParamArmLAngle": -10,
+        "ParamArmRAngle": 42,
+        "ParamForearmLAngle": 18,
+        "ParamForearmRAngle": 56,
+        "ParamHipSway": -6,
+        "ParamLegShift": -4,
+        "ParamBodyAngleZ": 3.0,
+        "ParamAngleZ": -6
+      }
+    },
+    {
+      "id": "shy_demure",
+      "labelRu": "Стеснительная",
+      "parameters": {
+        "ParamArmLAngle": 9,
+        "ParamArmRAngle": -9,
+        "ParamForearmLAngle": 28,
+        "ParamForearmRAngle": -28,
+        "ParamHipSway": -4,
+        "ParamLegShift": -6,
+        "ParamBodyAngleY": -3,
+        "ParamBodyAngleZ": -2.5,
+        "ParamAngleY": -7,
+        "ParamAngleZ": -6
+      }
+    },
+    {
+      "id": "confident_open",
+      "labelRu": "Уверенная",
+      "parameters": {
+        "ParamArmLAngle": -22,
+        "ParamArmRAngle": 22,
+        "ParamForearmLAngle": 48,
+        "ParamForearmRAngle": -48,
+        "ParamHipSway": -10,
+        "ParamLegShift": 9,
+        "ParamBodyAngleY": 4,
+        "ParamBodyAngleZ": 3.5,
+        "ParamAngleY": 4
+      }
+    },
+    {
+      "id": "morning_stretch",
+      "labelRu": "Потягивание",
+      "parameters": {
+        "ParamArmLAngle": -34,
+        "ParamArmRAngle": 34,
+        "ParamForearmLAngle": -56,
+        "ParamForearmRAngle": 56,
+        "ParamHipSway": 5,
+        "ParamLegShift": 4,
+        "ParamBodyAngleY": 6,
+        "ParamAngleY": 8
+      }
+    },
+    {
+      "id": "protective_cover",
+      "labelRu": "Прикрывается",
+      "parameters": {
+        "ParamArmLAngle": 11,
+        "ParamArmRAngle": -11,
+        "ParamForearmLAngle": 38,
+        "ParamForearmRAngle": -38,
+        "ParamHipSway": -7,
+        "ParamLegShift": -8,
+        "ParamBodyAngleY": -4,
+        "ParamBodyAngleZ": -3
+      }
+    }
+  ]
+}

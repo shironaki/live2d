@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "id": "blink",
-  "name": "Soft blink",
-  "description": "Short synchronized blink; validate lid and lash deformations on the final eye meshes.",
-  "durationMs": 900,
+  "name": "Expressive double blink & nod",
+  "description": "Crisp expressive double blink with subtle head nod and hair flutter.",
+  "durationMs": 1100,
   "loop": false,
-  "priority": 25,
-  "fadeInMs": 30,
-  "fadeOutMs": 80,
+  "priority": 15,
+  "fadeInMs": 60,
+  "fadeOutMs": 140,
   "tracks": [
     {
       "parameter": "ParamEyeLOpen",
@@ -17,25 +17,30 @@
           "value": 1
         },
         {
-          "timeMs": 330,
-          "value": 1
-        },
-        {
-          "timeMs": 410,
-          "value": 0.04,
+          "timeMs": 110,
+          "value": 0.02,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 500,
-          "value": 0.04
-        },
-        {
-          "timeMs": 610,
+          "timeMs": 240,
           "value": 1,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 900,
+          "timeMs": 480,
+          "value": 1
+        },
+        {
+          "timeMs": 580,
+          "value": 0.04,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 730,
+          "value": 1
+        },
+        {
+          "timeMs": 1100,
           "value": 1
         }
       ]
@@ -48,26 +53,74 @@
           "value": 1
         },
         {
-          "timeMs": 330,
-          "value": 1
-        },
-        {
-          "timeMs": 410,
-          "value": 0.04,
+          "timeMs": 110,
+          "value": 0.02,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 500,
-          "value": 0.04
-        },
-        {
-          "timeMs": 610,
+          "timeMs": 240,
           "value": 1,
           "easing": "smoothstep"
         },
         {
-          "timeMs": 900,
+          "timeMs": 480,
           "value": 1
+        },
+        {
+          "timeMs": 580,
+          "value": 0.04,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 730,
+          "value": 1
+        },
+        {
+          "timeMs": 1100,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "parameter": "ParamAngleY",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 200,
+          "value": -5.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 650,
+          "value": 2.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1100,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "parameter": "ParamAngleZ",
+      "keyframes": [
+        {
+          "timeMs": 0,
+          "value": 0,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 350,
+          "value": -4.5,
+          "easing": "smoothstep"
+        },
+        {
+          "timeMs": 1100,
+          "value": 0
         }
       ]
     }

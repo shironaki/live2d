@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "character": "Ai",
+  "logicalCanvas": [1500, 2500],
+  "zones": [
+    {
+      "id": "head_crown",
+      "labelRu": "Макушка / волосы",
+      "bone": "head",
+      "bounds": [630, 120, 240, 155],
+      "touchEmotion": "happy",
+      "rubEmotion": "smile",
+      "stareEmotion": "curious",
+      "touchLineRu": "Мм… приятно, когда гладят по голове~",
+      "rubLineRu": "Ещё чуть-чуть… только причёску не растрепли~",
+      "affectionDelta": 4
+    },
+    {
+      "id": "eyes",
+      "labelRu": "Глаза",
+      "bone": "head",
+      "bounds": [645, 290, 210, 62],
+      "touchEmotion": "annoyed",
+      "stareEmotion": "shy",
+      "touchLineRu": "Ай! Осторожнее, в глаз же попадёшь!",
+      "stareLineRu": "Чего так пристально смотришь мне в глаза?..",
+      "affectionDelta": -1
+    },
+    {
+      "id": "face_cheeks",
+      "labelRu": "Щёки / лицо",
+      "bone": "head",
+      "bounds": [640, 345, 220, 95],
+      "touchEmotion": "shy",
+      "rubEmotion": "happy",
+      "stareEmotion": "smile",
+      "touchLineRu": "Э-эй, не щипай за щёку!..",
+      "rubLineRu": "Тёплая ладонь…",
+      "affectionDelta": 3
+    },
+    {
+      "id": "chest",
+      "labelRu": "Грудь",
+      "bone": "torso",
+      "bounds": [618, 565, 264, 175],
+      "garmentSlot": "top",
+      "touchEmotion": "shy",
+      "hardTouchEmotion": "angry",
+      "stareEmotion": "shy",
+      "touchPose": "protective_cover",
+      "touchLineRu": "Э-эй!! Руки убери, бесстыжий!",
+      "stareLineRu": "Я вообще-то вижу, куда ты пялишься!..",
+      "affectionDelta": -2
+    },
+    {
+      "id": "midriff_waist",
+      "labelRu": "Талия / живот",
+      "bone": "torso",
+      "bounds": [635, 740, 230, 165],
+      "garmentSlot": "top",
+      "touchEmotion": "laugh",
+      "rubEmotion": "laugh",
+      "stareEmotion": "curious",
+      "touchLineRu": "Ахаха, щекотно же! Прекрати~!",
+      "stareLineRu": "Что, пресс рассматриваешь?..",
+      "affectionDelta": 2
+    },
+    {
+      "id": "shoulders_arms",
+      "labelRu": "Плечи и руки",
+      "bone": "torso",
+      "bounds": [495, 515, 510, 490],
+      "garmentSlot": "outerwear",
+      "priority": -1,
+      "touchEmotion": "curious",
+      "rubEmotion": "smile",
+      "touchLineRu": "Хочешь взять меня за руку?",
+      "affectionDelta": 2
+    },
+    {
+      "id": "hips_skirt",
+      "labelRu": "Бёдра / юбка",
+      "bone": "pelvis",
+      "bounds": [575, 905, 350, 265],
+      "garmentSlot": "bottom",
+      "touchEmotion": "surprised",
+      "stareEmotion": "annoyed",
+      "touchPose": "shy_demure",
+      "touchLineRu": "Эй! Не дёргай за край!",
+      "stareLineRu": "Взгляд выше подними, пожалуйста!..",
+      "affectionDelta": -1
+    },
+    {
+      "id": "thighs_legs",
+      "labelRu": "Ноги / чулки",
+      "bone": "legs",
+      "bounds": [585, 1170, 330, 1020],
+      "garmentSlot": "legwear",
+      "touchEmotion": "surprised",
+      "stareEmotion": "shy",
+      "touchLineRu": "Ой! Холодные пальцы… щекотно!",
+      "stareLineRu": "Нравятся эти чулки?..",
+      "affectionDelta": 1
+    },
+    {
+      "id": "feet",
+      "labelRu": "Стопы / обувь",
+      "bone": "legs",
+      "bounds": [595, 2190, 310, 265],
+      "garmentSlot": "footwear",
+      "touchEmotion": "curious",
+      "touchLineRu": "А? Смотришь, какую обувь подобрать?",
+      "affectionDelta": 1
+    }
+  ]
+}

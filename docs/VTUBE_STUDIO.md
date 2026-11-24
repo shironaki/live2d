@@ -8,13 +8,14 @@ This is an optional output adapter for VTube Studio's public WebSocket API. It d
 - User-approved VTube Studio plugin authentication.
 - Node 18+ host or another host that supplies a WebSocket-compatible `socketFactory`.
 
-## Authentication flow
-1. Create the client and call `connect()`.
+## Authentication and inspection flow
+1. Create the client and call `connect()` (optionally call `getApiState()`).
 2. Call `requestAuthenticationToken()`; VTube Studio displays its plugin permission prompt.
 3. After the user approves, store the returned token in the host's secure credential store (never commit it).
 4. Call `authenticate(token)` on subsequent sessions.
-5. Call `injectParameters(values)` to send parameter updates.
-6. Call `disconnect()` when the host exits.
+5. Call `getCurrentModel()`, `getInputParameterList()`, `getHotkeys()`, or `createCustomParameter(...)` to inspect/register target parameters and validate ranges with `validateVTubeStudioMapping({ mapping, parameterDefinitions, availableParameters })`.
+6. Call `injectParameters(values)` (or `vts.pushFrame(frame)`) and `triggerHotkey(hotkeyID)` as needed.
+7. Call `disconnect()` when the host exits.
 
 ## Example
 ```js
