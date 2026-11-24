@@ -1,13 +1,13 @@
 :root {
   --bg-deep: #0b0810;
-  --bg-panel: rgba(20, 14, 28, 0.92);
-  --bg-card: rgba(31, 21, 43, 0.85);
+  --bg-panel: rgba(18, 12, 26, 0.94);
+  --bg-card: rgba(30, 20, 42, 0.88);
   --border: rgba(235, 72, 125, 0.24);
   --accent: #e83e76;
   --accent-soft: rgba(232, 62, 118, 0.18);
   --accent-glow: #ff5b95;
   --text: #f7eef2;
-  --muted: #b69fb0;
+  --muted: #b8a1b2;
   --ok: #5be39b;
 }
 
@@ -19,6 +19,7 @@ html, body {
   margin: 0;
   padding: 0;
   height: 100%;
+  width: 100%;
   background: var(--bg-deep);
   color: var(--text);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -28,7 +29,7 @@ html, body {
 
 .studio-shell {
   display: grid;
-  grid-template-columns: 310px 1fr 320px;
+  grid-template-columns: 308px minmax(0, 1fr) 316px;
   height: 100vh;
   width: 100vw;
 }
@@ -51,7 +52,7 @@ html, body {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(7, 4, 12, 0.84);
+  background: rgba(7, 4, 12, 0.86);
   backdrop-filter: blur(8px);
   z-index: 80;
   display: none;
@@ -68,7 +69,7 @@ html, body {
   background: #140d1d;
   border: 1px solid var(--border);
   border-radius: 14px;
-  max-width: 960px;
+  max-width: 980px;
   width: 100%;
   max-height: 88vh;
   overflow-y: auto;
@@ -80,7 +81,7 @@ html, body {
 
 .media-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 10px;
 }
 
@@ -115,7 +116,7 @@ html, body {
   flex-direction: column;
   overflow-y: auto;
   padding: 14px;
-  gap: 14px;
+  gap: 12px;
 }
 
 .right-drawer {
@@ -132,12 +133,13 @@ html, body {
 }
 
 .brand-title {
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: #fff;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 
@@ -150,6 +152,7 @@ html, body {
   background: var(--accent-soft);
   color: var(--accent-glow);
   border: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .brand-sub {
@@ -162,17 +165,17 @@ html, body {
   background: var(--bg-card);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 10px;
-  padding: 11px;
+  padding: 10px 11px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .section-header {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--muted);
   display: flex;
   justify-content: space-between;
@@ -186,12 +189,12 @@ html, body {
 }
 
 button.chip {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.055);
   color: var(--text);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 7px;
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: 11.8px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
@@ -206,25 +209,25 @@ button.chip.active {
   border-color: var(--accent-glow);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 0 12px rgba(232, 62, 118, 0.45);
+  box-shadow: 0 0 12px rgba(232, 62, 118, 0.42);
 }
 
 .viewport-wrap {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   user-select: none;
 }
 
 .viewport-wrap.bg-dark {
-  background: radial-gradient(circle at 50% 35%, #231126 0%, #0d0812 72%);
+  background: radial-gradient(circle at 50% 34%, #261129 0%, #120919 52%, #09060e 90%);
 }
 
 .viewport-wrap.bg-light {
-  background: radial-gradient(circle at 50% 35%, #faf6f8 0%, #e4dce2 80%);
+  background: radial-gradient(circle at 50% 35%, #fcf8fa 0%, #e5dce3 85%);
 }
 
 .viewport-wrap.bg-checker {
@@ -239,9 +242,8 @@ button.chip.active {
 }
 
 #rig-canvas {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
+  display: block;
+  width: 100%;
   height: 100%;
   cursor: crosshair;
 }
@@ -255,11 +257,12 @@ button.chip.active {
   justify-content: space-between;
   pointer-events: none;
   gap: 8px;
+  z-index: 10;
 }
 
 .hud-pill {
   pointer-events: auto;
-  background: rgba(16, 11, 22, 0.82);
+  background: rgba(15, 10, 22, 0.82);
   backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -305,7 +308,7 @@ input[type="range"] {
 
 .param-row {
   display: grid;
-  grid-template-columns: 118px 1fr 44px;
+  grid-template-columns: 116px 1fr 44px;
   align-items: center;
   gap: 6px;
   font-size: 11px;
@@ -385,7 +388,7 @@ details.group-node summary {
 /* Responsive tablet & phone layout (placed after .panel so specificity/order always wins) */
 @media (max-width: 1100px) {
   .studio-shell {
-    grid-template-columns: 270px 1fr;
+    grid-template-columns: 272px minmax(0, 1fr);
   }
   .panel.right-drawer {
     display: none;
@@ -438,4 +441,3 @@ html.widget-mode .mobile-nav,
 html.widget-mode .modal-backdrop {
   display: none !important;
 }
-

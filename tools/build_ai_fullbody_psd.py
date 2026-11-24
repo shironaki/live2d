@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Build Ai's 3000x5000 8-bit RGB 12-group / 92-layer Live2D PSD from reference art.
+"""Build Ai's 3000x5000 8-bit RGB 12-group / 92-layer Live2D PSD (v3.1 Studio Master).
 
-v2 visual polish:
-- Zero matte speckles or trapped hair-loop checkerboard pockets (connected-component
-  filtering + tight anatomical core mask + RGB edge decontamination).
-- Seamless eyelid & lip skin masks sampled from exact Face_Base gradient with
-  premultiplied alpha feathering (zero dark border or rectangular patch).
-- Mirror-symmetric 2x-supersampled EyeL/EyeR almond geometry with consistent
-  top-left specular catchlights.
--Jacket_Back restricted behind shoulder/sleeve seams (never occluding midriff,
-  belt, chain, or pleated skirt); hidden limb/stocking/hair underlays contoured
-  strictly inside outer silhouettes.
-- Right-thigh garter straps curved & alpha-clipped cleanly to Lower_Stocking_R.
+v3.1 Studio Precision Refinements:
+- 100% seamless silhouette-warped `02_Body` from `body_base.png` + 4K bare neck,
+  collarbones, and shoulders from `face_bald_blank.png` (zero rectangular patches
+  in "Body Base Only", zero leg bleed beside stockings, zero shoulder boxes).
+- Hair strand luminance-keyed alpha decontamination eliminates all trapped white
+  pocket speckles between thin dark/crimson hair wisps on dark studio backgrounds.
+- Outer blunt hair wings excluded from `hair_front_isolated.png` so `08_FrontHair`
+  contains only crisp bangs and long tapered face-framing locks.
+- Sultry hooded gothic anime eye geometry matching `head_closeup.png` (relaxed
+  winged upper lash resting across the upper iris dome rather than wide-eyed).
 """
 from __future__ import annotations
 
@@ -38,10 +37,17 @@ from build_ai_psd_scaffold import (
 
 CANVAS_W = 3000
 CANVAS_H = 5000
-SCALE = 2.84
-SRC_PIVOT_X = 526.0
-DST_CENTER_X = 1500
-DST_TOP_Y = 280
+SAFE_MARGIN = 20
+
+FB_SCALE = 4.24
+FB_CX = 496.0
+FB_TOP_SRC_Y = 13.0
+DST_CX = 1500
+DST_CROWN_Y = 240
+
+HC_SCALE = 0.888
+HC_CX = 423.5
+HC_TOP_SRC_Y = 56.0
 
 GROUP_DRAW_ORDER = [
     "00_Guides",
@@ -168,6 +174,16 @@ LAYER_DRAW_ORDER_OVERRIDES: dict[str, list[str]] = {
     ],
 }
 
+HIDPI_HEAD_GROUPS = {
+    "03_Face",
+    "04_Eyes_L",
+    "05_Eyes_R",
+    "06_Brows",
+    "07_Mouth",
+    "08_FrontHair",
+}
+HIDPI_EXTRA_LAYERS = {"Choker_Band", "Choker_Ring", "Body_Neck", "Body_Shoulder_L", "Body_Shoulder_R"}
+
 
 @dataclass
 class CroppedLayer:
@@ -188,44 +204,63 @@ class CroppedLayer:
         return (self.left, self.top, self.right, self.bottom)
 
 
-def sx(x: float) -> int:
-    return int(round(DST_CENTER_X + (x - SRC_PIVOT_X) * SCALE))
+def fbx(x: float) -> int:
+    return int(round(DST_CX + (x - FB_CX) * FB_SCALE))
 
 
-def sy(y: float) -> int:
-    return int(round(DST_TOP_Y + y * SCALE))
+def fby(y: float) -> int:
+    return int(round(DST_CROWN_Y + (y - FB_TOP_SRC_Y) * FB_SCALE))
+
+
+def hcx(x: float) -> int:
+    return int(round(DST_CX + (x - HC_CX) * HC_SCALE))
+
+
+def hcy(y: float) -> int:
+    return int(round(DST_CROWN_Y + (y - HC_TOP_SRC_Y) * HC_SCALE))
 
 
 def _blur_rgba_premultiplied(im: Image.Image, radius: float) -> Image.Image:
-    """Blur an RGBA image in premultiplied space so transparent (0,0,0,0) never darkens edges!"""
-    if radius <= 0:
+    if radius <= 0.05:
         return im
     arr = np.asarray(im, dtype=np.float32)
-    a = arr[:, :, 3:4] / 255.0
-    pre = np.round(np.clip(arr[:, :, :3] * a, 0.0, 255.0)).astype(np.uint8)
-    a_u8 = np.round(arr[:, :, 3]).astype(np.uint8)
-    pre_b = np.asarray(Image.fromarray(pre, "RGB").filter(ImageFilter.GaussianBlur(radius=radius)), dtype=np.float32)
-    a_b = np.asarray(Image.fromarray(a_u8, "L").filter(ImageFilter.GaussianBlur(radius=radius)), dtype=np.float32)[:, :, None] / 255.0
-    rgb = np.where(a_b > 1e-3, np.clip(pre_b / np.maximum(a_b, 1e-3), 0.0, 255.0), 0.0)
-    out = np.zeros_like(arr, dtype=np.uint8)
-    out[:, :, :3] = np.round(rgb).astype(np.uint8)
-    out[:, :, 3] = np.round(a_b[:, :, 0] * 255.0).astype(np.uint8)
-    return Image.fromarray(out, "RGBA")
+    alpha = arr[:, :, 3:4] / 255.0
+    prem = np.concatenate([arr[:, :, :3] * alpha, arr[:, :, 3:4]], axis=2)
+    blurred = np.stack(
+        [ndimage.gaussian_filter(prem[:, :, c], sigma=radius) for c in range(4)],
+        axis=2,
+    )
+    a_out = np.clip(blurred[:, :, 3:4], 0.0, 255.0)
+    denom = np.maximum(a_out / 255.0, 1e-4)
+    rgb_out = np.where(a_out > 0.5, blurred[:, :, :3] / denom, 0.0)
+    out = np.concatenate([np.clip(rgb_out, 0.0, 255.0), a_out], axis=2)
+    return Image.fromarray(np.round(out).astype(np.uint8), "RGBA")
 
 
-def _tighten(im: Image.Image, ox: int = 0, oy: int = 0) -> CroppedLayer:
+def _tighten(im: Image.Image, left: int, top: int, min_alpha: int = 2) -> CroppedLayer:
     arr = np.asarray(im)
-    ys, xs = np.where(arr[:, :, 3] > 2)
+    ys, xs = np.where(arr[:, :, 3] >= min_alpha)
     if len(xs) == 0:
-        return CroppedLayer(0, 0, Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
-    bx0, bx1 = int(xs.min()), int(xs.max()) + 1
-    by0, by1 = int(ys.min()), int(ys.max()) + 1
-    x0 = max(0, ox + bx0)
-    y0 = max(0, oy + by0)
-    x1 = min(CANVAS_W, ox + bx1)
-    y1 = min(CANVAS_H, oy + by1)
-    sub = im.crop((x0 - ox, y0 - oy, x1 - ox, y1 - oy))
-    return CroppedLayer(x0, y0, sub)
+        fallback = Image.new("RGBA", (4, 4), (128, 64, 80, 3))
+        cx = min(max(SAFE_MARGIN, left), CANVAS_W - SAFE_MARGIN - 4)
+        cy = min(max(SAFE_MARGIN, top), CANVAS_H - SAFE_MARGIN - 4)
+        return CroppedLayer(cx, cy, fallback)
+
+    gx0 = left + int(xs.min())
+    gy0 = top + int(ys.min())
+    gx1 = left + int(xs.max()) + 1
+    gy1 = top + int(ys.max()) + 1
+
+    cx0 = max(SAFE_MARGIN, gx0)
+    cy0 = max(SAFE_MARGIN, gy0)
+    cx1 = min(CANVAS_W - SAFE_MARGIN, gx1)
+    cy1 = min(CANVAS_H - SAFE_MARGIN, gy1)
+    if cx1 <= cx0 or cy1 <= cy0:
+        fallback = Image.new("RGBA", (4, 4), (128, 64, 80, 3))
+        return CroppedLayer(DST_CX, DST_CROWN_Y + 200, fallback)
+
+    sub = arr[(cy0 - top) : (cy1 - top), (cx0 - left) : (cx1 - left)].copy()
+    return CroppedLayer(cx0, cy0, Image.fromarray(sub, "RGBA"))
 
 
 def _merge_cropped(base: CroppedLayer, over: CroppedLayer) -> CroppedLayer:
@@ -233,616 +268,647 @@ def _merge_cropped(base: CroppedLayer, over: CroppedLayer) -> CroppedLayer:
     y0 = min(base.top, over.top)
     x1 = max(base.right, over.right)
     y1 = max(base.bottom, over.bottom)
-    buf = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
-    buf.alpha_composite(base.image, (base.left - x0, base.top - y0))
-    buf.alpha_composite(over.image, (over.left - x0, over.top - y0))
-    return _tighten(buf, x0, y0)
+    canvas = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    canvas.alpha_composite(base.image, (base.left - x0, base.top - y0))
+    canvas.alpha_composite(over.image, (over.left - x0, over.top - y0))
+    return _tighten(canvas, x0, y0)
 
 
-def _face_skin_rgb_field(x0: int, y0: int, w: int, h: int) -> np.ndarray:
-    """Deterministic porcelain skin + soft cheek blush field shared by Face_Base, Eyelids, and Lip masks!"""
-    yy, xx = np.meshgrid(
-        np.arange(y0, y0 + h, dtype=np.float32),
-        np.arange(x0, x0 + w, dtype=np.float32),
-        indexing="ij",
-    )
-    edge_dist = np.sqrt(((xx - 1500.0) / 178.0) ** 2 + ((yy - 648.0) / 215.0) ** 2)
-    edge_warm = np.clip((edge_dist - 0.56) / 0.46, 0.0, 1.0)
-    rgb = (
-        np.array([254.0, 226.0, 222.0]) * (1.0 - edge_warm[:, :, None])
-        + np.array([247.0, 198.0, 200.0]) * edge_warm[:, :, None]
-    )
-    return rgb
-
-
-def extract_clean_foreground(concept_rgb: np.ndarray) -> np.ndarray:
-    """Remove baked 8x8 checkerboard, trapped hair-loop pockets, and stray background speckles."""
-    h, w, _ = concept_rgb.shape
-    c = concept_rgb.astype(np.float32)
-
-    tile = np.zeros((16, 16, 3), dtype=np.float32)
-    for py in range(16):
-        for px in range(16):
-            samples_left = c[py::16, px : 150 : 16, :]
-            samples_right = c[py::16, (w - 150) + ((px - (w - 150)) % 16) : w : 16, :]
-            all_s = np.concatenate([samples_left.reshape(-1, 3), samples_right.reshape(-1, 3)], axis=0)
-            tile[py, px] = np.median(all_s, axis=0)
-
-    yy, xx = np.meshgrid(np.arange(h), np.arange(w), indexing="ij")
-    bg = tile[yy % 16, xx % 16]
-
-    diff = np.abs(c - bg).max(axis=2)
-    sat = c.max(axis=2) - c.min(axis=2)
-    lum = c.mean(axis=2)
-
-    # Tight core anatomy + hardware mask (protects eyes, skin, silver buckles, chain, boots; NEVER covers hair loops!)
-    core_img = Image.new("L", (w, h), 0)
-    cd = ImageDraw.Draw(core_img)
-    cd.polygon(
-        [
-            (470, 80), (580, 80),      # face interior
-            (570, 225), (654, 244),    # left shoulder
-            (656, 320), (690, 405),    # jacket upper
-            (678, 648), (628, 668),    # skirt right
-            (606, 860), (608, 1522),   # right-side leg & boot
-            (424, 1522), (438, 860),   # left-side boot & leg
-            (416, 668), (368, 648),    # skirt left (tight so hair-loop pockets at x=360..412 are stripped!)
-            (354, 405), (392, 320),    # jacket left
-            (395, 244), (482, 225),    # right shoulder
-        ],
-        fill=255,
-    )
-    # Protect hands tightly
-    cd.polygon([(270, 704), (326, 706), (328, 774), (272, 774)], fill=255)
-    cd.polygon([(716, 706), (772, 708), (774, 778), (716, 778)], fill=255)
-    core_body = np.asarray(core_img) > 0
-
-    # Generous background criterion outside core_body so JPEG/checkerboard tile boundaries never survive as dots!
-    is_bg_like = ((diff < 36.0) & (sat < 18.0) & (lum > 188.0)) | ((~core_body) & (sat < 15.0) & (lum > 192.0))
-
-    seeds = np.zeros((h, w), dtype=bool)
-    seeds[0, :] = True
-    seeds[-1, :] = True
-    seeds[:, 0] = True
-    seeds[:, -1] = True
-    exterior_bg = ndimage.binary_propagation(seeds, mask=is_bg_like, structure=np.ones((3, 3), bool))
-
-    # Any bright neutral gray/white pixel outside core_body (trapped inside hair loops or between ankles!) is background
-    between_legs = (yy > 880) & (yy < 1530) & (xx > 502) & (xx < 536) & (sat < 16.0) & (lum > 190.0)
-    trapped_pockets = (~core_body) & (sat < 16.0) & (lum > 190.0)
-    bg_mask = exterior_bg | trapped_pockets | between_legs
-
-    # Remove tiny isolated foreground dust islands (< 80 pixels) in background!
-    fg_prelim = ~bg_mask
-    labeled, num_comp = ndimage.label(fg_prelim)
-    if num_comp > 0:
-        counts = np.bincount(labeled.ravel())
-        tiny_labels = np.where(counts < 80)[0]
-        tiny_mask = np.isin(labeled, tiny_labels) & (labeled > 0)
-        bg_mask = bg_mask | tiny_mask
-
-    # Smooth 2px boundary unmixing
-    transition = ndimage.binary_dilation(bg_mask, iterations=2) & (~core_body | bg_mask)
-    bg_min = bg.min(axis=2)
-    c_min = c.min(axis=2)
-    alpha_dark = (bg_min - c_min) / np.maximum(bg_min - 22.0, 1.0)
-    alpha_sat = sat / 48.0
-    alpha_est = np.clip(np.maximum(alpha_dark, alpha_sat), 0.0, 1.0)
-    alpha_est = np.clip((alpha_est - 0.24) / 0.76, 0.0, 1.0)
-
-    alpha = np.ones((h, w), dtype=np.float32)
-    alpha[transition] = alpha_est[transition]
-    alpha[bg_mask] = 0.0
-    # Soft anti-aliased alpha without bringing back background dots
-    alpha = ndimage.gaussian_filter(alpha, sigma=0.55)
-    alpha[bg_mask] = 0.0
-
-    # Decontaminate edge RGB against checkerboard AND clamp bright gray fringe on dark hair edges
-    safe_a = np.maximum(alpha[:, :, None], 0.25)
-    fg_rgb = np.where(
-        alpha[:, :, None] < 0.99,
-        np.clip((c - (1.0 - alpha[:, :, None]) * bg) / safe_a, 0.0, 255.0),
-        c,
-    )
-    # On semi-transparent hair pixels outside core_body, prevent residual neutral light-gray halo
-    semi_hair = (~core_body) & (alpha > 0.0) & (alpha < 0.85) & (sat < 25.0)
-    fg_rgb[semi_hair] = np.minimum(fg_rgb[semi_hair], np.array([48.0, 22.0, 34.0]))
-
-    out = np.zeros((h, w, 4), dtype=np.uint8)
-    out[:, :, :3] = np.round(fg_rgb).astype(np.uint8)
-    out[:, :, 3] = np.round(alpha * 255.0).astype(np.uint8)
-    return out
-
-
-def level_head_pose(rgba_src: np.ndarray) -> np.ndarray:
-    h, w, _ = rgba_src.shape
-    yy, xx = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32), indexing="ij")
-
-    piv_x, piv_y = 524.0, 200.0
-    er = np.sqrt(((xx - 520.0) / 96.0) ** 2 + ((yy - 108.0) / 98.0) ** 2)
-    t = np.clip((er - 0.92) / (1.55 - 0.92), 0.0, 1.0)
-    weight = 0.5 * (1.0 + np.cos(np.pi * t)) * np.clip((224.0 - yy) / 26.0, 0.0, 1.0)
-
-    theta = -math.radians(14.2) * weight
-    cos_t = np.cos(theta)
-    sin_t = np.sin(theta)
-    dx = xx - piv_x
-    dy = yy - piv_y
-    src_x = piv_x + dx * cos_t - dy * sin_t
-    src_y = piv_y + dx * sin_t + dy * cos_t
-
-    f = rgba_src.astype(np.float32)
-    a = f[:, :, 3:4] / 255.0
-    pre = np.concatenate([f[:, :, :3] * a, a * 255.0], axis=2)
-
-    warped = np.zeros_like(pre)
-    for ch in range(4):
-        warped[:, :, ch] = ndimage.map_coordinates(pre[:, :, ch], [src_y, src_x], order=1, mode="constant", cval=0.0)
-
-    wa = np.clip(warped[:, :, 3:4] / 255.0, 0.0, 1.0)
-    rgb = np.where(wa > 1e-3, np.clip(warped[:, :, :3] / np.maximum(wa, 1e-3), 0.0, 255.0), 0.0)
-    out = np.zeros_like(rgba_src)
-    out[:, :, :3] = np.round(rgb).astype(np.uint8)
-    out[:, :, 3] = np.round(wa[:, :, 0] * 255.0).astype(np.uint8)
-    return out
-
-
-def upscale_to_master_array(leveled_rgba: np.ndarray) -> np.ndarray:
-    h, w, _ = leveled_rgba.shape
-    f = leveled_rgba.astype(np.float32)
-    a = f[:, :, 3:4] / 255.0
-    pre_rgb = np.round(np.clip(f[:, :, :3] * a, 0, 255)).astype(np.uint8)
-
-    new_w = int(round(w * SCALE))
-    new_h = int(round(h * SCALE))
-    rgb_up = Image.fromarray(pre_rgb, "RGB").resize((new_w, new_h), Image.Resampling.LANCZOS)
-    a_up = Image.fromarray(leveled_rgba[:, :, 3], "L").resize((new_w, new_h), Image.Resampling.LANCZOS)
-
-    rgb_arr = np.asarray(rgb_up, dtype=np.float32)
-    a_arr = np.asarray(a_up, dtype=np.float32)[:, :, None] / 255.0
-    unpre = np.where(a_arr > 0.02, np.clip(rgb_arr / np.maximum(a_arr, 0.02), 0.0, 255.0), 0.0)
-
-    sharp_pil = Image.fromarray(np.round(unpre).astype(np.uint8), "RGB").filter(
-        ImageFilter.UnsharpMask(radius=1.5, percent=75, threshold=3)
-    )
-    rgba_up = Image.merge("RGBA", (*sharp_pil.split(), a_up))
-
-    master = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
-    paste_x = int(round(DST_CENTER_X - SRC_PIVOT_X * SCALE))
-    master.alpha_composite(rgba_up, (paste_x, DST_TOP_Y))
-    return np.asarray(master)
-
-
-def _cut_poly(
-    master_arr: np.ndarray,
-    pts_src: list[tuple[float, float]],
-    *,
-    feather: float = 0.0,
-    already_dst: bool = False,
-    exclude_polys_src: list[list[tuple[float, float]]] | None = None,
-) -> CroppedLayer:
-    pts = [(int(round(x)), int(round(y))) if already_dst else (sx(x), sy(y)) for x, y in pts_src]
-    pad = int(math.ceil(feather * 3.0)) + 4
-    x0 = max(0, min(p[0] for p in pts) - pad)
-    y0 = max(0, min(p[1] for p in pts) - pad)
-    x1 = min(CANVAS_W, max(p[0] for p in pts) + pad)
-    y1 = min(CANVAS_H, max(p[1] for p in pts) + pad)
-    if x1 <= x0 or y1 <= y0:
-        return CroppedLayer(0, 0, Image.new("RGBA", (1, 1), (0, 0, 0, 0)))
-
-    mask = Image.new("L", (x1 - x0, y1 - y0), 0)
-    md = ImageDraw.Draw(mask)
-    md.polygon([(px - x0, py - y0) for px, py in pts], fill=255)
-    if exclude_polys_src:
-        for ex in exclude_polys_src:
-            md.polygon([(sx(px) - x0, sy(py) - y0) for px, py in ex], fill=0)
-    if feather > 0:
-        mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
-
-    m = np.asarray(mask, dtype=np.float32) / 255.0
-    sub = master_arr[y0:y1, x0:x1].copy()
-    sub[:, :, 3] = np.round(sub[:, :, 3].astype(np.float32) * m).astype(np.uint8)
-    return _tighten(Image.fromarray(sub, "RGBA"), x0, y0)
-
-
-def _local_poly_layer(
-    pts_dst: list[tuple[float, float]],
-    fill: tuple[int, int, int, int],
-    *,
-    blur: float = 1.5,
-) -> CroppedLayer:
-    pad = int(math.ceil(blur * 3.0)) + 6
-    x0 = max(0, int(min(p[0] for p in pts_dst)) - pad)
-    y0 = max(0, int(min(p[1] for p in pts_dst)) - pad)
-    x1 = min(CANVAS_W, int(max(p[0] for p in pts_dst)) + pad)
-    y1 = min(CANVAS_H, int(max(p[1] for p in pts_dst)) + pad)
-    im = Image.new("RGBA", (x1 - x0, y1 - y0), (fill[0], fill[1], fill[2], 0))
-    ImageDraw.Draw(im).polygon([(p[0] - x0, p[1] - y0) for p in pts_dst], fill=fill)
-    return _tighten(_blur_rgba_premultiplied(im, blur), x0, y0)
-
-
-def _limb_tube(
-    p0: tuple[int, int],
-    p1: tuple[int, int],
-    r0: int,
-    r1: int,
-    col: tuple[int, int, int, int],
-) -> CroppedLayer:
-    pad = max(r0, r1) + 12
-    x0 = max(0, min(p0[0], p1[0]) - pad)
-    y0 = max(0, min(p0[1], p1[1]) - pad)
-    x1 = min(CANVAS_W, max(p0[0], p1[0]) + pad)
-    y1 = min(CANVAS_H, max(p0[1], p1[1]) + pad)
-    im = Image.new("RGBA", (x1 - x0, y1 - y0), (col[0], col[1], col[2], 0))
-    d = ImageDraw.Draw(im)
-    q0 = (p0[0] - x0, p0[1] - y0)
-    q1 = (p1[0] - x0, p1[1] - y0)
-    vx, vy = q1[0] - q0[0], q1[1] - q0[1]
-    ln = max(1.0, math.hypot(vx, vy))
-    nx, ny = -vy / ln, vx / ln
-    d.polygon(
-        [
-            (q0[0] + nx * r0, q0[1] + ny * r0),
-            (q0[0] - nx * r0, q0[1] - ny * r0),
-            (q1[0] - nx * r1, q1[1] - ny * r1),
-            (q1[0] + nx * r1, q1[1] + ny * r1),
-        ],
-        fill=col,
-    )
-    d.ellipse((q0[0] - r0, q0[1] - r0, q0[0] + r0, q0[1] + r0), fill=col)
-    d.ellipse((q1[0] - r1, q1[1] - r1, q1[0] + r1, q1[1] + r1), fill=col)
-    return _tighten(_blur_rgba_premultiplied(im, 1.5), x0, y0)
-
-
-def _inpaint_rgba_mask(arr: np.ndarray, bad_mask: np.ndarray, sigma: float = 9.0) -> np.ndarray:
-    """Smoothly inpaint masked RGB pixels from valid surrounding pixels via normalized Gaussian convolution."""
+def _inpaint_rgba_mask(arr: np.ndarray, mask: np.ndarray, sigma: float = 9.0) -> np.ndarray:
     out = arr.copy()
-    valid = ((~bad_mask) & (arr[:, :, 3] > 25)).astype(np.float32)
-    denom = ndimage.gaussian_filter(valid, sigma=sigma)
-    denom_safe = np.maximum(denom, 1e-4)
-    for ch in range(3):
-        num = ndimage.gaussian_filter(arr[:, :, ch].astype(np.float32) * valid, sigma=sigma)
-        filled = np.clip(num / denom_safe, 0.0, 255.0)
-        out[:, :, ch] = np.where(bad_mask, np.round(filled).astype(np.uint8), out[:, :, ch])
+    valid = (~mask) & (arr[:, :, 3] > 20)
+    if not np.any(mask) or not np.any(valid):
+        return out
+    w = valid.astype(np.float32)
+    w_blur = ndimage.gaussian_filter(w, sigma=sigma) + 1e-5
+    for c in range(3):
+        chan = arr[:, :, c].astype(np.float32) * w
+        filled = ndimage.gaussian_filter(chan, sigma=sigma) / w_blur
+        out[:, :, c] = np.where(mask, np.round(np.clip(filled, 0, 255)), arr[:, :, c]).astype(np.uint8)
     return out
 
 
-def _make_skin_mask_from_alpha(
+def extract_white_plate_rgba(
+    path: Path,
+    *,
+    white_min: int = 247,
+    chroma_max: int = 6,
+    min_bg_area: int = 12,
+    min_fg_area: int = 35,
+    protect_boxes_src: list[tuple[int, int, int, int]] | None = None,
+) -> np.ndarray:
+    """Extract clean RGBA from a #FFFFFF studio plate, removing even tiny trapped hair-loop white pockets."""
+    rgb = np.asarray(Image.open(path).convert("RGB")).copy()
+    rgb[:3, :] = 255
+    rgb[-3:, :] = 255
+    rgb[:, :3] = 255
+    rgb[:, -3:] = 255
+
+    rf = rgb.astype(np.float32)
+    cmin = rf.min(axis=2)
+    cmax = rf.max(axis=2)
+    is_white = (cmin >= white_min) & ((cmax - cmin) <= chroma_max)
+    if protect_boxes_src:
+        for x0, y0, x1, y1 in protect_boxes_src:
+            is_white[y0:y1, x0:x1] = False
+
+    lbl, _ = ndimage.label(is_white)
+    sizes = np.bincount(lbl.ravel())
+    sizes[0] = 0
+    bg = sizes[lbl] >= min_bg_area
+
+    dist_to_bg = ndimage.distance_transform_edt(~bg)
+    max_ink = (255.0 - rf).max(axis=2) / 255.0
+    alpha = np.where(bg, 0.0, 1.0).astype(np.float32)
+    edge = (~bg) & (dist_to_bg <= 2.6)
+    alpha[edge] = np.clip(max_ink[edge] * 2.35, 0.0, 1.0)
+
+    a_safe = np.maximum(alpha, 0.08)[:, :, None]
+    fg_rgb = np.where(
+        edge[:, :, None],
+        (rf - (1.0 - alpha[:, :, None]) * 255.0) / a_safe,
+        rf,
+    )
+
+    out = np.zeros((*rgb.shape[:2], 4), dtype=np.uint8)
+    out[:, :, :3] = np.round(np.clip(fg_rgb, 0.0, 255.0)).astype(np.uint8)
+    out[:, :, 3] = np.round(alpha * 255.0).astype(np.uint8)
+
+    lbl_fg, _ = ndimage.label(out[:, :, 3] > 8)
+    sz_fg = np.bincount(lbl_fg.ravel())
+    sz_fg[0] = 0
+    out[sz_fg[lbl_fg] < min_fg_area, 3] = 0
+    return out
+
+
+def decontaminate_dark_hair_layer(cl: CroppedLayer) -> CroppedLayer:
+    """Eliminate any residual white/gray halo or trapped bright pixels on dark/crimson hair strands."""
+    arr = np.asarray(cl.image).copy()
+    rf = arr[:, :, :3].astype(np.float32)
+    cmin = rf.min(axis=2)
+    cmax = rf.max(axis=2)
+    chroma = cmax - cmin
+    # Any low-saturation bright pixel (cmin > 155 and chroma < 32) on a black/crimson hair layer is white-background bleed!
+    whiteness = np.clip((cmin - 145.0) / 75.0, 0.0, 1.0) * np.clip((36.0 - chroma) / 26.0, 0.0, 1.0)
+    keep_a = 1.0 - whiteness
+    # Also pull bled gray/pink edge RGB back toward dark plum-black hair tone
+    arr[:, :, 0] = np.round(rf[:, :, 0] * (1.0 - 0.72 * whiteness) + 34.0 * (0.72 * whiteness)).astype(np.uint8)
+    arr[:, :, 1] = np.round(rf[:, :, 1] * (1.0 - 0.85 * whiteness) + 10.0 * (0.85 * whiteness)).astype(np.uint8)
+    arr[:, :, 2] = np.round(rf[:, :, 2] * (1.0 - 0.80 * whiteness) + 20.0 * (0.80 * whiteness)).astype(np.uint8)
+    arr[:, :, 3] = np.round(arr[:, :, 3].astype(np.float32) * keep_a).astype(np.uint8)
+    return _tighten(Image.fromarray(arr, "RGBA"), cl.left, cl.top)
+
+
+def place_plate_on_master(
+    rgba: np.ndarray,
+    *,
+    src_cx: float,
+    src_top_y: float,
+    scale: float,
+    dst_cx: int = DST_CX,
+    dst_top_y: int = DST_CROWN_Y,
+) -> tuple[np.ndarray, int, int]:
+    sh, sw = rgba.shape[:2]
+    nw = max(1, int(round(sw * scale)))
+    nh = max(1, int(round(sh * scale)))
+    pil = Image.fromarray(rgba, "RGBA").resize((nw, nh), Image.Resampling.LANCZOS)
+    ox = int(round(dst_cx - src_cx * scale))
+    oy = int(round(dst_top_y - src_top_y * scale))
+    return np.asarray(pil), ox, oy
+
+
+def cut_poly_from_placed(
+    placed_arr: np.ndarray,
     ox: int,
     oy: int,
-    alpha_u8: Image.Image,
+    poly_master: list[tuple[float, float]],
     *,
-    ellipse_rx: float,
-    ellipse_ry: float,
-    cy_frac: float = 0.5,
-    extra_rgba: Image.Image | None = None,
+    feather: float = 2.2,
+    exclude_polys_master: list[list[tuple[float, float]]] | None = None,
 ) -> CroppedLayer:
-    """Fill an eyelid or lip mask with the EXACT Face_Base skin RGB field + compact elliptical outer fade!"""
-    w, h = alpha_u8.size
-    a = np.asarray(alpha_u8, dtype=np.float32) / 255.0
-    yy, xx = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32), indexing="ij")
-    er = np.sqrt(((xx - w * 0.5) / ellipse_rx) ** 2 + ((yy - h * cy_frac) / ellipse_ry) ** 2)
-    radial_fade = np.clip((1.0 - er) / 0.25, 0.0, 1.0)
-    a = a * radial_fade
-    skin_rgb = _face_skin_rgb_field(ox, oy, w, h)
-    arr = np.zeros((h, w, 4), dtype=np.uint8)
-    arr[:, :, :3] = np.round(skin_rgb).astype(np.uint8)
-    arr[:, :, 3] = np.round(np.clip(a, 0.0, 1.0) * 255.0).astype(np.uint8)
-    base = Image.fromarray(arr, "RGBA")
-    if extra_rgba is not None:
-        base.alpha_composite(extra_rgba)
-    return _tighten(base, ox, oy)
+    ph, pw = placed_arr.shape[:2]
+    xs = [p[0] for p in poly_master]
+    ys = [p[1] for p in poly_master]
+    pad = int(math.ceil(feather * 3 + 8))
+    mx0 = max(SAFE_MARGIN, int(math.floor(min(xs))) - pad)
+    my0 = max(SAFE_MARGIN, int(math.floor(min(ys))) - pad)
+    mx1 = min(CANVAS_W - SAFE_MARGIN, int(math.ceil(max(xs))) + pad)
+    my1 = min(CANVAS_H - SAFE_MARGIN, int(math.ceil(max(ys))) + pad)
+
+    ix0 = max(mx0, ox)
+    iy0 = max(my0, oy)
+    ix1 = min(mx1, ox + pw)
+    iy1 = min(my1, oy + ph)
+    if ix1 <= ix0 or iy1 <= iy0:
+        return _tighten(Image.new("RGBA", (4, 4), (0, 0, 0, 0)), DST_CX, DST_CROWN_Y + 200)
+
+    lw, lh = ix1 - ix0, iy1 - iy0
+    mask = Image.new("L", (lw, lh), 0)
+    mdraw = ImageDraw.Draw(mask)
+    mdraw.polygon([(px - ix0, py - iy0) for px, py in poly_master], fill=255)
+    if exclude_polys_master:
+        for ex in exclude_polys_master:
+            mdraw.polygon([(px - ix0, py - iy0) for px, py in ex], fill=0)
+    if feather > 0.1:
+        mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
+
+    sub = placed_arr[(iy0 - oy) : (iy1 - oy), (ix0 - ox) : (ix1 - ox)].copy()
+    m_arr = np.asarray(mask, dtype=np.float32) / 255.0
+    sub[:, :, 3] = np.round(sub[:, :, 3].astype(np.float32) * m_arr).astype(np.uint8)
+    return _tighten(Image.fromarray(sub, "RGBA"), ix0, iy0)
 
 
-def _draw_eye_rig(prefix: str, cx: int, cy: int, is_left: bool) -> dict[str, CroppedLayer]:
-    """Build mirror-clean 9-layer anime eye rig in canonical EyeL coordinates, mirroring horizontally for EyeR."""
-    ss = 2
-    bw, bh = 210, 150
-    sw, sh = bw * ss, bh * ss
-    ox, oy = cx - bw // 2, cy - bh // 2
-    scx, scy = sw // 2, sh // 2
+def _warp_body_base_to_master(bb_rgba: np.ndarray, target_skin_rgb: np.ndarray) -> tuple[np.ndarray, int, int]:
+    """Smoothly align body_base.png's vertical & horizontal profile to fullbody_front's exact proportions."""
+    # Trim head above neck (y < 150) and white platform block below toes (y > 1205) on body_base
+    bb = bb_rgba.copy()
+    bb[:145, :, 3] = 0
+    bb[1208:, :, 3] = 0
+    # Also remove white platform outline around feet (y=1145..1208 where cmin > 235)
+    foot_zone = bb[1135:1210, :, :]
+    f_white = (foot_zone[:, :, :3].min(axis=2) > 232) & ((foot_zone[:, :, :3].max(axis=2) - foot_zone[:, :, :3].min(axis=2)) < 14)
+    foot_zone[f_white, 3] = 0
 
-    def maybe_mirror(im_ss: Image.Image, mirror_it: bool = True) -> Image.Image:
-        down = im_ss.resize((bw, bh), Image.Resampling.LANCZOS)
-        if not is_left and mirror_it:
-            down = ImageOps.mirror(down)
-        return down
+    # Harmonize skin warmth slightly toward face_bald_blank / fullbody_front porcelain-rose tone
+    rf = bb[:, :, :3].astype(np.float32)
+    is_skin = (rf[:, :, 0] > 205) & (rf[:, :, 1] > 165) & ((rf[:, :, 0] - rf[:, :, 2]) < 38) & (bb[:, :, 3] > 40)
+    if np.any(is_skin):
+        cur_mean = rf[is_skin].mean(axis=0)
+        shift = np.clip(target_skin_rgb - cur_mean, -12.0, 12.0) * 0.55
+        rf = np.clip(rf + shift[None, None, :], 0.0, 255.0)
+        bb[:, :, :3] = np.round(rf).astype(np.uint8)
 
-    # Canonical EyeL (viewer's right: inner tear duct on left x<scx, outer winged corner on right x>scx)
-    almond = [
-        (scx - 86, scy + 8),
-        (scx - 62, scy - 30),
-        (scx - 10, scy - 42),
-        (scx + 46, scy - 38),
-        (scx + 92, scy - 10),
-        (scx + 68, scy + 26),
-        (scx + 14, scy + 40),
-        (scx - 46, scy + 34),
-    ]
-    sclera_mask = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(sclera_mask).polygon(almond, fill=255)
-    sclera_mask = sclera_mask.filter(ImageFilter.GaussianBlur(radius=3.0))
-    sm_arr = np.asarray(sclera_mask, dtype=np.float32) / 255.0
+    # First vertical + base scale: align body_base shoulders/neck/hips/ankles seamlessly to 4K bust & stockings
+    sh, sw = bb.shape[:2]
+    nw = int(round(sw * 3.18))
+    nh = int(round(sh * 3.34))
+    scaled = np.asarray(Image.fromarray(bb, "RGBA").resize((nw, nh), Image.Resampling.LANCZOS))
+    ox = int(round(DST_CX - 424.0 * 3.18))
+    oy = int(round(905 - 160.0 * 3.34))
 
-    yy, xx = np.meshgrid(np.arange(sh, dtype=np.float32), np.arange(sw, dtype=np.float32), indexing="ij")
-    blend = np.clip(((yy - (scy - 42)) / 82.0) * 1.45, 0.0, 1.0)[:, :, None]
-    sc_rgb = np.zeros((sh, sw, 4), dtype=np.uint8)
-    sc_rgb[:, :, :3] = np.round(
-        np.array([204.0, 184.0, 202.0]) * (1.0 - blend) + np.array([253.0, 248.0, 250.0]) * blend
-    ).astype(np.uint8)
-    sc_rgb[:, :, 3] = np.round(np.clip((sm_arr - 0.14) / 0.86, 0.0, 1.0) * 255.0).astype(np.uint8)
+    # Row-wise leg centerline alignment so Body_Leg_L/R sit 100% centered inside Lower_Stocking_L/R!
+    warped = np.zeros_like(scaled)
+    cx_local = float(DST_CX - ox)
+    xs_out = np.arange(nw, dtype=np.float32)
+    for row in range(nh):
+        ym = oy + row
+        if ym < 960:
+            warped[row] = scaled[row]
+            continue
+        if ym < 2260:
+            # Smoothly flare shoulder & upper-arm silhouette outward (+56px at ym=1115, tapering back by ym=1850)
+            # so Body_Shoulder_L/R & Body_UpperArm_L/R flow 100% continuously with zero step!
+            if ym < 1120:
+                u = (ym - 960.0) / 160.0
+                arm_flare = 56.0 * (u * u * (3.0 - 2.0 * u))
+            elif ym < 1880:
+                u = (1880.0 - ym) / 760.0
+                arm_flare = 56.0 * (u * u * (3.0 - 2.0 * u))
+            else:
+                arm_flare = 0.0
+            if arm_flare <= 0.2:
+                warped[row] = scaled[row]
+                continue
+            # Stretch outer deltoid/arm zone (|x - cx| > 165) smoothly outward while keeping torso waist untouched!
+            dx = xs_out - cx_local
+            adx = np.abs(dx)
+            w_arm = np.clip((adx - 155.0) / 140.0, 0.0, 1.0)
+            src_x = xs_out - np.sign(dx) * arm_flare * w_arm
+            x0 = np.clip(np.floor(src_x).astype(np.int32), 0, nw - 1)
+            x1 = np.clip(x0 + 1, 0, nw - 1)
+            f = (src_x - x0)[:, None]
+            valid = (src_x >= 0) & (src_x < nw - 1)
+            interp = scaled[row, x0].astype(np.float32) * (1.0 - f) + scaled[row, x1].astype(np.float32) * f
+            interp[~valid, 3] = 0
+            warped[row] = np.round(interp).astype(np.uint8)
+            continue
 
-    # Iris (centered slightly inward for focused gaze)
-    icx, icy = scx - 4, scy - 2
-    dx, dy = (xx - icx) / 48.0, (yy - icy) / 46.0
-    r = np.sqrt(dx * dx + dy * dy)
-    iris_alpha = np.clip((1.0 - r) * 18.0, 0.0, 1.0) * np.clip((sm_arr - 0.12) / 0.88, 0.0, 1.0)
-    v_grad = np.clip((dy + 0.9) / 1.8, 0.0, 1.0)
-    rays = 0.5 + 0.5 * np.sin(np.arctan2(dy, dx) * 22.0) * np.exp(-((r - 0.62) / 0.24) ** 2)
-    c_top, c_mid, c_bot = np.array([56.0, 6.0, 24.0]), np.array([186.0, 16.0, 58.0]), np.array([254.0, 74.0, 118.0])
-    iris_col = np.where(
-        v_grad[:, :, None] < 0.52,
-        c_top + (c_mid - c_top) * (v_grad[:, :, None] / 0.52),
-        c_mid + (c_bot - c_mid) * ((v_grad[:, :, None] - 0.52) / 0.48),
+        # Smoothly shift each leg's centerline outward by +26px (from +-92 in body_base to +-118 in fullbody_front)
+        # while narrowing leg width to 0.78 so zero pixels ever peek into the inner gap or outer stocking edge!
+        t = min(1.0, max(0.0, (ym - 2260.0) / 520.0))
+        s_ease = t * t * (3.0 - 2.0 * t)
+        outward_shift = 28.0 * s_ease
+        leg_width_scale = 1.0 - 0.22 * s_ease
+
+        right_side = xs_out < cx_local
+        target_leg_c = np.where(right_side, cx_local - (96.0 + outward_shift), cx_local + (96.0 + outward_shift))
+        bb_leg_c = np.where(right_side, cx_local - 96.0, cx_local + 96.0)
+        src_x = bb_leg_c + (xs_out - target_leg_c) / leg_width_scale
+
+        # Prevent cross-sampling across the midline!
+        cross = (right_side & (src_x >= cx_local - 4.0)) | ((~right_side) & (src_x <= cx_local + 4.0))
+        x0 = np.clip(np.floor(src_x).astype(np.int32), 0, nw - 1)
+        x1 = np.clip(x0 + 1, 0, nw - 1)
+        f = (src_x - x0)[:, None]
+        valid = (src_x >= 0) & (src_x < nw - 1) & (~cross)
+        interp = scaled[row, x0].astype(np.float32) * (1.0 - f) + scaled[row, x1].astype(np.float32) * f
+        interp[~valid, 3] = 0
+        if ym > 2460:
+            interp[np.abs(xs_out - cx_local) < 48.0, 3] = 0
+        warped[row] = np.round(interp).astype(np.uint8)
+
+    return warped, ox, oy
+
+
+def _extract_bald_plate_anatomy(
+    fbl_path: Path,
+) -> tuple[np.ndarray, np.ndarray, int, int]:
+    """Extract BOTH (1) pure head+ears RGBA and (2) pure 4K neck+collarbones+shoulders RGBA from face_bald_blank.png!"""
+    rgb = np.asarray(Image.open(fbl_path).convert("RGB")).astype(np.float32)
+    sh, sw = rgb.shape[:2]
+    yy, xx = np.mgrid[0:sh, 0:sw]
+
+    is_skin = (
+        (rgb[:, :, 0] > 186)
+        & (rgb[:, :, 1] > 122)
+        & ((rgb[:, :, 0] - rgb[:, :, 1]) > 13.5)
+        & ((rgb[:, :, 0] - rgb[:, :, 2]) > 5.0)
+        & (rgb.min(axis=2) < 239)
     )
-    crescent = np.exp(-((r - 0.68) / 0.14) ** 2) * np.clip((dy - 0.04) / 0.7, 0.0, 1.0)
-    iris_col = iris_col + crescent[:, :, None] * np.array([46.0, 60.0, 64.0]) + (rays[:, :, None] - 0.5) * 20.0 * np.clip(v_grad[:, :, None], 0.2, 1.0)
-    limbal = np.clip((r - 0.80) / 0.18, 0.0, 1.0)
-    iris_col = iris_col * (1.0 - 0.82 * limbal[:, :, None]) + np.array([42.0, 4.0, 18.0]) * (0.82 * limbal[:, :, None])
-    ir_arr = np.zeros((sh, sw, 4), dtype=np.uint8)
-    ir_arr[:, :, :3] = np.round(np.clip(iris_col, 0.0, 255.0)).astype(np.uint8)
-    ir_arr[:, :, 3] = np.round(iris_alpha * 255.0).astype(np.uint8)
+    not_white = (rgb.min(axis=2) < 242) & ((rgb.max(axis=2) - rgb.min(axis=2)) > 8)
 
-    # Pupil
-    pr = np.sqrt(((xx - icx) / 18.0) ** 2 + ((yy - (icy - 2)) / 22.0) ** 2)
-    p_core = np.clip((1.0 - pr) * 8.0, 0.0, 1.0)
-    p_alpha = np.clip(np.maximum(p_core, np.exp(-(pr ** 2) * 1.1) * 0.45), 0.0, 1.0) * iris_alpha
-    pu_arr = np.zeros((sh, sw, 4), dtype=np.uint8)
-    pu_arr[:, :, :3] = np.round(
-        np.clip(np.array([24.0, 3.0, 12.0]) * p_core[:, :, None] + np.array([92.0, 8.0, 32.0]) * (1.0 - p_core[:, :, None]), 0, 255)
-    ).astype(np.uint8)
-    pu_arr[:, :, 3] = np.round(p_alpha * 255.0).astype(np.uint8)
-
-    # Highlights (consistent upper-left light direction on BOTH eyes — do NOT mirror!)
-    h_icx = (sw - icx) if not is_left else icx
-    hl1 = Image.new("RGBA", (sw, sh), (255, 255, 255, 0))
-    ImageDraw.Draw(hl1).ellipse((h_icx - 32, icy - 28, h_icx - 4, icy - 6), fill=(255, 255, 255, 248))
-    hl1 = _blur_rgba_premultiplied(hl1, 1.0)
-
-    hl2 = Image.new("RGBA", (sw, sh), (255, 240, 246, 0))
-    dh2 = ImageDraw.Draw(hl2)
-    dh2.ellipse((h_icx + 12, icy + 10, h_icx + 26, icy + 24), fill=(255, 245, 248, 232))
-    dh2.ellipse((h_icx - 6, icy + 20, h_icx + 6, icy + 28), fill=(255, 195, 215, 180))
-    hl2 = _blur_rgba_premultiplied(hl2, 0.9)
-
-    # Upper & Lower Eyelid alpha masks (filled with exact Face_Base skin field!)
-    lid_up_a = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(lid_up_a).polygon(
+    # 1. Pure Head + Ears (above jaw contour)
+    jaw_poly = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(jaw_poly).polygon(
         [
-            (10, 8), (sw - 10, 8), (sw - 10, scy - 8),
-            (scx + 92, scy - 10), (scx + 46, scy - 38),
-            (scx - 10, scy - 42), (scx - 62, scy - 30),
-            (scx - 88, scy + 8), (10, scy + 8),
+            (423, 52),
+            (555, 72),
+            (646, 165),
+            (674, 320),
+            (698, 470),
+            (698, 622),
+            (638, 636),
+            (598, 680),
+            (532, 728),
+            (478, 752),
+            (423, 769),
+            (368, 752),
+            (315, 728),
+            (249, 680),
+            (209, 636),
+            (148, 622),
+            (148, 470),
+            (173, 320),
+            (201, 165),
+            (292, 72),
         ],
         fill=255,
     )
-    lid_up_a = lid_up_a.filter(ImageFilter.GaussianBlur(radius=1.2)).resize((bw, bh), Image.Resampling.LANCZOS)
-    if not is_left:
-        lid_up_a = ImageOps.mirror(lid_up_a)
+    in_jaw = np.asarray(jaw_poly) > 127
+    # Do not cross the dark anime chin lineart (y > 680 where luminance < 182) into neck skin!
+    chin_barrier = (yy > 680) & (rgb.mean(axis=2) < 185)
+    lbl_h, _ = ndimage.label(is_skin & in_jaw & (~chin_barrier))
+    head_core = lbl_h == lbl_h[400, 423]
+    head_with_outline = ndimage.binary_dilation(head_core, iterations=3) & in_jaw & not_white
+    head_alpha = ndimage.gaussian_filter(head_with_outline.astype(np.float32), sigma=0.75)
 
-    crease_ss = Image.new("RGBA", (sw, sh), (172, 104, 116, 0))
-    ImageDraw.Draw(crease_ss).line(
-        [(scx - 54, scy - 48), (scx - 10, scy - 58), (scx + 44, scy - 54), (scx + 78, scy - 36)],
-        fill=(172, 104, 116, 135),
-        width=4,
-    )
-    crease_down = maybe_mirror(_blur_rgba_premultiplied(crease_ss, 1.0), mirror_it=True)
-    lid_up_cl = _make_skin_mask_from_alpha(ox, oy, lid_up_a, ellipse_rx=70.0, ellipse_ry=66.0, cy_frac=0.30, extra_rgba=crease_down)
+    head_rgba = np.zeros((sh, sw, 4), dtype=np.uint8)
+    head_rgba[:, :, :3] = np.round(rgb).astype(np.uint8)
+    head_rgba[:, :, 3] = np.round(np.clip(head_alpha, 0.0, 1.0) * 255.0).astype(np.uint8)
 
-    lid_lo_a = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(lid_lo_a).polygon(
+    # 2. Pure 4K Neck + Collarbones + Bare Shoulders + Cleavage bounded strictly inside neck-to-shoulder contour!
+    neck_bust_poly = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(neck_bust_poly).polygon(
         [
-            (10, sh - 8), (sw - 10, sh - 8), (sw - 10, scy + 18),
-            (scx + 68, scy + 26), (scx + 14, scy + 40),
-            (scx - 46, scy + 34), (scx - 86, scy + 10), (10, scy + 12),
+            (354, 700),
+            (493, 700),
+            (496, 855),
+            (555, 905),
+            (810, 960),
+            (840, 1055),
+            (840, 1190),
+            (3, 1190),
+            (3, 1055),
+            (36, 960),
+            (292, 905),
+            (351, 855),
         ],
         fill=255,
     )
-    lid_lo_a = lid_lo_a.filter(ImageFilter.GaussianBlur(radius=1.2)).resize((bw, bh), Image.Resampling.LANCZOS)
-    if not is_left:
-        lid_lo_a = ImageOps.mirror(lid_lo_a)
-    lid_lo_cl = _make_skin_mask_from_alpha(ox, oy, lid_lo_a, ellipse_rx=66.0, ellipse_ry=52.0, cy_frac=0.68)
+    in_neck_bust = np.asarray(neck_bust_poly) > 127
+    jaw_dilated = ndimage.binary_dilation(in_jaw, iterations=2)
+    lbl_b, _ = ndimage.label(is_skin & in_neck_bust & (~jaw_dilated))
+    neck_cid = lbl_b[950, 423]
+    bust_core = lbl_b == neck_cid
+    bust_with_outline = ndimage.binary_dilation(bust_core, iterations=2) & in_neck_bust & (~in_jaw) & not_white
+    # Smoothly feather bottom edge (y=1135..1190) where off-shoulder burgundy top covers chest!
+    bottom_fade = np.clip((1188.0 - yy) / 48.0, 0.0, 1.0)
+    # Soft outer taper (x < 28 or x > sw-28) so 4K shoulders blend seamlessly into full-width deltoid skin!
+    side_fade = np.clip(np.minimum(xx - 6.0, (sw - 6.0) - xx) / 28.0, 0.0, 1.0)
+    bust_alpha = ndimage.gaussian_filter(bust_with_outline.astype(np.float32), sigma=1.0) * bottom_fade * side_fade
 
-    # Upper & Lower Eyelashes (premultiplied blur so dark plum lash color stays crisp!)
-    lash_up = Image.new("RGBA", (sw, sh), (22, 6, 14, 0))
-    dlshu = ImageDraw.Draw(lash_up)
-    dlshu.polygon(
-        [
-            (scx - 90, scy + 10), (scx - 66, scy - 34),
-            (scx - 12, scy - 50), (scx + 50, scy - 46),
-            (scx + 98, scy - 18), (scx + 120, scy - 28),
-            (scx + 92, scy - 2), (scx + 44, scy - 32),
-            (scx - 12, scy - 36), (scx - 60, scy - 24),
-        ],
-        fill=(22, 6, 14, 255),
+    bust_rgba = np.zeros((sh, sw, 4), dtype=np.uint8)
+    bust_rgba[:, :, :3] = np.round(rgb).astype(np.uint8)
+    bust_rgba[:, :, 3] = np.round(np.clip(bust_alpha, 0.0, 1.0) * 255.0).astype(np.uint8)
+
+    placed_head, h_ox, h_oy = place_plate_on_master(head_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
+    placed_bust, _, _ = place_plate_on_master(bust_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
+    return placed_head, placed_bust, h_ox, h_oy
+
+
+def _build_body_group(
+    bb_warped: np.ndarray,
+    bb_ox: int,
+    bb_oy: int,
+    placed_bust_4k: np.ndarray,
+    h_ox: int,
+    h_oy: int,
+    fb_placed: np.ndarray,
+    fb_ox: int,
+    fb_oy: int,
+) -> dict[str, CroppedLayer]:
+    """Build 100% seamless shaded anime anatomy for 02_Body (looks clean both clothed AND in Body Base Only!)."""
+    # Above y=905 (behind chin & choker), use ONLY genuine 4K anime neck from face_bald_blank (zero polygon shelf!);
+    # blend onto body_base smoothly below the choker (y=905..1090)!
+    neck = _merge_cropped(
+        cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1432, 905), (1568, 905), (1650, 1020), (1655, 1090), (1345, 1090), (1350, 1020)], feather=6.0),
+        cut_poly_from_placed(placed_bust_4k, h_ox, h_oy, [(1420, 775), (1580, 775), (1660, 1020), (1660, 1095), (1340, 1095), (1340, 1020)], feather=2.5),
     )
-    for k, (sx0, sy0, dx0, dy0) in enumerate([(58, -41, 16, -15), (78, -30, 20, -13), (90, -16, 20, -5)]):
-        dlshu.polygon(
-            [(scx + sx0, scy + sy0), (scx + sx0 + dx0, scy + sy0 + dy0), (scx + sx0 + 8, scy + sy0 + 5)],
-            fill=(24, 6, 14, 245 - k * 15),
-        )
-    lash_up = _blur_rgba_premultiplied(lash_up, 0.8)
 
-    lash_lo = Image.new("RGBA", (sw, sh), (64, 18, 32, 0))
-    dlshl = ImageDraw.Draw(lash_lo)
-    dlshl.line([(scx - 50, scy + 34), (scx + 14, scy + 41), (scx + 72, scy + 26)], fill=(68, 20, 34, 205), width=4)
-    for sx0, sy0 in [(24, 40), (48, 35), (66, 28)]:
-        dlshl.line([(scx + sx0, scy + sy0), (scx + sx0 + 6, scy + sy0 + 8)], fill=(48, 12, 24, 190), width=3)
-    lash_lo = _blur_rgba_premultiplied(lash_lo, 0.8)
+    torso_bb = cut_poly_from_placed(
+        bb_warped,
+        bb_ox,
+        bb_oy,
+        [
+            (1285, 1020), (1715, 1020),
+            (1705, 1320), (1665, 1540),
+            (1685, 1710), (1695, 1835),
+            (1305, 1835), (1315, 1710),
+            (1335, 1540), (1295, 1320),
+        ],
+        feather=3.0,
+    )
+    # Extract ONE unified connected bare chest+shoulder flesh silhouette from fullbody_front (zero outer wisps, zero notches!)
+    ust_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(385), fby(184)), (fbx(607), fby(184)), (fbx(607), fby(252)), (fbx(385), fby(252))],
+        feather=3.0,
+    )
+    usa = np.asarray(ust_cut.image).copy()
+    usrf = usa[:, :, :3].astype(np.float32)
+    us_flesh = (
+        (usrf[:, :, 0] > 186)
+        & (usrf[:, :, 1] > 132)
+        & ((usrf[:, :, 0] - usrf[:, :, 1]) > 13.5)
+        & ((usrf[:, :, 0] - usrf[:, :, 1]) < 68.0)
+        & (usa[:, :, 3] > 60)
+    )
+    # Keep the 3 real anatomical skin masses (left shoulder, center chest, right shoulder; each > 15,000 px at 4.24x)
+    # while rejecting every tiny hair highlight wisp (< 3,000 px)!
+    lbl_us, n_us = ndimage.label(us_flesh)
+    comp_sizes = np.bincount(lbl_us.ravel())
+    comp_sizes[0] = 0
+    three_masses = comp_sizes[lbl_us] >= 4000
+
+    # Erode 14px horizontally away from the hair-lock boundaries first so we never sample grey/shadowed hair-edge pixels!
+    pure_skin = ndimage.binary_erosion(three_masses, structure=np.ones((3, 29), dtype=bool))
+    # Keep outer shoulder tips intact (only erode interior hair-lock edges!)
+    outer_edge_keep = three_masses & ((np.arange(usa.shape[1])[None, :] < 95) | (np.arange(usa.shape[1])[None, :] > usa.shape[1] - 95))
+    sample_skin = pure_skin | outer_edge_keep
+
+    us_body = three_masses.copy()
+    interp_zone = np.zeros_like(us_body)
+    for r_idx in range(us_body.shape[0]):
+        xs_all = np.where(three_masses[r_idx])[0]
+        xs_s = np.where(sample_skin[r_idx])[0]
+        if xs_all.size >= 2 and xs_s.size >= 2:
+            c0, c1 = int(xs_all[0]), int(xs_all[-1])
+            us_body[r_idx, c0 : c1 + 1] = True
+            fill_cols = np.where(~sample_skin[r_idx, c0 : c1 + 1])[0] + c0
+            if fill_cols.size > 0:
+                interp_zone[r_idx, fill_cols] = True
+                for ch in range(3):
+                    usa[r_idx, fill_cols, ch] = np.round(
+                        np.interp(fill_cols.astype(np.float32), xs_s.astype(np.float32), usa[r_idx, xs_s, ch].astype(np.float32))
+                    ).astype(np.uint8)
+
+    # Smooth interpolated columns vertically (sigma_y=5.5) so zero horizontal scanline banding ever appears!
+    if np.any(interp_zone):
+        blurred_rgb = ndimage.gaussian_filter(usa[:, :, :3].astype(np.float32), sigma=(5.5, 2.0, 0.0))
+        iz_soft = ndimage.gaussian_filter(interp_zone.astype(np.float32), sigma=2.5)[:, :, None]
+        usa[:, :, :3] = np.round(usa[:, :, :3].astype(np.float32) * (1.0 - iz_soft) + blurred_rgb * iz_soft).astype(np.uint8)
+
+    # Extrude lowest valid porcelain skin pixel all the way down to fby(252)=1253 so zero notches ever appear above Top_Burgundy!
+    us_extended = us_body.copy()
+    for c_idx in range(usa.shape[1]):
+        ys_s = np.where(us_body[:, c_idx])[0]
+        if ys_s.size > 0:
+            y_bot = int(ys_s[-1])
+            sample_y = max(int(ys_s[0]), y_bot - 6)
+            y_end = usa.shape[0]
+            us_extended[y_bot:y_end, c_idx] = True
+            usa[y_bot:y_end, c_idx, :3] = usa[sample_y, c_idx, :3]
+
+    # Feather bottom smoothly in center (above beige cami cleavage in Body Base Only) while staying deep across shoulders & chest dips!
+    yy_u, xx_u = np.mgrid[0 : usa.shape[0], 0 : usa.shape[1]]
+    xm_u = xx_u + ust_cut.left
+    ym_u = yy_u + ust_cut.top
+    center_w = np.clip(1.0 - (np.abs(xm_u - DST_CX) - 105.0) / 65.0, 0.0, 1.0)
+    fade_y_limit = 1145.0 * center_w + 1248.0 * (1.0 - center_w)
+    bottom_taper = np.clip((fade_y_limit - ym_u) / 46.0, 0.0, 1.0)
+    us_clean_mask = ndimage.gaussian_filter(ndimage.binary_erosion(us_extended, iterations=1).astype(np.float32), sigma=1.8) * bottom_taper
+    usa[:, :, 3] = np.round(np.clip(us_clean_mask, 0.0, 1.0) * 255.0).astype(np.uint8)
+    unified_upper_chest = _tighten(Image.fromarray(usa, "RGBA"), ust_cut.left, ust_cut.top)
+
+    # Overlay 4K central clavicle hollow ONLY inside the inner chest (x=1360..1640) so outer shoulders have ZERO double contour!
+    chest_4k_center = cut_poly_from_placed(
+        placed_bust_4k,
+        h_ox,
+        h_oy,
+        [(1365, 960), (1635, 960), (1645, 1185), (1355, 1185)],
+        feather=14.0,
+    )
+    fb_chest_mid = cut_poly_from_placed(
+        np.asarray(unified_upper_chest.image),
+        unified_upper_chest.left,
+        unified_upper_chest.top,
+        [(1285, 960), (1715, 960), (1715, 1295), (1285, 1295)],
+        feather=3.0,
+    )
+
+    # Soft midriff skin highlight (skin-only pixels from fullbody_front so no belt/top rectangle appears in Body Base Only!)
+    mid_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(432), fby(336)), (fbx(560), fby(336)), (fbx(568), fby(380)), (fbx(424), fby(380))],
+        feather=5.0,
+    )
+    ma = np.asarray(mid_cut.image).copy()
+    mrf = ma[:, :, :3].astype(np.float32)
+    mid_skin = (mrf[:, :, 0] > 190) & (mrf[:, :, 1] > 135) & ((mrf[:, :, 0] - mrf[:, :, 1]) < 80) & ((mrf[:, :, 0] - mrf[:, :, 2]) > 6)
+    mid_keep = ndimage.gaussian_filter(ndimage.binary_erosion(mid_skin, iterations=2).astype(np.float32), sigma=3.5)
+    ma[:, :, 3] = np.round(ma[:, :, 3].astype(np.float32) * mid_keep).astype(np.uint8)
+    torso = _merge_cropped(
+        _merge_cropped(_merge_cropped(torso_bb, fb_chest_mid), chest_4k_center),
+        _tighten(Image.fromarray(ma, "RGBA"), mid_cut.left, mid_cut.top),
+    )
+
+    fb_sh_l = cut_poly_from_placed(
+        np.asarray(unified_upper_chest.image),
+        unified_upper_chest.left,
+        unified_upper_chest.top,
+        [(1640, 960), (2040, 960), (2040, 1280), (1640, 1280)],
+        feather=3.0,
+    )
+    fb_sh_r = cut_poly_from_placed(
+        np.asarray(unified_upper_chest.image),
+        unified_upper_chest.left,
+        unified_upper_chest.top,
+        [(960, 960), (1360, 960), (1360, 1280), (960, 1280)],
+        feather=3.0,
+    )
+
+    shoulder_l = _merge_cropped(
+        cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1645, 1020), (1960, 1040), (1960, 1225), (1645, 1225)], feather=3.0),
+        fb_sh_l,
+    )
+    shoulder_r = _merge_cropped(
+        cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1040, 1040), (1355, 1020), (1355, 1225), (1040, 1225)], feather=3.0),
+        fb_sh_r,
+    )
+
+    upper_arm_l = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1700, 1175), (1985, 1175), (2025, 1690), (1775, 1690)], feather=2.5)
+    upper_arm_r = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1015, 1175), (1300, 1175), (1225, 1690), (975, 1690)], feather=2.5)
+
+    forearm_l = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1795, 1665), (2035, 1665), (2135, 2230), (1925, 2230)], feather=2.5)
+    forearm_r = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(965, 1665), (1205, 1665), (1075, 2230), (865, 2230)], feather=2.5)
+
+    # Hands directly from fullbody_front (largest single connected warm-skin component = zero hair wisps!)
+    def clean_hand_fb(poly_src: list[tuple[float, float]]) -> CroppedLayer:
+        hcl = cut_poly_from_placed(fb_placed, fb_ox, fb_oy, [(fbx(x), fby(y)) for x, y in poly_src], feather=1.6)
+        ha = np.asarray(hcl.image).copy()
+        hrf = ha[:, :, :3].astype(np.float32)
+        skin = (hrf[:, :, 0] > 175) & (hrf[:, :, 1] > 118) & ((hrf[:, :, 0] - hrf[:, :, 1]) > 14) & (ha[:, :, 3] > 35)
+        lbl, _ = ndimage.label(skin)
+        sz = np.bincount(lbl.ravel())
+        sz[0] = 0
+        main_hand = lbl == int(np.argmax(sz))
+        not_crimson_wisp = ~((hrf[:, :, 0] > 85) & ((hrf[:, :, 0] - hrf[:, :, 1]) > 48) & (hrf[:, :, 1] < 65))
+        with_lineart = ndimage.binary_dilation(main_hand, iterations=3) & not_crimson_wisp
+        keep = ndimage.gaussian_filter(with_lineart.astype(np.float32), sigma=0.8)
+        ha[:, :, 3] = np.round(ha[:, :, 3].astype(np.float32) * keep).astype(np.uint8)
+        return _tighten(Image.fromarray(ha, "RGBA"), hcl.left, hcl.top)
+
+    hand_l = clean_hand_fb([(618, 492), (686, 492), (692, 578), (616, 578)])
+    hand_r = clean_hand_fb([(306, 492), (374, 492), (376, 578), (302, 578)])
+
+    lower_body = cut_poly_from_placed(
+        bb_warped,
+        bb_ox,
+        bb_oy,
+        [(1220, 1790), (1780, 1790), (1815, 2245), (1500, 2295), (1185, 2245)],
+        feather=3.0,
+    )
+
+    # Pure continuous warped anime legs from body_base (zero rectangular thigh patches!)
+    leg_l = cut_poly_from_placed(
+        bb_warped,
+        bb_ox,
+        bb_oy,
+        [(1502, 2205), (1805, 2205), (1720, 4120), (1502, 4120)],
+        feather=2.5,
+    )
+    leg_r = cut_poly_from_placed(
+        bb_warped,
+        bb_ox,
+        bb_oy,
+        [(1195, 2205), (1498, 2205), (1498, 4120), (1280, 4120)],
+        feather=2.5,
+    )
+    foot_l = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1502, 4080), (1720, 4080), (1720, 4560), (1502, 4560)], feather=2.0)
+    foot_r = cut_poly_from_placed(bb_warped, bb_ox, bb_oy, [(1280, 4080), (1498, 4080), (1498, 4560), (1280, 4560)], feather=2.0)
 
     return {
-        f"{prefix}_Sclera": _tighten(maybe_mirror(Image.fromarray(sc_rgb, "RGBA")), ox, oy),
-        f"{prefix}_Iris": _tighten(maybe_mirror(Image.fromarray(ir_arr, "RGBA")), ox, oy),
-        f"{prefix}_Pupil": _tighten(maybe_mirror(Image.fromarray(pu_arr, "RGBA")), ox, oy),
-        f"{prefix}_Highlight_Main": _tighten(maybe_mirror(hl1, mirror_it=False), ox, oy),
-        f"{prefix}_Highlight_Secondary": _tighten(maybe_mirror(hl2, mirror_it=False), ox, oy),
-        f"{prefix}_Lid_Upper": lid_up_cl,
-        f"{prefix}_Lid_Lower": lid_lo_cl,
-        f"{prefix}_Lashes_Upper": _tighten(maybe_mirror(lash_up), ox, oy),
-        f"{prefix}_Lashes_Lower": _tighten(maybe_mirror(lash_lo), ox, oy),
+        "Body_Neck": neck,
+        "Body_Torso": torso,
+        "Body_Shoulder_L": shoulder_l,
+        "Body_Shoulder_R": shoulder_r,
+        "Body_UpperArm_L": upper_arm_l,
+        "Body_UpperArm_R": upper_arm_r,
+        "Body_Forearm_L": forearm_l,
+        "Body_Forearm_R": forearm_r,
+        "Body_Hand_L": hand_l,
+        "Body_Hand_R": hand_r,
+        "Body_LowerBody": lower_body,
+        "Body_Leg_L": leg_l,
+        "Body_Leg_R": leg_r,
+        "Body_Foot_L": foot_l,
+        "Body_Foot_R": foot_r,
     }
 
 
-def _draw_brows_rig() -> dict[str, CroppedLayer]:
-    out: dict[str, CroppedLayer] = {}
-    ss = 2
-    bw, bh = 200, 70
-    im = Image.new("RGBA", (bw * ss, bh * ss), (32, 14, 22, 0))
-    mx, my = bw * ss // 2, bh * ss // 2
-    ImageDraw.Draw(im).polygon(
-        [(mx - 92, my + 8), (mx - 32, my - 12), (mx + 42, my - 16), (mx + 98, my - 2), (mx + 42, my - 6), (mx - 32, my - 1)],
-        fill=(32, 14, 22, 235),
+def _build_face_group(
+    placed_head: np.ndarray,
+    h_ox: int,
+    h_oy: int,
+) -> dict[str, CroppedLayer]:
+    ear_l = cut_poly_from_placed(
+        placed_head,
+        h_ox,
+        h_oy,
+        [(hcx(626), hcy(462)), (hcx(704), hcy(462)), (hcx(704), hcy(640)), (hcx(626), hcy(640))],
+        feather=1.5,
     )
-    brow_l_im = _blur_rgba_premultiplied(im, 1.1).resize((bw, bh), Image.Resampling.LANCZOS)
-    brow_r_im = ImageOps.mirror(brow_l_im)
-    out["Brow_L"] = _tighten(brow_l_im, 1584 - bw // 2, 603 - bh // 2)
-    out["Brow_R"] = _tighten(brow_r_im, 1408 - bw // 2, 605 - bh // 2)
-    return out
-
-
-def _draw_mouth_rig(cx: int = 1500, cy: int = 784) -> dict[str, CroppedLayer]:
-    ss = 2
-    bw, bh = 180, 130
-    sw, sh = bw * ss, bh * ss
-    mx, my = sw // 2, sh // 2
-    ox, oy = cx - bw // 2, cy - bh // 2
-
-    def fin(im_ss: Image.Image) -> CroppedLayer:
-        return _tighten(im_ss.resize((bw, bh), Image.Resampling.LANCZOS), ox, oy)
-
-    cav = Image.new("RGBA", (sw, sh), (92, 16, 36, 0))
-    ImageDraw.Draw(cav).rounded_rectangle((mx - 54, my - 34, mx + 54, my + 42), radius=26, fill=(92, 16, 36, 255))
-    cav = _blur_rgba_premultiplied(cav, 1.2)
-
-    teeth = Image.new("RGBA", (sw, sh), (252, 247, 248, 0))
-    ImageDraw.Draw(teeth).rounded_rectangle((mx - 40, my - 30, mx + 40, my - 10), radius=8, fill=(252, 247, 248, 255))
-    teeth = _blur_rgba_premultiplied(teeth, 0.8)
-
-    tongue = Image.new("RGBA", (sw, sh), (218, 86, 112, 0))
-    ImageDraw.Draw(tongue).ellipse((mx - 42, my - 2, mx + 42, my + 40), fill=(218, 86, 112, 255))
-    tongue = _blur_rgba_premultiplied(tongue, 1.0)
-
-    # LowerLip alpha mask + soft rose gloss
-    ll_a = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(ll_a).polygon(
-        [(12, my - 2), (mx - 52, my - 4), (mx, my + 3), (mx + 52, my - 4), (sw - 12, my - 2), (sw - 12, sh - 10), (12, sh - 10)],
-        fill=255,
+    ear_r = cut_poly_from_placed(
+        placed_head,
+        h_ox,
+        h_oy,
+        [(hcx(142), hcy(462)), (hcx(221), hcy(462)), (hcx(221), hcy(640)), (hcx(142), hcy(640))],
+        feather=1.5,
     )
-    ll_a_down = ll_a.filter(ImageFilter.GaussianBlur(radius=1.0)).resize((bw, bh), Image.Resampling.LANCZOS)
-    ll_gloss = Image.new("RGBA", (sw, sh), (242, 152, 166, 0))
-    dll = ImageDraw.Draw(ll_gloss)
-    dll.ellipse((mx - 32, my + 2, mx + 32, my + 17), fill=(242, 146, 162, 145))
-    dll.ellipse((mx - 10, my + 6, mx + 10, my + 12), fill=(255, 244, 246, 180))
-    ll_gloss_down = _blur_rgba_premultiplied(ll_gloss, 1.2).resize((bw, bh), Image.Resampling.LANCZOS)
-    llip_cl = _make_skin_mask_from_alpha(ox, oy, ll_a_down, ellipse_rx=54.0, ellipse_ry=36.0, extra_rgba=ll_gloss_down)
-
-    # UpperLip alpha mask + delicate smile line
-    ul_a = Image.new("L", (sw, sh), 0)
-    ImageDraw.Draw(ul_a).polygon(
-        [(12, 10), (sw - 12, 10), (sw - 12, my + 2), (mx + 54, my - 4), (mx, my + 4), (mx - 54, my - 4), (12, my + 2)],
-        fill=255,
+    face_base = cut_poly_from_placed(
+        placed_head,
+        h_ox,
+        h_oy,
+        [
+            (hcx(208), hcy(48)),
+            (hcx(639), hcy(48)),
+            (hcx(644), hcy(645)),
+            (hcx(555), hcy(760)),
+            (hcx(423.5), hcy(780)),
+            (hcx(292), hcy(760)),
+            (hcx(203), hcy(645)),
+        ],
+        feather=1.4,
     )
-    ul_a_down = ul_a.filter(ImageFilter.GaussianBlur(radius=1.0)).resize((bw, bh), Image.Resampling.LANCZOS)
-    ul_line = Image.new("RGBA", (sw, sh), (138, 42, 64, 0))
-    ImageDraw.Draw(ul_line).line([(mx - 56, my - 5), (mx - 28, my + 2), (mx, my + 4), (mx + 28, my + 2), (mx + 56, my - 6)], fill=(138, 42, 64, 235), width=5)
-    ul_line_down = _blur_rgba_premultiplied(ul_line, 0.9).resize((bw, bh), Image.Resampling.LANCZOS)
-    ulip_cl = _make_skin_mask_from_alpha(ox, oy, ul_a_down, ellipse_rx=54.0, ellipse_ry=36.0, extra_rgba=ul_line_down)
 
-    cl = Image.new("RGBA", (sw, sh), (118, 34, 54, 0))
-    ImageDraw.Draw(cl).polygon([(mx + 50, my - 4), (mx + 66, my - 12), (mx + 58, my - 1)], fill=(118, 34, 54, 225))
-    cl = _blur_rgba_premultiplied(cl, 0.8)
-
-    cr = Image.new("RGBA", (sw, sh), (118, 34, 54, 0))
-    ImageDraw.Draw(cr).polygon([(mx - 50, my - 4), (mx - 66, my - 12), (mx - 58, my - 1)], fill=(118, 34, 54, 225))
-    cr = _blur_rgba_premultiplied(cr, 0.8)
-
-    return {
-        "Mouth_Cavity": fin(cav),
-        "Mouth_Teeth": fin(teeth),
-        "Mouth_Tongue": fin(tongue),
-        "Mouth_LowerLip": llip_cl,
-        "Mouth_UpperLip": ulip_cl,
-        "Mouth_Corner_L": fin(cl),
-        "Mouth_Corner_R": fin(cr),
-    }
-
-
-def _draw_face_group() -> dict[str, CroppedLayer]:
-    x0, y0, x1, y1 = 1310, 415, 1690, 865
-    lw, lh = x1 - x0, y1 - y0
-    face_mask = Image.new("L", (lw, lh), 0)
-    jaw_pts = [
-        (1500, 428), (1595, 442), (1658, 505), (1674, 595),
-        (1668, 675), (1650, 738), (1612, 790), (1558, 830),
-        (1500, 850), (1442, 830), (1388, 790), (1350, 738),
-        (1332, 675), (1326, 595), (1342, 505), (1405, 442),
-    ]
-    ImageDraw.Draw(face_mask).polygon([(px - x0, py - y0) for px, py in jaw_pts], fill=255)
-    face_mask = face_mask.filter(ImageFilter.GaussianBlur(radius=2.2))
-    sub_m = np.asarray(face_mask, dtype=np.float32) / 255.0
-
-    rgb = _face_skin_rgb_field(x0, y0, lw, lh)
-    yy = np.arange(y0, y1, dtype=np.float32)[:, None]
-    eroded = ndimage.grey_erosion(sub_m, size=(5, 5))
-    rim = np.clip((sub_m - eroded) * 2.2, 0.0, 1.0) * np.clip((yy - 680.0) / 45.0, 0.0, 1.0)
-    rgb = rgb * (1.0 - 0.78 * rim[:, :, None]) + np.array([64.0, 22.0, 34.0]) * (0.78 * rim[:, :, None])
-
-    fb_sub = np.zeros((lh, lw, 4), dtype=np.uint8)
-    fb_sub[:, :, :3] = np.round(np.clip(rgb, 0, 255)).astype(np.uint8)
-    fb_sub[:, :, 3] = np.round(np.clip((sub_m - 0.12) / 0.88, 0.0, 1.0) * 255.0).astype(np.uint8)
-    face_base = _tighten(Image.fromarray(fb_sub, "RGBA"), x0, y0)
-
-    ears: dict[str, CroppedLayer] = {}
-    for lid, sign in [("Face_Ear_L", 1), ("Face_Ear_R", -1)]:
-        ecx, ecy = 1500 + sign * 168, 678
-        ex0, ey0 = ecx - 50, ecy - 60
-        ear = Image.new("RGBA", (100, 125), (248, 202, 204, 0))
-        de = ImageDraw.Draw(ear)
-        pts = [
-            (50 - sign * 24, 16), (50 + sign * 24, 22),
-            (50 + sign * 32, 54), (50 + sign * 22, 96),
-            (50 + sign * 4, 108), (50 - sign * 24, 94),
-        ]
-        de.polygon(pts, fill=(248, 202, 204, 255), outline=(78, 28, 40, 230))
-        de.line([(50 + sign * 6, 40), (50 + sign * 14, 64), (50 + sign * 4, 84)], fill=(186, 114, 126, 190), width=4)
-        ears[lid] = _tighten(_blur_rgba_premultiplied(ear, 1.0), ex0, ey0)
-
-    nose = Image.new("RGBA", (40, 70), (255, 240, 240, 0))
-    dn = ImageDraw.Draw(nose)
-    dn.polygon([(14, 12), (21, 12), (19, 44), (12, 40)], fill=(255, 250, 250, 205))
-    dn.polygon([(17, 42), (26, 48), (20, 56), (14, 50)], fill=(176, 102, 114, 175))
-    nose_c = _tighten(_blur_rgba_premultiplied(nose, 1.0), 1480, 692)
+    nose_im = Image.new("RGBA", (44, 68), (0, 0, 0, 0))
+    dn = ImageDraw.Draw(nose_im)
+    dn.ellipse((16, 12, 27, 29), fill=(255, 252, 252, 175))
+    dn.line([(21, 33), (21, 44)], fill=(138, 76, 90, 185), width=3)
+    nose_c = _tighten(_blur_rgba_premultiplied(nose_im, 0.8), DST_CX - 22, hcy(578) - 24)
 
     blushes: dict[str, CroppedLayer] = {}
-    for lid, bcx in [("Face_Blush_L", 1598), ("Face_Blush_R", 1402)]:
-        bl = Image.new("RGBA", (180, 120), (246, 126, 146, 0))
-        ImageDraw.Draw(bl).ellipse((36, 38, 144, 86), fill=(246, 126, 146, 72))
-        blushes[lid] = _tighten(_blur_rgba_premultiplied(bl, 16.0), bcx - 90, 682)
+    for lid, bcx in [("Face_Blush_L", hcx(548)), ("Face_Blush_R", hcx(299))]:
+        bl = Image.new("RGBA", (200, 120), (248, 118, 142, 0))
+        ImageDraw.Draw(bl).ellipse((32, 30, 168, 90), fill=(248, 118, 142, 48))
+        blushes[lid] = _tighten(_blur_rgba_premultiplied(bl, 18.0), bcx - 100, hcy(568) - 48)
 
-    fshad = Image.new("RGBA", (lw, lh), (188, 124, 138, 0))
+    fb_w, fb_h = face_base.image.size
+    fshad = Image.new("RGBA", (fb_w, fb_h), (168, 102, 120, 0))
     ImageDraw.Draw(fshad).polygon(
-        [(px - x0, py - y0) for px, py in [(1340, 445), (1660, 445), (1666, 598), (1580, 590), (1500, 602), (1420, 590), (1334, 598)]],
-        fill=(188, 124, 138, 68),
+        [
+            (20, 10),
+            (fb_w - 20, 10),
+            (fb_w - 18, int(fb_h * 0.42)),
+            (fb_w // 2, int(fb_h * 0.46)),
+            (18, int(fb_h * 0.42)),
+        ],
+        fill=(168, 102, 120, 42),
     )
-    fshad = _blur_rgba_premultiplied(fshad, 10.0)
+    fshad = _blur_rgba_premultiplied(fshad, 12.0)
     fs_arr = np.asarray(fshad).copy()
-    fs_arr[:, :, 3] = np.round(fs_arr[:, :, 3].astype(np.float32) * sub_m).astype(np.uint8)
-    fshad_c = _tighten(Image.fromarray(fs_arr, "RGBA"), x0, y0)
+    fb_alpha = np.asarray(face_base.image)[:, :, 3].astype(np.float32) / 255.0
+    fs_arr[:, :, 3] = np.round(fs_arr[:, :, 3].astype(np.float32) * fb_alpha).astype(np.uint8)
+    fshad_c = _tighten(Image.fromarray(fs_arr, "RGBA"), face_base.left, face_base.top)
 
     return {
         "Face_Base": face_base,
-        "Face_Ear_L": ears["Face_Ear_L"],
-        "Face_Ear_R": ears["Face_Ear_R"],
+        "Face_Ear_L": ear_l,
+        "Face_Ear_R": ear_r,
         "Face_NoseShade": nose_c,
         "Face_Blush_L": blushes["Face_Blush_L"],
         "Face_Blush_R": blushes["Face_Blush_R"],
@@ -850,134 +916,452 @@ def _draw_face_group() -> dict[str, CroppedLayer]:
     }
 
 
-def _draw_body_group(master_arr: np.ndarray) -> dict[str, CroppedLayer]:
-    skin_base = (252, 218, 216, 255)
-    skin_shade = (228, 174, 182, 255)
-    skin_deep = (192, 118, 132, 255)
+def _sample_skin_patch(
+    placed_head: np.ndarray,
+    h_ox: int,
+    h_oy: int,
+    ox: int,
+    oy: int,
+    alpha_mask: Image.Image,
+    extra_rgba: Image.Image | None = None,
+) -> CroppedLayer:
+    bw, bh = alpha_mask.size
+    a_arr = np.asarray(alpha_mask, dtype=np.float32) / 255.0
+    ph, pw = placed_head.shape[:2]
+    ys = np.clip(np.arange(oy - h_oy, oy - h_oy + bh), 0, ph - 1)
+    xs = np.clip(np.arange(ox - h_ox, ox - h_ox + bw), 0, pw - 1)
+    patch = placed_head[np.ix_(ys, xs)].copy()
+    head_a = patch[:, :, 3].astype(np.float32) / 255.0
+    fallback_mask = patch[:, :, 3] <= 180
+    patch[fallback_mask, :3] = (252, 226, 226)
+    patch[:, :, 3] = np.round(np.clip(a_arr * head_a, 0.0, 1.0) * 255.0).astype(np.uint8)
+    im = Image.fromarray(patch, "RGBA")
+    if extra_rgba is not None:
+        im.alpha_composite(extra_rgba)
+    return _tighten(im, ox, oy)
 
-    # Neck sits UNDERNEATH Body_Torso and Face_Base, blending real neck shading!
-    neck_base = _local_poly_layer([(1432, 765), (1568, 765), (1592, 995), (1408, 995)], skin_shade, blur=2.5)
-    neck_cast = _local_poly_layer([(1434, 765), (1566, 765), (1562, 888), (1500, 912), (1438, 888)], skin_deep, blur=3.0)
-    neck = _merge_cropped(neck_base, neck_cast)
 
-    # Torso: contoured strictly inside waist/ribs so it never pokes outside Top_Burgundy or midriff!
-    torso = _local_poly_layer(
+def _build_4k_eye_rig(
+    prefix: str,
+    *,
+    cx: int,
+    cy: int,
+    is_left: bool,
+    placed_head: np.ndarray,
+    h_ox: int,
+    h_oy: int,
+) -> dict[str, CroppedLayer]:
+    """Build sultry hooded gothic anime eyes matching head_closeup.png's calm, captivating gaze."""
+    ss = 3
+    bw, bh = 236, 142
+    sw, sh = bw * ss, bh * ss
+    scx, scy = sw // 2, sh // 2
+    ox, oy = cx - bw // 2, cy - bh // 2
+
+    def fin(im_ss: Image.Image, mirror_for_right: bool = True) -> CroppedLayer:
+        down = im_ss.resize((bw, bh), Image.Resampling.LANCZOS)
+        if not is_left and mirror_for_right:
+            down = ImageOps.mirror(down)
+        return _tighten(down, ox, oy)
+
+    # Sultry horizontal almond sclera (hooded top arch at scy - 68 so upper iris is gracefully veiled by lashes!)
+    scl_mask = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(scl_mask).polygon(
         [
-            (1310, 938), (1690, 938),
-            (1715, 1160), (1655, 1435),
-            (1645, 1615), (1695, 1725),
-            (1680, 1840), (1320, 1840),
-            (1305, 1725), (1355, 1615),
-            (1345, 1435), (1285, 1160),
+            (scx - 196, scy + 22),
+            (scx - 152, scy - 36),
+            (scx - 68, scy - 68),
+            (scx + 34, scy - 72),
+            (scx + 134, scy - 52),
+            (scx + 202, scy - 8),
+            (scx + 158, scy + 54),
+            (scx + 68, scy + 78),
+            (scx - 44, scy + 78),
+            (scx - 140, scy + 56),
         ],
-        skin_base,
-        blur=3.0,
+        fill=255,
     )
-    chest_cut = _cut_poly(master_arr, [(435, 236), (615, 236), (642, 292), (408, 292)], feather=7.0)
-    ca = np.asarray(chest_cut.image).copy()
-    dp = ndimage.binary_dilation((ca[:, :, :3].mean(axis=2) < 138) & (ca[:, :, 3] > 10), iterations=4)
-    ca = _inpaint_rgba_mask(ca, dp, sigma=12.0)
-    torso = _merge_cropped(torso, CroppedLayer(chest_cut.left, chest_cut.top, Image.fromarray(ca, "RGBA")))
+    scl_mask = scl_mask.filter(ImageFilter.GaussianBlur(radius=2.2))
+    sm = np.asarray(scl_mask, dtype=np.float32) / 255.0
+    yy, xx = np.mgrid[0:sh, 0:sw]
+    top_t = np.clip((scy + 4 - yy) / 76.0, 0.0, 1.0)
+    sc_arr = np.zeros((sh, sw, 4), dtype=np.uint8)
+    sc_rgb = (
+        np.array([253.0, 248.0, 250.0])[None, None, :] * (1.0 - 0.58 * top_t[:, :, None])
+        + np.array([196.0, 168.0, 188.0])[None, None, :] * (0.58 * top_t[:, :, None])
+    )
+    sc_arr[:, :, :3] = np.round(sc_rgb).astype(np.uint8)
+    sc_arr[:, :, 3] = np.round(sm * 255.0).astype(np.uint8)
 
-    mid_cut = _cut_poly(master_arr, [(444, 430), (606, 430), (616, 500), (436, 500)], feather=5.0)
-    ma = np.asarray(mid_cut.image).copy()
-    dmp = ndimage.binary_dilation((ma[:, :, :3].mean(axis=2) < 128) & (ma[:, :, 3] > 10), iterations=3)
-    ma = _inpaint_rgba_mask(ma, dmp, sigma=10.0)
-    torso = _merge_cropped(torso, CroppedLayer(mid_cut.left, mid_cut.top, Image.fromarray(ma, "RGBA")))
+    # Rich ruby-crimson iris positioned slightly higher so top 26% tucks seductively under the upper lash!
+    irx, iry = 114.0, 114.0
+    icx, icy = scx - 4, scy - 8
+    dx = (xx - icx) / irx
+    dy = (yy - icy) / iry
+    r = np.sqrt(dx * dx + dy * dy)
+    ang = np.arctan2(dy, dx)
 
-    # Shoulders: joint extension stays strictly BELOW y=1095 (under off-shoulder top!), keeping top shoulder contour 100% pure!
-    def build_shoulder(is_left: bool) -> CroppedLayer:
-        if is_left:
-            under = _local_poly_layer([(1660, 1085), (1865, 1095), (1855, 1185), (1660, 1175)], skin_base, blur=2.5)
-            cut = _cut_poly(master_arr, [(582, 228), (664, 228), (668, 296), (582, 296)], feather=4.0)
-        else:
-            under = _local_poly_layer([(1135, 1095), (1340, 1085), (1340, 1175), (1145, 1185)], skin_base, blur=2.5)
-            cut = _cut_poly(master_arr, [(386, 228), (468, 228), (468, 296), (382, 296)], feather=4.0)
-        sa = np.asarray(cut.image).copy()
-        sp = ndimage.binary_dilation((sa[:, :, :3].mean(axis=2) < 138) & (sa[:, :, 3] > 10), iterations=3)
-        sa = _inpaint_rgba_mask(sa, sp, sigma=10.0)
-        return _merge_cropped(under, CroppedLayer(cut.left, cut.top, Image.fromarray(sa, "RGBA")))
+    ir_alpha = np.clip((1.0 - r) * 36.0, 0.0, 1.0)
+    limbal = np.clip((r - 0.75) / 0.23, 0.0, 1.0) ** 1.35
+    upper_dome = np.clip((-dy + 0.22) * 1.25, 0.0, 1.0)
+    lower_glow = np.clip((dy - 0.02) * 1.55, 0.0, 1.0) * np.exp(-((r - 0.54) / 0.28) ** 2)
+    fibers = 0.5 + 0.5 * np.sin(ang * 28.0 + np.sin(ang * 7.0) * 1.3)
+    fiber_ring = fibers * np.exp(-((r - 0.56) / 0.22) ** 2) * 0.30
 
-    hand_l = _merge_cropped(
-        _limb_tube((2088, 2225), (2120, 2305), 28, 26, skin_base),
-        _cut_poly(master_arr, [(708, 702), (766, 698), (786, 738), (782, 788), (710, 788), (704, 735)], feather=1.5),
+    base_crimson = (
+        np.array([192.0, 16.0, 58.0])[None, None, :] * (1.0 - upper_dome[:, :, None] * 0.78)
+        + np.array([34.0, 3.0, 14.0])[None, None, :] * (upper_dome[:, :, None] * 0.78)
     )
-    hand_r = _merge_cropped(
-        _limb_tube((912, 2215), (882, 2295), 28, 26, skin_base),
-        _cut_poly(master_arr, [(282, 695), (336, 700), (340, 785), (262, 785), (258, 735)], feather=1.5),
-    )
+    glow_ruby = base_crimson + np.array([68.0, 52.0, 68.0])[None, None, :] * lower_glow[:, :, None]
+    glow_ruby += np.array([58.0, 22.0, 38.0])[None, None, :] * fiber_ring[:, :, None]
+    collar = np.exp(-((r - 0.32) / 0.07) ** 2) * np.clip(dy + 0.35, 0.0, 1.0) * 0.58
+    glow_ruby += np.array([78.0, 38.0, 54.0])[None, None, :] * collar[:, :, None]
+    ir_rgb = glow_ruby * (1.0 - limbal[:, :, None] * 0.84) + np.array([26.0, 4.0, 12.0])[None, None, :] * (limbal[:, :, None] * 0.84)
 
-    # Underlying legs contoured strictly inside actual curved stocking silhouettes (zero shin/ankle bleed)!
-    leg_l = _merge_cropped(
-        _limb_tube((1655, 2150), (1592, 2960), 62, 34, skin_shade),
-        _limb_tube((1592, 2960), (1612, 3910), 34, 18, skin_shade),
+    ir_arr = np.zeros((sh, sw, 4), dtype=np.uint8)
+    ir_arr[:, :, :3] = np.round(np.clip(ir_rgb, 0.0, 255.0)).astype(np.uint8)
+    ir_arr[:, :, 3] = np.round(ir_alpha * sm * 255.0).astype(np.uint8)
+
+    # Velvet dark-burgundy vertical pupil
+    pr = np.sqrt(((xx - icx) / 34.0) ** 2 + ((yy - (icy + 6)) / 46.0) ** 2)
+    pu_alpha = np.clip((1.0 - pr) * 20.0, 0.0, 1.0) * sm
+    pu_core = np.clip(1.0 - pr, 0.0, 1.0)
+    pu_rgb = (
+        np.array([20.0, 2.0, 10.0])[None, None, :] * pu_core[:, :, None]
+        + np.array([92.0, 10.0, 32.0])[None, None, :] * (1.0 - pu_core[:, :, None])
     )
-    leg_r = _merge_cropped(
-        _limb_tube((1345, 2150), (1408, 2960), 62, 34, skin_shade),
-        _limb_tube((1408, 2960), (1332, 3910), 34, 18, skin_shade),
+    pu_arr = np.zeros((sh, sw, 4), dtype=np.uint8)
+    pu_arr[:, :, :3] = np.round(np.clip(pu_rgb, 0.0, 255.0)).astype(np.uint8)
+    pu_arr[:, :, 3] = np.round(pu_alpha * 255.0).astype(np.uint8)
+
+    # Crisp anime catchlights tucked naturally along upper-left iris edge
+    hl_cx = (sw - icx) if not is_left else icx
+    hl1 = Image.new("RGBA", (sw, sh), (255, 255, 255, 0))
+    d1 = ImageDraw.Draw(hl1)
+    d1.ellipse((hl_cx - 74, scy - 52, hl_cx - 22, scy - 10), fill=(255, 255, 255, 248))
+    d1.ellipse((hl_cx - 16, scy - 56, hl_cx + 4, scy - 36), fill=(255, 245, 250, 220))
+    hl1 = _blur_rgba_premultiplied(hl1, 1.3)
+
+    hl2 = Image.new("RGBA", (sw, sh), (255, 230, 242, 0))
+    d2 = ImageDraw.Draw(hl2)
+    d2.ellipse((hl_cx + 32, scy + 28, hl_cx + 62, scy + 54), fill=(255, 242, 248, 215))
+    d2.ellipse((hl_cx - 26, scy + 48, hl_cx + 12, scy + 68), fill=(255, 168, 202, 175))
+    hl2 = _blur_rgba_premultiplied(hl2, 1.4)
+
+    # Lush winged gothic plum-black upper lash band + delicate eyelid crease
+    lash_up = Image.new("RGBA", (sw, sh), (22, 5, 12, 0))
+    dlu = ImageDraw.Draw(lash_up)
+    dlu.polygon(
+        [
+            (scx - 208, scy + 26),
+            (scx - 162, scy - 44),
+            (scx - 76, scy - 88),
+            (scx + 34, scy - 94),
+            (scx + 144, scy - 72),
+            (scx + 242, scy - 38),
+            (scx + 278, scy - 54),
+            (scx + 226, scy + 2),
+            (scx + 188, scy + 6),
+            (scx + 128, scy - 46),
+            (scx + 32, scy - 64),
+            (scx - 70, scy - 60),
+            (scx - 148, scy - 28),
+        ],
+        fill=(24, 5, 13, 255),
     )
+    for sx0, sy0, tx0, ty0 in [
+        (106, -80, 144, -106),
+        (158, -66, 206, -90),
+        (198, -46, 256, -68),
+    ]:
+        dlu.polygon(
+            [(scx + sx0, scy + sy0), (scx + tx0, scy + ty0), (scx + sx0 + 24, scy + sy0 + 10)],
+            fill=(30, 6, 15, 248),
+        )
+    dlu.line(
+        [(scx - 72, scy - 74), (scx + 32, scy - 78), (scx + 132, scy - 58)],
+        fill=(94, 18, 40, 175),
+        width=6,
+    )
+    dlu.line(
+        [(scx - 118, scy - 106), (scx - 24, scy - 122), (scx + 82, scy - 116), (scx + 168, scy - 90)],
+        fill=(118, 58, 74, 160),
+        width=4,
+    )
+    lash_up = _blur_rgba_premultiplied(lash_up, 1.1)
+
+    lash_lo = Image.new("RGBA", (sw, sh), (58, 16, 28, 0))
+    dll = ImageDraw.Draw(lash_lo)
+    dll.line(
+        [(scx - 128, scy + 56), (scx - 40, scy + 78), (scx + 68, scy + 78), (scx + 156, scy + 52)],
+        fill=(78, 26, 40, 200),
+        width=5,
+    )
+    for sx0, sy0, dx0, dy0 in [(34, 78, 10, 16), (82, 75, 14, 16), (124, 64, 16, 14)]:
+        dll.polygon(
+            [(scx + sx0, scy + sy0), (scx + sx0 + dx0, scy + sy0 + dy0), (scx + sx0 + 10, scy + sy0 - 2)],
+            fill=(56, 14, 26, 205),
+        )
+    lash_lo = _blur_rgba_premultiplied(lash_lo, 1.0)
+
+    lid_up_a = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(lid_up_a).polygon(
+        [
+            (24, 12),
+            (sw - 24, 12),
+            (sw - 24, scy - 12),
+            (scx + 202, scy - 8),
+            (scx + 134, scy - 52),
+            (scx + 34, scy - 72),
+            (scx - 68, scy - 68),
+            (scx - 152, scy - 36),
+            (scx - 196, scy + 20),
+            (24, scy + 18),
+        ],
+        fill=255,
+    )
+    lid_up_down = lid_up_a.filter(ImageFilter.GaussianBlur(radius=1.8)).resize((bw, bh), Image.Resampling.LANCZOS)
+    if not is_left:
+        lid_up_down = ImageOps.mirror(lid_up_down)
+    lid_up_cl = _sample_skin_patch(placed_head, h_ox, h_oy, ox, oy, lid_up_down)
+
+    lid_lo_a = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(lid_lo_a).polygon(
+        [
+            (24, sh - 12),
+            (sw - 24, sh - 12),
+            (sw - 24, scy + 48),
+            (scx + 158, scy + 54),
+            (scx + 68, scy + 78),
+            (scx - 44, scy + 78),
+            (scx - 140, scy + 56),
+            (24, scy + 52),
+        ],
+        fill=255,
+    )
+    lid_lo_down = lid_lo_a.filter(ImageFilter.GaussianBlur(radius=1.8)).resize((bw, bh), Image.Resampling.LANCZOS)
+    if not is_left:
+        lid_lo_down = ImageOps.mirror(lid_lo_down)
+    lid_lo_cl = _sample_skin_patch(placed_head, h_ox, h_oy, ox, oy, lid_lo_down)
 
     return {
-        "Body_Neck": neck,
-        "Body_Torso": torso,
-        "Body_Shoulder_L": build_shoulder(True),
-        "Body_Shoulder_R": build_shoulder(False),
-        "Body_UpperArm_L": _limb_tube((1815, 1150), (1955, 1660), 54, 46, skin_shade),
-        "Body_UpperArm_R": _limb_tube((1185, 1150), (1045, 1660), 54, 46, skin_shade),
-        "Body_Forearm_L": _limb_tube((1955, 1660), (2090, 2255), 44, 32, skin_base),
-        "Body_Forearm_R": _limb_tube((1045, 1660), (910, 2255), 44, 32, skin_base),
-        "Body_Hand_L": hand_l,
-        "Body_Hand_R": hand_r,
-        "Body_LowerBody": _local_poly_layer([(1285, 1740), (1715, 1740), (1755, 2110), (1500, 2170), (1245, 2110)], skin_shade, blur=2.5),
-        "Body_Leg_L": leg_l,
-        "Body_Leg_R": leg_r,
-        "Body_Foot_L": _limb_tube((1612, 3890), (1618, 4400), 28, 38, skin_shade),
-        "Body_Foot_R": _limb_tube((1332, 3890), (1325, 4400), 28, 38, skin_shade),
+        f"{prefix}_Sclera": fin(Image.fromarray(sc_arr, "RGBA")),
+        f"{prefix}_Iris": fin(Image.fromarray(ir_arr, "RGBA")),
+        f"{prefix}_Pupil": fin(Image.fromarray(pu_arr, "RGBA")),
+        f"{prefix}_Highlight_Main": fin(hl1, mirror_for_right=False),
+        f"{prefix}_Highlight_Secondary": fin(hl2, mirror_for_right=False),
+        f"{prefix}_Lid_Upper": lid_up_cl,
+        f"{prefix}_Lid_Lower": lid_lo_cl,
+        f"{prefix}_Lashes_Upper": fin(lash_up),
+        f"{prefix}_Lashes_Lower": fin(lash_lo),
     }
 
 
-def _build_hair_groups(master_arr: np.ndarray) -> tuple[dict[str, CroppedLayer], dict[str, CroppedLayer]]:
-    excl = [
-        [(255, 694), (342, 696), (344, 792), (254, 792)],
-        [(702, 696), (790, 696), (790, 792), (702, 792)],
-        [(398, 665), (658, 665), (645, 1530), (405, 1530)],
+def _build_brows_rig() -> dict[str, CroppedLayer]:
+    ss = 3
+    bw, bh = 210, 64
+    sw, sh = bw * ss, bh * ss
+    mx, my = sw // 2, sh // 2
+    im = Image.new("RGBA", (sw, sh), (34, 14, 22, 0))
+    ImageDraw.Draw(im).polygon(
+        [
+            (mx - 224, my + 14),
+            (mx - 88, my - 20),
+            (mx + 68, my - 24),
+            (mx + 220, my + 6),
+            (mx + 68, my - 10),
+            (mx - 88, my - 5),
+        ],
+        fill=(38, 16, 26, 225),
+    )
+    brow_l = _blur_rgba_premultiplied(im, 1.2).resize((bw, bh), Image.Resampling.LANCZOS)
+    brow_r = ImageOps.mirror(brow_l)
+    return {
+        "Brow_L": _tighten(brow_l, hcx(538) - bw // 2, hcy(426) - bh // 2),
+        "Brow_R": _tighten(brow_r, hcx(309) - bw // 2, hcy(426) - bh // 2),
+    }
+
+
+def _build_mouth_rig(
+    cx: int,
+    cy: int,
+    placed_head: np.ndarray,
+    h_ox: int,
+    h_oy: int,
+) -> dict[str, CroppedLayer]:
+    ss = 3
+    bw, bh = 180, 128
+    sw, sh = bw * ss, bh * ss
+    mx, my = sw // 2, sh // 2
+    ox, oy = cx - bw // 2, cy - bh // 2
+
+    def fin(im_ss: Image.Image) -> CroppedLayer:
+        return _tighten(im_ss.resize((bw, bh), Image.Resampling.LANCZOS), ox, oy)
+
+    cav = Image.new("RGBA", (sw, sh), (92, 18, 38, 0))
+    ImageDraw.Draw(cav).rounded_rectangle((mx - 88, my - 52, mx + 88, my + 68), radius=42, fill=(96, 18, 38, 255))
+    cav = _blur_rgba_premultiplied(cav, 1.4)
+
+    teeth = Image.new("RGBA", (sw, sh), (253, 249, 250, 0))
+    ImageDraw.Draw(teeth).rounded_rectangle((mx - 66, my - 46, mx + 66, my - 16), radius=12, fill=(253, 249, 250, 255))
+    teeth = _blur_rgba_premultiplied(teeth, 1.0)
+
+    tongue = Image.new("RGBA", (sw, sh), (226, 94, 118, 0))
+    ImageDraw.Draw(tongue).ellipse((mx - 68, my - 4, mx + 68, my + 66), fill=(226, 94, 118, 255))
+    tongue = _blur_rgba_premultiplied(tongue, 1.2)
+
+    ll_a = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(ll_a).polygon(
+        [(20, my - 3), (mx - 88, my - 6), (mx, my + 5), (mx + 88, my - 6), (sw - 20, my - 3), (sw - 20, sh - 16), (20, sh - 16)],
+        fill=255,
+    )
+    ll_down = ll_a.filter(ImageFilter.GaussianBlur(radius=1.4)).resize((bw, bh), Image.Resampling.LANCZOS)
+    ll_gloss = Image.new("RGBA", (sw, sh), (246, 156, 170, 0))
+    dg = ImageDraw.Draw(ll_gloss)
+    dg.ellipse((mx - 54, my + 4, mx + 54, my + 30), fill=(244, 152, 168, 125))
+    dg.ellipse((mx - 18, my + 10, mx + 18, my + 20), fill=(255, 248, 250, 180))
+    ll_gloss_down = _blur_rgba_premultiplied(ll_gloss, 1.5).resize((bw, bh), Image.Resampling.LANCZOS)
+    llip = _sample_skin_patch(placed_head, h_ox, h_oy, ox, oy, ll_down, extra_rgba=ll_gloss_down)
+
+    ul_a = Image.new("L", (sw, sh), 0)
+    ImageDraw.Draw(ul_a).polygon(
+        [(20, 16), (sw - 20, 16), (sw - 20, my + 3), (mx + 90, my - 6), (mx, my + 6), (mx - 90, my - 6), (20, my + 3)],
+        fill=255,
+    )
+    ul_down = ul_a.filter(ImageFilter.GaussianBlur(radius=1.4)).resize((bw, bh), Image.Resampling.LANCZOS)
+    ul_line = Image.new("RGBA", (sw, sh), (120, 36, 56, 0))
+    ImageDraw.Draw(ul_line).line(
+        [(mx - 90, my - 8), (mx - 44, my + 2), (mx, my + 5), (mx + 44, my + 2), (mx + 90, my - 8)],
+        fill=(120, 36, 56, 232),
+        width=6,
+    )
+    ul_line_down = _blur_rgba_premultiplied(ul_line, 1.0).resize((bw, bh), Image.Resampling.LANCZOS)
+    ulip = _sample_skin_patch(placed_head, h_ox, h_oy, ox, oy, ul_down, extra_rgba=ul_line_down)
+
+    cl = Image.new("RGBA", (sw, sh), (114, 32, 52, 0))
+    ImageDraw.Draw(cl).polygon([(mx + 82, my - 6), (mx + 104, my - 17), (mx + 94, my - 2)], fill=(114, 32, 52, 215))
+    cr = ImageOps.mirror(cl)
+
+    return {
+        "Mouth_Cavity": fin(cav),
+        "Mouth_Teeth": fin(teeth),
+        "Mouth_Tongue": fin(tongue),
+        "Mouth_LowerLip": llip,
+        "Mouth_UpperLip": ulip,
+        "Mouth_Corner_L": fin(_blur_rgba_premultiplied(cl, 0.9)),
+        "Mouth_Corner_R": fin(_blur_rgba_premultiplied(cr, 0.9)),
+    }
+
+
+def _build_hair_groups(
+    fb_placed: np.ndarray,
+    fb_ox: int,
+    fb_oy: int,
+    hfr_placed: np.ndarray,
+    hfr_ox: int,
+    hfr_oy: int,
+    hc_placed: np.ndarray,
+    placed_bust_4k: np.ndarray,
+) -> tuple[dict[str, CroppedLayer], dict[str, CroppedLayer]]:
+    excl_back = [
+        [(fbx(304), fby(492)), (fbx(374), fby(492)), (fbx(376), fby(578)), (fbx(304), fby(578))],
+        [(fbx(618), fby(492)), (fbx(688), fby(492)), (fbx(690), fby(578)), (fbx(618), fby(578))],
+        [(fbx(404), fby(496)), (fbx(588), fby(496)), (fbx(580), fby(1060)), (fbx(412), fby(1060))],
     ]
-    # BackHair_Main hidden fill contoured strictly inside actual upper hair width (x=1260..1740 at head, widening behind jacket)
-    bx0, by0, bx1, by1 = 920, 315, 2080, 2380
-    under = Image.new("RGBA", (bx1 - bx0, by1 - by0), (24, 10, 18, 0))
+
+    bx0, by0, bx1, by1 = 920, 248, 2080, 2820
+    under = Image.new("RGBA", (bx1 - bx0, by1 - by0), (22, 10, 18, 0))
     du = ImageDraw.Draw(under)
     du.polygon(
         [
             (px - bx0, py - by0)
             for px, py in [
-                (1500, 330), (1645, 390), (1735, 650), (1835, 1080),
-                (1980, 1550), (1960, 2120), (1820, 2340), (1500, 2360),
-                (1180, 2340), (1040, 2120), (1020, 1550), (1165, 1080),
-                (1265, 650), (1355, 390),
+                (1500, 255),
+                (1695, 315),
+                (1775, 595),
+                (1835, 1120),
+                (1955, 1680),
+                (1905, 2340),
+                (1745, 2690),
+                (1500, 2760),
+                (1255, 2690),
+                (1095, 2340),
+                (1045, 1680),
+                (1165, 1120),
+                (1225, 595),
+                (1305, 315),
             ]
         ],
         fill=(24, 10, 18, 255),
     )
-    for x_off in (-280, -170, -80, 80, 170, 280):
+    for x_off in (-240, -150, -65, 65, 150, 240):
         du.line(
             [
                 (1500 + x_off // 2 - bx0, 460 - by0),
-                (1500 + x_off - bx0, 1500 - by0),
-                (1500 + x_off - bx0, 2280 - by0),
+                (1500 + x_off - bx0, 1650 - by0),
+                (1500 + int(x_off * 0.85) - bx0, 2640 - by0),
             ],
-            fill=(74, 14, 34, 175),
+            fill=(82, 16, 40, 165),
             width=22,
         )
-    under_c = _tighten(_blur_rgba_premultiplied(under, 3.0), bx0, by0)
-    canopy_c = _cut_poly(master_arr, [(180, 5), (860, 5), (860, 560), (180, 560)], feather=10.0, exclude_polys_src=excl)
+    under_c = _tighten(_blur_rgba_premultiplied(under, 4.0), bx0, by0)
+
+    def strip_skin_and_smooth_back_hair(cl: CroppedLayer) -> CroppedLayer:
+        arr = np.asarray(cl.image).copy()
+        rf = arr[:, :, :3].astype(np.float32)
+        yy_l = np.arange(arr.shape[0])[:, None] + cl.top
+        # Only strip skin below y_master=1360 (midriff/hands/thighs)! Above y=1360, 01_Back_Hair sits behind 02_Body/03_Head_Base!
+        is_skin = (yy_l > 1360) & (rf[:, :, 0] > 160) & (rf[:, :, 1] > 105) & ((rf[:, :, 0] - rf[:, :, 1]) < 95)
+        # Above y=1360, inpaint any pale neck/shoulder skin in fullbody_front into dark velvet back hair so zero gaps ever show!
+        upper_skin = (yy_l <= 1360) & (rf[:, :, 0] > 150) & (rf[:, :, 1] > 95) & ((rf[:, :, 0] - rf[:, :, 1]) < 95) & (arr[:, :, 3] > 25)
+        if np.any(upper_skin):
+            arr[upper_skin, :3] = (24, 10, 18)
+        drop = ndimage.binary_dilation(is_skin, iterations=3)
+        keep = ndimage.gaussian_filter((~drop).astype(np.float32), sigma=1.4)
+        arr[:, :, 3] = np.round(arr[:, :, 3].astype(np.float32) * keep).astype(np.uint8)
+        cleaned = decontaminate_dark_hair_layer(_tighten(Image.fromarray(arr, "RGBA"), cl.left, cl.top))
+        return CroppedLayer(cleaned.left, cleaned.top, _blur_rgba_premultiplied(cleaned.image, 0.85))
+
+    # Exclude ONLY fullbody_front's small inner face/neck oval (x=442..550, y=85..185); skin stripping handles shoulders cleanly!
+    excl_canopy = excl_back + [
+        [(fbx(442), fby(85)), (fbx(550), fby(85)), (fbx(542), fby(190)), (fbx(450), fby(190))],
+    ]
+    canopy_c = strip_skin_and_smooth_back_hair(
+        cut_poly_from_placed(
+            fb_placed,
+            fb_ox,
+            fb_oy,
+            [(fbx(275), fby(12)), (fbx(715), fby(12)), (fbx(715), fby(420)), (fbx(275), fby(420))],
+            feather=6.0,
+            exclude_polys_master=excl_canopy,
+        )
+    )
     bh_main = _merge_cropped(under_c, canopy_c)
 
-    bh_ltips = _cut_poly(master_arr, [(522, 485), (900, 485), (900, 920), (522, 920)], feather=10.0, exclude_polys_src=excl)
-    bh_rtips = _cut_poly(master_arr, [(140, 485), (530, 485), (530, 920), (140, 920)], feather=10.0, exclude_polys_src=excl)
+    bh_ltips = strip_skin_and_smooth_back_hair(
+        cut_poly_from_placed(
+            fb_placed,
+            fb_ox,
+            fb_oy,
+            [(fbx(496), fby(365)), (fbx(720), fby(365)), (fbx(720), fby(650)), (fbx(496), fby(650))],
+            feather=6.0,
+            exclude_polys_master=excl_back,
+        )
+    )
+    bh_rtips = strip_skin_and_smooth_back_hair(
+        cut_poly_from_placed(
+            fb_placed,
+            fb_ox,
+            fb_oy,
+            [(fbx(270), fby(365)), (fbx(496), fby(365)), (fbx(496), fby(650)), (fbx(270), fby(650))],
+            feather=6.0,
+            exclude_polys_master=excl_back,
+        )
+    )
 
-    sh_im = Image.new("RGBA", (540, 480), (12, 3, 8, 0))
-    ImageDraw.Draw(sh_im).ellipse((50, 50, 490, 430), fill=(12, 3, 8, 175))
-    bh_shadow = _tighten(_blur_rgba_premultiplied(sh_im, 20.0), 1230, 700)
+    sh_im = Image.new("RGBA", (540, 520), (12, 3, 8, 0))
+    ImageDraw.Draw(sh_im).ellipse((45, 45, 495, 475), fill=(12, 3, 8, 175))
+    bh_shadow = _tighten(_blur_rgba_premultiplied(sh_im, 22.0), 1230, 720)
 
     back_hair = {
         "BackHair_Main": bh_main,
@@ -986,247 +1370,376 @@ def _build_hair_groups(master_arr: np.ndarray) -> tuple[dict[str, CroppedLayer],
         "BackHair_Shadow": bh_shadow,
     }
 
-    # Exclude eye/face core oval from side locks so original eye corners never leak into FaceLock_*!
-    eye_face_excl = [[(474, 108), (578, 108), (574, 196), (478, 196)]]
-
-    def strip_skin_from_hair(cl: CroppedLayer, also_burgundy: bool = False) -> CroppedLayer:
-        arr = np.asarray(cl.image).copy()
-        rf = arr[:, :, :3].astype(np.float32)
-        lum = rf.mean(axis=2)
-        drop = (rf[:, :, 0] > 175) & (rf[:, :, 1] > 118) & ((rf[:, :, 0] - rf[:, :, 1]) < 102)
-        if also_burgundy:
-            drop = drop | ((rf[:, :, 0] > 90) & (rf[:, :, 1] < 38) & (rf[:, :, 2] < 68) & (lum > 44))
-        keep = ndimage.gaussian_filter(np.where(drop, 0.0, 1.0).astype(np.float32), sigma=1.0)
-        arr[:, :, 3] = np.round(arr[:, :, 3].astype(np.float32) * keep).astype(np.uint8)
-        return _tighten(Image.fromarray(arr, "RGBA"), cl.left, cl.top)
-
-    bang_defs = {
-        "Bangs_Right_02": [(456, 22), (484, 18), (484, 130), (464, 132)],
-        "Bangs_Right_01": [(480, 14), (503, 12), (502, 131), (481, 131)],
-        "Bangs_Center_01": [(500, 8), (527, 8), (526, 132), (500, 132)],
-        "Bangs_Center_02": [(523, 8), (545, 12), (543, 130), (523, 132)],
-        "Bangs_Left_01": [(541, 12), (563, 18), (562, 126), (541, 129)],
-        "Bangs_Left_02": [(559, 18), (586, 26), (584, 127), (559, 126)],
+    bang_polys_hc = {
+        "Bangs_Right_02": [(215, 78), (305, 62), (308, 492), (235, 492)],
+        "Bangs_Right_01": [(295, 60), (372, 54), (374, 488), (298, 488)],
+        "Bangs_Center_01": [(365, 52), (428, 52), (428, 488), (366, 488)],
+        "Bangs_Center_02": [(420, 52), (484, 54), (482, 488), (420, 488)],
+        "Bangs_Left_01": [(475, 54), (552, 62), (548, 488), (474, 488)],
+        "Bangs_Left_02": [(542, 62), (632, 78), (612, 492), (538, 492)],
     }
-    front_hair: dict[str, CroppedLayer] = {
-        lid: strip_skin_from_hair(_cut_poly(master_arr, poly, feather=2.0))
-        for lid, poly in bang_defs.items()
-    }
-    lock_defs = {
-        "FaceLock_Left_Upper": [(568, 65), (608, 75), (618, 238), (564, 238)],
-        "FaceLock_Left_Lower": [(574, 218), (648, 218), (664, 345), (585, 345)],
-        "FaceLock_Right_Upper": [(440, 65), (476, 75), (484, 238), (434, 238)],
-        "FaceLock_Right_Lower": [(418, 218), (486, 218), (472, 345), (398, 345)],
-        "HairStray_Left": [(598, 55), (662, 95), (712, 295), (646, 295)],
-        "HairStray_Right": [(392, 55), (446, 75), (420, 295), (345, 295)],
-    }
-    for lid, poly in lock_defs.items():
-        front_hair[lid] = strip_skin_from_hair(
-            _cut_poly(master_arr, poly, feather=2.8, exclude_polys_src=eye_face_excl),
-            also_burgundy=True,
+    front_hair: dict[str, CroppedLayer] = {}
+    for lid, pts in bang_polys_hc.items():
+        front_hair[lid] = decontaminate_dark_hair_layer(
+            cut_poly_from_placed(
+                hfr_placed,
+                hfr_ox,
+                hfr_oy,
+                [(hcx(x), hcy(y)) for x, y in pts],
+                feather=2.4,
+            )
         )
+
+    # Extract unbroken silky front face-framing locks along their exact narrow curved paths from head_closeup!
+    hc_rf = hc_placed[:, :, :3].astype(np.float32)
+    hc_dark_lock = (hc_rf[:, :, 0] < 98) & (hc_rf[:, :, 1] < 64) & (hc_placed[:, :, 3] > 80)
+    lh_p, lw_p = hc_placed.shape[:2]
+    ribbon_mask = Image.new("L", (lw_p, lh_p), 0)
+    drb = ImageDraw.Draw(ribbon_mask)
+    for ribbon in [
+        # Right front lock narrow curve (passes outside jaw/neck, across collarbone onto burgundy top)
+        [
+            (int(202 * HC_SCALE), int(150 * HC_SCALE)),
+            (int(262 * HC_SCALE), int(150 * HC_SCALE)),
+            (int(286 * HC_SCALE), int(530 * HC_SCALE)),
+            (int(282 * HC_SCALE), int(760 * HC_SCALE)),
+            (int(298 * HC_SCALE), int(960 * HC_SCALE)),
+            (int(292 * HC_SCALE), int(1245 * HC_SCALE)),
+            (int(175 * HC_SCALE), int(1245 * HC_SCALE)),
+            (int(196 * HC_SCALE), int(960 * HC_SCALE)),
+            (int(214 * HC_SCALE), int(760 * HC_SCALE)),
+            (int(208 * HC_SCALE), int(530 * HC_SCALE)),
+        ],
+        # Left front lock narrow curve
+        [
+            (int(584 * HC_SCALE), int(150 * HC_SCALE)),
+            (int(644 * HC_SCALE), int(150 * HC_SCALE)),
+            (int(638 * HC_SCALE), int(530 * HC_SCALE)),
+            (int(632 * HC_SCALE), int(760 * HC_SCALE)),
+            (int(650 * HC_SCALE), int(960 * HC_SCALE)),
+            (int(672 * HC_SCALE), int(1245 * HC_SCALE)),
+            (int(555 * HC_SCALE), int(1245 * HC_SCALE)),
+            (int(548 * HC_SCALE), int(960 * HC_SCALE)),
+            (int(564 * HC_SCALE), int(760 * HC_SCALE)),
+            (int(560 * HC_SCALE), int(530 * HC_SCALE)),
+        ],
+    ]:
+        drb.polygon(ribbon, fill=255)
+    in_ribbon = (np.asarray(ribbon_mask, dtype=np.float32) / 255.0) > 0.25
+    lock_alpha = ndimage.gaussian_filter((hc_dark_lock & in_ribbon).astype(np.float32), sigma=0.9)
+
+    pure_locks_placed = hc_placed.copy()
+    pure_locks_placed[:, :, 3] = np.round(pure_locks_placed[:, :, 3].astype(np.float32) * lock_alpha).astype(np.uint8)
+
+    lock_polys_hc = {
+        "FaceLock_Right_Upper": [(192, 150), (272, 150), (308, 685), (195, 685)],
+        "FaceLock_Right_Lower": [(160, 655), (326, 655), (305, 1245), (160, 1245)],
+        "FaceLock_Left_Upper": [(571, 150), (651, 150), (648, 685), (535, 685)],
+        "FaceLock_Left_Lower": [(517, 655), (683, 655), (683, 1245), (538, 1245)],
+        "HairStray_Right": [(178, 135), (222, 120), (218, 485), (174, 485)],
+        "HairStray_Left": [(625, 120), (669, 135), (673, 485), (629, 485)],
+    }
+    for lid, pts in lock_polys_hc.items():
+        src_arr = hfr_placed if "HairStray" in lid else pure_locks_placed
+        cl = decontaminate_dark_hair_layer(
+            cut_poly_from_placed(
+                src_arr,
+                hfr_ox,
+                hfr_oy,
+                [(hcx(x), hcy(y)) for x, y in pts],
+                feather=2.4,
+            )
+        )
+        if "Lower" in lid:
+            la = np.asarray(cl.image).copy()
+            lh = la.shape[0]
+            if lh > 48:
+                taper = np.clip((lh - 1 - np.arange(lh, dtype=np.float32)) / 42.0, 0.0, 1.0)[:, None]
+                la[:, :, 3] = np.round(la[:, :, 3].astype(np.float32) * taper).astype(np.uint8)
+                cl = _tighten(Image.fromarray(la, "RGBA"), cl.left, cl.top)
+        front_hair[lid] = cl
 
     return back_hair, front_hair
 
 
-def _build_outfit_and_lower(master_arr: np.ndarray) -> tuple[dict[str, CroppedLayer], dict[str, CroppedLayer]]:
-    # Jacket_Back ONLY behind left & right shoulder/sleeve openings (NEVER across central midriff/skirt!)
-    jb_l = _local_poly_layer([(1720, 1140), (1985, 1170), (2045, 2060), (1780, 2040)], (18, 14, 20, 255), blur=3.0)
-    jb_r = _local_poly_layer([(1015, 1170), (1280, 1140), (1220, 2040), (955, 2060)], (18, 14, 20, 255), blur=3.0)
+def _build_outfit_and_lower(
+    fb_placed: np.ndarray,
+    fb_ox: int,
+    fb_oy: int,
+    hc_placed: np.ndarray,
+    hc_ox: int,
+    hc_oy: int,
+) -> tuple[dict[str, CroppedLayer], dict[str, CroppedLayer]]:
+    jb_l = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(578), fby(282)), (fbx(622), fby(268)), (fbx(642), fby(455)), (fbx(585), fby(455))],
+        feather=3.0,
+    )
+    jb_r = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(370), fby(268)), (fbx(414), fby(282)), (fbx(407), fby(455)), (fbx(350), fby(455))],
+        feather=3.0,
+    )
     jacket_back = _merge_cropped(jb_l, jb_r)
 
-    top_under = _local_poly_layer(
-        [(1125, 1088), (1875, 1088), (1860, 1235), (1705, 1365), (1665, 1482), (1335, 1482), (1295, 1365), (1140, 1235)],
-        (92, 6, 32, 255),
-        blur=2.5,
-    )
-    top_cut = _cut_poly(
-        master_arr,
-        [(386, 276), (664, 276), (662, 332), (606, 378), (588, 438), (462, 438), (444, 378), (388, 332)],
-        feather=2.5,
+    top_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [
+            (fbx(364), fby(225)),
+            (fbx(418), fby(233)),
+            (fbx(574), fby(233)),
+            (fbx(628), fby(225)),
+            (fbx(622), fby(265)),
+            (fbx(582), fby(305)),
+            (fbx(566), fby(344)),
+            (fbx(426), fby(344)),
+            (fbx(410), fby(305)),
+            (fbx(370), fby(265)),
+        ],
+        feather=2.2,
     )
     ta = np.asarray(top_cut.image).copy()
-    dlk = ndimage.binary_dilation((ta[:, :, 0] < 54) & (ta[:, :, 1] < 28) & (ta[:, :, 3] > 20), iterations=3)
-    ta = _inpaint_rgba_mask(ta, dlk, sigma=10.0)
-    top_burgundy = _merge_cropped(top_under, CroppedLayer(top_cut.left, top_cut.top, Image.fromarray(ta, "RGBA")))
+    rf = ta[:, :, :3].astype(np.float32)
+    skin_above = (rf[:, :, 0] > 185) & (rf[:, :, 1] > 130) & ((rf[:, :, 0] - rf[:, :, 1]) < 85)
+    ta[skin_above, 3] = 0
+    dark_locks = ndimage.binary_dilation((rf[:, :, 0] < 102) & ((rf[:, :, 0] - rf[:, :, 1]) < 44) & (ta[:, :, 3] > 25), iterations=3)
+    ta = _inpaint_rgba_mask(ta, dark_locks, sigma=9.0)
+    top_burgundy = _tighten(Image.fromarray(ta, "RGBA"), top_cut.left, top_cut.top)
 
-    cb_im = Image.new("RGBA", (220, 100), (20, 16, 22, 0))
-    dcb = ImageDraw.Draw(cb_im)
-    dcb.polygon([(34, 14), (186, 14), (190, 66), (110, 76), (30, 66)], fill=(20, 16, 22, 255))
-    dcb.line([(40, 28), (110, 36), (180, 28)], fill=(68, 58, 72, 180), width=4)
-    choker_band = _tighten(_blur_rgba_premultiplied(cb_im, 0.9), 1390, 830)
+    # Clean 4K Choker Band & Silver O-Ring from head_closeup.png (clipped strictly inside neck x=328..518!)
+    choker_band_cut = cut_poly_from_placed(
+        hc_placed,
+        hc_ox,
+        hc_oy,
+        [(hcx(330), hcy(772)), (hcx(517), hcy(772)), (hcx(516), hcy(848)), (hcx(331), hcy(848))],
+        feather=1.2,
+    )
+    cba = np.asarray(choker_band_cut.image).copy()
+    cb_rf = cba[:, :, :3].astype(np.float32)
+    cb_skin = (cb_rf[:, :, 0] > 168) & (cb_rf[:, :, 1] > 110) & ((cb_rf[:, :, 0] - cb_rf[:, :, 2]) > 8)
+    cba[cb_skin, 3] = 0
+    choker_band = _tighten(Image.fromarray(cba, "RGBA"), choker_band_cut.left, choker_band_cut.top)
 
-    cr_im = Image.new("RGBA", (100, 110), (210, 212, 222, 0))
-    dcr = ImageDraw.Draw(cr_im)
-    dcr.rounded_rectangle((45, 12, 55, 36), radius=4, fill=(196, 198, 208, 255))
-    dcr.ellipse((20, 28, 80, 88), outline=(212, 214, 224, 255), width=8)
-    dcr.arc((22, 30, 78, 86), start=200, end=330, fill=(255, 255, 255, 235), width=3)
-    choker_ring = _tighten(_blur_rgba_premultiplied(cr_im, 0.7), 1450, 870)
+    choker_ring_cut = cut_poly_from_placed(
+        hc_placed,
+        hc_ox,
+        hc_oy,
+        [(hcx(384), hcy(792)), (hcx(463), hcy(792)), (hcx(463), hcy(920)), (hcx(384), hcy(920))],
+        feather=1.2,
+    )
+    cra = np.asarray(choker_ring_cut.image).copy()
+    cr_rf = cra[:, :, :3].astype(np.float32)
+    cr_skin = (cr_rf[:, :, 0] > 168) & (cr_rf[:, :, 1] > 110) & ((cr_rf[:, :, 0] - cr_rf[:, :, 2]) > 8)
+    cra[cr_skin, 3] = 0
+    choker_ring = _tighten(Image.fromarray(cra, "RGBA"), choker_ring_cut.left, choker_ring_cut.top)
 
-    def jacket_part(pts: list[tuple[float, float]]) -> CroppedLayer:
-        cl = _cut_poly(master_arr, pts, feather=2.5)
+    def jacket_part(pts_src: list[tuple[float, float]]) -> CroppedLayer:
+        cl = cut_poly_from_placed(fb_placed, fb_ox, fb_oy, [(fbx(x), fby(y)) for x, y in pts_src], feather=2.2)
         ja = np.asarray(cl.image).copy()
-        spx = ndimage.binary_dilation((ja[:, :, 0] > 195) & (ja[:, :, 1] > 140) & (ja[:, :, 3] > 15), iterations=2)
-        ja[spx, 3] = 0
-        return _tighten(Image.fromarray(ja, "RGBA"), cl.left, cl.top)
+        jrf = ja[:, :, :3].astype(np.float32)
+        drop = (
+            ((jrf[:, :, 0] > 188) & (jrf[:, :, 1] > 132) & ((jrf[:, :, 0] - jrf[:, :, 2]) > 8))
+            | ((jrf[:, :, 0] > 92) & ((jrf[:, :, 0] - jrf[:, :, 1]) > 52))
+        )
+        keep = ndimage.gaussian_filter((~drop).astype(np.float32), sigma=0.8)
+        ja[:, :, 3] = np.round(ja[:, :, 3].astype(np.float32) * keep).astype(np.uint8)
+        return decontaminate_dark_hair_layer(_tighten(Image.fromarray(ja, "RGBA"), cl.left, cl.top))
 
-    seams_im = Image.new("RGBA", (1200, 900), (214, 218, 228, 0))
+    jhw_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(330), fby(235)), (fbx(662), fby(235)), (fbx(668), fby(420)), (fbx(324), fby(420))],
+        feather=1.2,
+    )
+    hwa = np.asarray(jhw_cut.image).copy()
+    hrf = hwa[:, :, :3].astype(np.float32)
+    is_silver = (hrf.mean(axis=2) > 135) & ((hrf.max(axis=2) - hrf.min(axis=2)) <= 22) & (hwa[:, :, 3] > 80)
+    hwa[:, :, 3] = np.where(is_silver, hwa[:, :, 3], 0)
+    hardware = _tighten(Image.fromarray(hwa, "RGBA"), jhw_cut.left, jhw_cut.top)
+
+    seams_im = Image.new("RGBA", (1400, 900), (210, 214, 224, 0))
     dsm = ImageDraw.Draw(seams_im)
-    sox, soy = 900, 1100
+    sox, soy = 800, 1180
     for zip_pts in [
-        [(sx(342) - sox, sy(375) - soy), (sx(418) - sox, sy(392) - soy), (sx(446) - sox, sy(438) - soy), (sx(382) - sox, sy(615) - soy)],
-        [(sx(706) - sox, sy(392) - soy), (sx(636) - sox, sy(404) - soy), (sx(604) - sox, sy(452) - soy), (sx(668) - sox, sy(625) - soy)],
+        [(fbx(374) - sox, fby(292) - soy), (fbx(426) - sox, fby(314) - soy), (fbx(432) - sox, fby(368) - soy)],
+        [(fbx(618) - sox, fby(292) - soy), (fbx(566) - sox, fby(314) - soy), (fbx(560) - sox, fby(368) - soy)],
     ]:
-        dsm.line(zip_pts, fill=(214, 218, 228, 215), width=5)
+        dsm.line(zip_pts, fill=(208, 212, 222, 185), width=4)
     seams = _tighten(_blur_rgba_premultiplied(seams_im, 0.8), sox, soy)
-
-    hw_im = Image.new("RGBA", (1200, 400), (215, 218, 228, 0))
-    dhw = ImageDraw.Draw(hw_im)
-    hox, hoy = 900, 1150
-    for hx, hy, hr in [(352, 355, 14), (345, 402, 8), (688, 368, 14), (696, 412, 8)]:
-        cx_h, cy_h = sx(hx) - hox, sy(hy) - hoy
-        dhw.ellipse((cx_h - hr, cy_h - hr, cx_h + hr, cy_h + hr), fill=(215, 218, 228, 255), outline=(55, 55, 65, 255), width=3)
-        dhw.ellipse((cx_h - hr // 2, cy_h - hr // 2, cx_h + 2, cy_h + 2), fill=(255, 255, 255, 230))
-    hardware = _tighten(_blur_rgba_premultiplied(hw_im, 0.6), hox, hoy)
 
     outfit = {
         "Top_Burgundy": top_burgundy,
         "Jacket_Back": jacket_back,
-        "Jacket_Panel_L": jacket_part([(582, 365), (695, 385), (726, 655), (655, 655), (582, 495)]),
-        "Jacket_Panel_R": jacket_part([(355, 375), (468, 365), (468, 495), (388, 655), (322, 655)]),
-        "Jacket_Sleeve_L": jacket_part([(655, 315), (722, 330), (778, 695), (702, 720), (668, 520)]),
-        "Jacket_Sleeve_R": jacket_part([(332, 325), (398, 315), (382, 520), (344, 712), (266, 692)]),
-        "Jacket_Lapel_L": jacket_part([(585, 305), (712, 315), (726, 435), (582, 475)]),
-        "Jacket_Lapel_R": jacket_part([(332, 300), (462, 305), (468, 470), (326, 425)]),
+        "Jacket_Lapel_L": jacket_part([(618, 246), (652, 246), (655, 345), (562, 355), (566, 298)]),
+        "Jacket_Lapel_R": jacket_part([(340, 246), (374, 246), (426, 298), (430, 355), (337, 345)]),
+        "Jacket_Panel_L": jacket_part([(558, 315), (636, 325), (652, 488), (582, 488), (558, 385)]),
+        "Jacket_Panel_R": jacket_part([(356, 325), (434, 315), (434, 385), (410, 488), (340, 488)]),
+        "Jacket_Sleeve_L": jacket_part([(595, 252), (664, 268), (692, 505), (622, 515), (595, 380)]),
+        "Jacket_Sleeve_R": jacket_part([(328, 268), (397, 252), (397, 380), (370, 515), (300, 505)]),
         "Jacket_Seams": seams,
         "Jacket_Hardware": hardware,
         "Choker_Band": choker_band,
         "Choker_Ring": choker_ring,
     }
 
-    skirt_back = _local_poly_layer([(1110, 1840), (1890, 1840), (1940, 2225), (1500, 2245), (1060, 2225)], (16, 12, 18, 255), blur=2.5)
+    skirt_back_im = Image.new("RGBA", (960, 320), (18, 14, 20, 0))
+    ImageDraw.Draw(skirt_back_im).polygon([(70, 20), (890, 20), (920, 285), (480, 305), (40, 285)], fill=(18, 14, 20, 255))
+    skirt_back = _tighten(_blur_rgba_premultiplied(skirt_back_im, 2.5), 1020, fby(420))
 
-    # Stocking underlays ONLY inside the upper skirt overlap zone (y=1980..2230) + real clean stocking cuts below!
-    stock_l = _merge_cropped(
-        _local_poly_layer([(1510, 1980), (1835, 1980), (1815, 2220), (1515, 2220)], (54, 38, 46, 255), blur=2.5),
-        _cut_poly(master_arr, [(526, 655), (664, 655), (632, 880), (618, 1282), (528, 1282), (522, 960)], feather=1.8),
+    skirt_front = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(412), fby(374)), (fbx(580), fby(374)), (fbx(622), fby(498)), (fbx(496), fby(508)), (fbx(370), fby(498))],
+        feather=1.8,
     )
-    stock_r = _merge_cropped(
-        _local_poly_layer([(1165, 1980), (1490, 1980), (1485, 2220), (1185, 2220)], (54, 38, 46, 255), blur=2.5),
-        _cut_poly(master_arr, [(392, 648), (528, 655), (532, 955), (508, 1280), (425, 1280), (428, 880)], feather=1.8),
+    belt = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(412), fby(376)), (fbx(580), fby(376)), (fbx(588), fby(418)), (fbx(404), fby(418))],
+        feather=1.6,
     )
 
-    # Lower_Straps curved & clipped cleanly to stock_r's thigh silhouette!
-    stox, stoy, stw, sth = 1140, 2170, 380, 310
-    st_im = Image.new("RGBA", (stw, sth), (20, 15, 22, 0))
-    dst = ImageDraw.Draw(st_im)
-    dst.polygon([(12, 138), (180, 156), (355, 152), (355, 182), (180, 186), (16, 168)], fill=(20, 15, 22, 255))
-    dst.line([(18, 148), (180, 165), (350, 161)], fill=(82, 68, 88, 190), width=4)
-    dst.polygon([(24, 228), (180, 246), (350, 242), (350, 270), (180, 274), (28, 256)], fill=(20, 15, 22, 255))
-    dst.line([(30, 238), (180, 255), (345, 251)], fill=(82, 68, 88, 190), width=4)
-    dst.polygon([(176, 16), (204, 16), (200, 272), (172, 272)], fill=(22, 16, 24, 255))
-    dst.ellipse((166, 148, 210, 192), outline=(212, 216, 226, 255), width=6)
-    dst.rounded_rectangle((172, 228, 204, 274), radius=5, outline=(206, 210, 220, 255), width=5)
-    st_im = _blur_rgba_premultiplied(st_im, 0.8)
-    # Clip horizontal strap ends strictly to Lower_Stocking_R alpha!
-    st_arr = np.asarray(st_im).copy()
-    sr_arr = np.asarray(stock_r.image)
-    for y in range(sth):
-        gy = stoy + y - stock_r.top
-        for x in range(stw):
-            gx = stox + x - stock_r.left
-            if 0 <= gy < sr_arr.shape[0] and 0 <= gx < sr_arr.shape[1]:
-                st_arr[y, x, 3] = min(st_arr[y, x, 3], sr_arr[gy, gx, 3])
-            else:
-                st_arr[y, x, 3] = 0
-    straps = _tighten(Image.fromarray(st_arr, "RGBA"), stox, stoy)
-
-    skirt_cl = _cut_poly(master_arr, [(422, 486), (628, 486), (702, 672), (530, 688), (350, 668)], feather=2.0)
-    ska = np.asarray(skirt_cl.image).copy()
-    cy0 = max(0, sy(535) - skirt_cl.top)
-    cy1 = min(ska.shape[0], sy(620) - skirt_cl.top)
-    cx0 = max(0, sx(500) - skirt_cl.left)
-    cx1 = min(ska.shape[1], sx(640) - skirt_cl.left)
-    cz = ska[cy0:cy1, cx0:cx1]
-    spx = ndimage.binary_dilation((cz[:, :, :3].mean(axis=2) > 85) & (cz[:, :, 3] > 20), iterations=2)
-    ska[cy0:cy1, cx0:cx1] = _inpaint_rgba_mask(cz, spx, sigma=7.0)
-    skirt_front = CroppedLayer(skirt_cl.left, skirt_cl.top, Image.fromarray(ska, "RGBA"))
-
-    chain_cl = _cut_poly(master_arr, [(500, 526), (644, 526), (644, 622), (500, 622)], feather=1.5)
-    cha = np.asarray(chain_cl.image).copy()
-    ck = np.clip((cha[:, :, :3].mean(axis=2) - 68.0) / 55.0, 0.0, 1.0)
+    chain_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(482), fby(404)), (fbx(588), fby(404)), (fbx(588), fby(468)), (fbx(482), fby(468))],
+        feather=1.4,
+    )
+    cha = np.asarray(chain_cut.image).copy()
+    ck = np.clip((cha[:, :, :3].mean(axis=2) - 58.0) / 55.0, 0.0, 1.0)
     cha[:, :, 3] = np.round(cha[:, :, 3].astype(np.float32) * ck).astype(np.uint8)
-    chain = _tighten(Image.fromarray(cha, "RGBA"), chain_cl.left, chain_cl.top)
+    chain = _tighten(Image.fromarray(cha, "RGBA"), chain_cut.left, chain_cut.top)
+
+    straps_cut = cut_poly_from_placed(
+        fb_placed,
+        fb_ox,
+        fb_oy,
+        [(fbx(404), fby(492)), (fbx(495), fby(492)), (fbx(495), fby(566)), (fbx(408), fby(566))],
+        feather=1.4,
+    )
+    sta = np.asarray(straps_cut.image).copy()
+    srf = sta[:, :, :3].astype(np.float32)
+    is_thigh_skin = (srf[:, :, 0] > 168) & (srf[:, :, 1] > 112) & ((srf[:, :, 0] - srf[:, :, 1]) > 18)
+    s_keep = ndimage.gaussian_filter((~is_thigh_skin).astype(np.float32), sigma=0.7)
+    sta[:, :, 3] = np.round(sta[:, :, 3].astype(np.float32) * s_keep).astype(np.uint8)
+    straps = _tighten(Image.fromarray(sta, "RGBA"), straps_cut.left, straps_cut.top)
+
+    def clean_stocking(pts_src: list[tuple[float, float]]) -> CroppedLayer:
+        scl = cut_poly_from_placed(fb_placed, fb_ox, fb_oy, [(fbx(x), fby(y)) for x, y in pts_src], feather=1.6)
+        sa = np.asarray(scl.image).copy()
+        srf2 = sa[:, :, :3].astype(np.float32)
+        crimson_hair = (srf2[:, :, 0] > 88) & ((srf2[:, :, 0] - srf2[:, :, 1]) > 48) & (srf2[:, :, 1] < 48)
+        sa[crimson_hair, 3] = 0
+        # Keep bare upper thigh skin 100% clean & opaque (never run hair decontamination on porcelain thigh skin!)
+        solid_flesh = ndimage.binary_erosion(
+            (srf2[:, :, 0] > 190) & (srf2[:, :, 1] > 135) & (sa[:, :, 3] > 140),
+            iterations=2,
+        )
+        sa[solid_flesh, 3] = 255
+        return _tighten(Image.fromarray(sa, "RGBA"), scl.left, scl.top)
+
+    # Include bare thigh skin from fullbody_front directly in upper stocking transition so skirt->thigh->stocking is 100% seamless!
+    stock_l = clean_stocking([(500, 496), (592, 496), (576, 888), (498, 888)])
+    stock_r = clean_stocking([(402, 496), (492, 496), (496, 888), (418, 888)])
+
+    boot_l = decontaminate_dark_hair_layer(
+        cut_poly_from_placed(
+            fb_placed,
+            fb_ox,
+            fb_oy,
+            [(fbx(497), fby(874)), (fbx(568), fby(874)), (fbx(568), fby(1061)), (fbx(497), fby(1061))],
+            feather=1.5,
+        )
+    )
+    boot_r = decontaminate_dark_hair_layer(
+        cut_poly_from_placed(
+            fb_placed,
+            fb_ox,
+            fb_oy,
+            [(fbx(426), fby(874)), (fbx(496), fby(874)), (fbx(496), fby(1061)), (fbx(426), fby(1061))],
+            feather=1.5,
+        )
+    )
 
     lower = {
         "Lower_Skirt_Front": skirt_front,
         "Lower_Skirt_Back": skirt_back,
-        "Lower_Belt": _cut_poly(master_arr, [(418, 494), (636, 498), (642, 548), (412, 544)], feather=2.0),
+        "Lower_Belt": belt,
         "Lower_Chain": chain,
         "Lower_Stocking_L": stock_l,
         "Lower_Stocking_R": stock_r,
         "Lower_Straps": straps,
-        "Lower_Boot_L": _cut_poly(master_arr, [(522, 1260), (624, 1260), (628, 1532), (518, 1532)], feather=1.5),
-        "Lower_Boot_R": _cut_poly(master_arr, [(410, 1255), (516, 1255), (516, 1532), (408, 1532)], feather=1.5),
+        "Lower_Boot_L": boot_l,
+        "Lower_Boot_R": boot_r,
     }
     return outfit, lower
 
 
-def _build_effects_group() -> dict[str, CroppedLayer]:
-    gw, gh = 520, 1180
-    glow_sm = Image.new("RGBA", (gw, gh), (205, 16, 64, 0))
+def _build_effects_group(bfly_path: Path) -> dict[str, CroppedLayer]:
+    gw, gh = 520, 1120
+    glow_sm = Image.new("RGBA", (gw, gh), (205, 18, 68, 0))
     dg = ImageDraw.Draw(glow_sm)
-    dg.ellipse((60, 40, 460, 660), fill=(210, 18, 68, 34))
-    dg.ellipse((110, 580, 410, 1120), fill=(190, 14, 58, 24))
-    glow_sm = _blur_rgba_premultiplied(glow_sm, 24.0)
-    glow = _tighten(glow_sm.resize((gw * 4, gh * 4), Image.Resampling.BILINEAR), 460, 180)
+    dg.ellipse((110, 90, 410, 590), fill=(210, 18, 68, 24))
+    dg.ellipse((145, 520, 375, 980), fill=(190, 14, 58, 16))
+    glow_sm = _blur_rgba_premultiplied(glow_sm, 34.0)
+    glow = _tighten(glow_sm.resize((gw * 4, gh * 4), Image.Resampling.BILINEAR), 460, 220)
+
+    bf_rgb = np.asarray(Image.open(bfly_path).convert("RGB")).astype(np.float32)
+    bh_s, bw_s = bf_rgb.shape[:2]
+    lum_max = bf_rgb.max(axis=2) / 255.0
+    bf_alpha = np.clip((lum_max - 0.035) / 0.92, 0.0, 1.0) ** 0.88
+    bf_fg = np.clip(bf_rgb / np.maximum(bf_alpha[:, :, None], 0.06), 0.0, 255.0)
+    bf_rgba = np.zeros((bh_s, bw_s, 4), dtype=np.uint8)
+    bf_rgba[:, :, :3] = np.round(bf_fg).astype(np.uint8)
+    bf_rgba[:, :, 3] = np.round(bf_alpha * 255.0).astype(np.uint8)
+    bf_pil = Image.fromarray(bf_rgba, "RGBA")
+
+    mx, my = bw_s // 2, bh_s // 2
+    quads = [
+        (bf_pil.crop((0, 0, mx, my)), 760, 680, 0.92),
+        (bf_pil.crop((mx, 0, bw_s, my)), 2230, 760, 0.88),
+        (bf_pil.crop((0, my, mx, bh_s)), 720, 1820, 0.96),
+        (bf_pil.crop((mx, my, bw_s, bh_s)), 2260, 2080, 0.90),
+    ]
+    box_x, box_y, bw_all, bh_all = 340, 320, 2320, 2240
+    bfly_canvas = Image.new("RGBA", (bw_all, bh_all), (0, 0, 0, 0))
+    for q_im, tx, ty, q_scale in quads:
+        qw = max(1, int(round(q_im.width * q_scale)))
+        qh = max(1, int(round(q_im.height * q_scale)))
+        q_scaled = q_im.resize((qw, qh), Image.Resampling.LANCZOS)
+        bfly_canvas.alpha_composite(q_scaled, (tx - box_x - qw // 2, ty - box_y - qh // 2))
+    bfly_c = _tighten(bfly_canvas, box_x, box_y)
 
     pox, poy, pw, ph = 520, 360, 1960, 3860
-    particles = Image.new("RGBA", (pw, ph), (255, 82, 128, 0))
+    particles = Image.new("RGBA", (pw, ph), (255, 86, 132, 0))
     dp = ImageDraw.Draw(particles)
     rng = np.random.default_rng(42)
     anchors = [
-        (760, 560, 14), (840, 920, 10), (690, 1340, 16), (740, 1880, 12),
-        (860, 2640, 14), (980, 3320, 11), (2220, 520, 15), (2160, 960, 11),
-        (2310, 1420, 16), (2250, 1960, 12), (2120, 2720, 14), (1990, 3440, 10),
+        (790, 540, 12), (860, 960, 9), (710, 1380, 13), (770, 1940, 10),
+        (880, 2620, 11), (2200, 520, 12), (2140, 980, 9), (2290, 1440, 13),
+        (2220, 1980, 10), (2100, 2680, 11),
     ]
     for px, py, pr in anchors:
         qx, qy = px - pox, py - poy
-        dp.ellipse((qx - pr * 2, qy - pr * 2, qx + pr * 2, qy + pr * 2), fill=(245, 36, 92, 85))
-        dp.ellipse((qx - pr // 2, qy - pr // 2, qx + pr // 2, qy + pr // 2), fill=(255, 220, 232, 235))
-    for _ in range(32):
+        dp.ellipse((qx - pr * 2, qy - pr * 2, qx + pr * 2, qy + pr * 2), fill=(245, 36, 92, 72))
+        dp.ellipse((qx - pr // 2, qy - pr // 2, qx + pr // 2, qy + pr // 2), fill=(255, 228, 238, 225))
+    for _ in range(26):
         side = -1 if rng.random() < 0.5 else 1
-        qx = int(1500 + side * rng.integers(560, 940)) - pox
-        qy = int(rng.integers(390, 4120)) - poy
-        pr = int(rng.integers(4, 10))
-        dp.ellipse((qx - pr, qy - pr, qx + pr, qy + pr), fill=(255, 82, 128, int(rng.integers(120, 220))))
-    part_c = _tighten(_blur_rgba_premultiplied(particles, 1.4), pox, poy)
-
-    box_x, box_y, bw_all, bh_all = 540, 540, 1920, 1820
-    bfly = Image.new("RGBA", (bw_all, bh_all), (0, 0, 0, 0))
-
-    def draw_butterfly(cx: int, cy: int, size: int, angle_deg: float) -> None:
-        bsz = size * 3
-        b_im = Image.new("RGBA", (bsz, bsz), (235, 24, 82, 0))
-        mc = bsz // 2
-        ImageDraw.Draw(b_im).ellipse((mc - size, mc - size, mc + size, mc + size), fill=(235, 24, 82, 50))
-        b_im = _blur_rgba_premultiplied(b_im, 12.0)
-        bd = ImageDraw.Draw(b_im)
-        for s in (-1, 1):
-            fw = [(mc, mc - 6), (mc + s * int(size * 0.92), mc - int(size * 0.78)), (mc + s * int(size * 1.02), mc - int(size * 0.18)), (mc + s * int(size * 0.58), mc + int(size * 0.14))]
-            hw = [(mc, mc + 4), (mc + s * int(size * 0.68), mc + int(size * 0.16)), (mc + s * int(size * 0.56), mc + int(size * 0.76)), (mc + s * int(size * 0.18), mc + int(size * 0.62))]
-            bd.polygon(fw, fill=(228, 28, 84, 225), outline=(28, 6, 16, 245))
-            bd.polygon(hw, fill=(192, 18, 66, 220), outline=(28, 6, 16, 245))
-            bd.polygon([(mc + s * 10, mc - 6), (mc + s * int(size * 0.66), mc - int(size * 0.52)), (mc + s * int(size * 0.70), mc - int(size * 0.16))], fill=(255, 112, 152, 190))
-        bd.rounded_rectangle((mc - 4, mc - int(size * 0.35), mc + 4, mc + int(size * 0.42)), radius=4, fill=(24, 6, 14, 250))
-        rot_b = b_im.rotate(angle_deg, resample=Image.Resampling.BICUBIC, expand=True)
-        bfly.alpha_composite(rot_b, (cx - box_x - rot_b.width // 2, cy - box_y - rot_b.height // 2))
-
-    draw_butterfly(830, 740, 96, 18.0)
-    draw_butterfly(2170, 820, 88, -22.0)
-    draw_butterfly(730, 1780, 108, -14.0)
-    draw_butterfly(2240, 2120, 94, 16.0)
-    bfly_c = _tighten(bfly, box_x, box_y)
+        qx = int(1500 + side * rng.integers(540, 910)) - pox
+        qy = int(rng.integers(410, 3980)) - poy
+        pr = int(rng.integers(3, 8))
+        dp.ellipse((qx - pr, qy - pr, qx + pr, qy + pr), fill=(255, 92, 138, int(rng.integers(110, 205))))
+    part_c = _tighten(_blur_rgba_premultiplied(particles, 1.3), pox, poy)
 
     return {
         "Effect_RedGlow": glow,
@@ -1235,7 +1748,7 @@ def _build_effects_group() -> dict[str, CroppedLayer]:
     }
 
 
-def _build_guide_group(master_arr: np.ndarray) -> dict[str, CroppedLayer]:
+def _build_guide_group(fb_placed: np.ndarray, fb_ox: int, fb_oy: int) -> dict[str, CroppedLayer]:
     c_bbox, c_planes = _make_centerline_layer_planes(CANVAS_W, CANVAS_H)
     cl_w, cl_h = c_bbox[2] - c_bbox[0], c_bbox[3] - c_bbox[1]
     cl_sub = Image.merge(
@@ -1249,22 +1762,19 @@ def _build_guide_group(master_arr: np.ndarray) -> dict[str, CroppedLayer]:
     )
     centerline = CroppedLayer(c_bbox[0], c_bbox[1], cl_sub)
 
-    ys, xs = np.where(master_arr[:, :, 3] > 2)
-    gx0, gx1 = int(xs.min()), int(xs.max()) + 1
-    gy0, gy1 = int(ys.min()), int(ys.max()) + 1
-    pg_sub = master_arr[gy0:gy1, gx0:gx1].copy()
-    pg_sub[:, :, 3] = np.round(pg_sub[:, :, 3].astype(np.float32) * 0.30).astype(np.uint8)
-    pose_guide = CroppedLayer(gx0, gy0, Image.fromarray(pg_sub, "RGBA"))
+    pg_arr = fb_placed.copy()
+    pg_arr[:, :, 3] = np.round(pg_arr[:, :, 3].astype(np.float32) * 0.28).astype(np.uint8)
+    pose_guide = _tighten(Image.fromarray(pg_arr, "RGBA"), fb_ox, fb_oy)
 
-    ox0, oy0, ow, oh = 1080, 420, 840, 1860
+    ox0, oy0, ow, oh = 1040, 360, 920, 2020
     ov = Image.new("RGBA", (ow, oh), (0, 0, 0, 0))
     do = ImageDraw.Draw(ov)
     for (zx0, zy0, zx1, zy1), col in [
-        ((1330, 435, 1670, 645), (0, 210, 255, 190)),
-        ((1315, 615, 1685, 735), (255, 190, 0, 190)),
-        ((1400, 765, 1600, 940), (0, 235, 140, 190)),
-        ((1100, 1070, 1900, 1550), (255, 90, 180, 190)),
-        ((1140, 1960, 1860, 2260), (170, 120, 255, 190)),
+        ((1300, 390, 1700, 640), (0, 210, 255, 185)),
+        ((1290, 600, 1710, 725), (255, 190, 0, 185)),
+        ((1380, 760, 1620, 980), (0, 235, 140, 185)),
+        ((1080, 1020, 1920, 1580), (255, 90, 180, 185)),
+        ((1140, 1880, 1860, 2320), (170, 120, 255, 185)),
     ]:
         do.rectangle((zx0 - ox0, zy0 - oy0, zx1 - ox0, zy1 - oy0), outline=col, width=4)
 
@@ -1380,38 +1890,80 @@ def encode_layered_psd(
     return header + struct.pack(">I", 0) + struct.pack(">I", 0) + layer_and_mask_section + merged_image_data
 
 
-def build_all_ai_layers(concept_path: Path, manifest: dict[str, Any]) -> tuple[dict[str, CroppedLayer], Image.Image]:
-    src_rgb = np.asarray(Image.open(concept_path).convert("RGB"))
-    clean_rgba = extract_clean_foreground(src_rgb)
-    leveled_rgba = level_head_pose(clean_rgba)
-    master_arr = upscale_to_master_array(leveled_rgba)
+def build_all_ai_layers(plates_dir: Path, manifest: dict[str, Any]) -> tuple[dict[str, CroppedLayer], Image.Image]:
+    # Protect interior metallic/eye speculars while letting tiny hair-loop pockets (>= 8px) become transparent!
+    # Protect ONLY small interior metallic/eye speculars (never wide exterior regions!)
+    fb_rgba = extract_white_plate_rgba(
+        plates_dir / "fullbody_front.png",
+        min_bg_area=12,
+        protect_boxes_src=[
+            (462, 102, 530, 130),
+            (482, 165, 510, 188),
+            (480, 385, 515, 420),
+        ],
+    )
+    hc_rgba = extract_white_plate_rgba(
+        plates_dir / "head_closeup.png",
+        min_bg_area=20,
+        protect_boxes_src=[(250, 470, 600, 555), (395, 835, 452, 912)],
+    )
+    hfr_rgba = extract_white_plate_rgba(plates_dir / "hair_front_isolated.png", min_bg_area=8)
+    bb_rgba = extract_white_plate_rgba(plates_dir / "body_base.png", min_bg_area=40)
+
+    fb_placed, fb_ox, fb_oy = place_plate_on_master(fb_rgba, src_cx=FB_CX, src_top_y=FB_TOP_SRC_Y, scale=FB_SCALE)
+    hc_placed, hc_ox, hc_oy = place_plate_on_master(hc_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
+    hfr_placed, hfr_ox, hfr_oy = place_plate_on_master(hfr_rgba, src_cx=HC_CX, src_top_y=HC_TOP_SRC_Y, scale=HC_SCALE)
+
+    placed_head, placed_bust_4k, h_ox, h_oy = _extract_bald_plate_anatomy(plates_dir / "face_bald_blank.png")
+
+    head_skin_sample = placed_head[placed_head[:, :, 3] > 220][:, :3]
+    target_skin = head_skin_sample.mean(axis=0) if len(head_skin_sample) else np.array([252.0, 224.0, 224.0])
+    bb_warped, bb_ox, bb_oy = _warp_body_base_to_master(bb_rgba, target_skin)
 
     all_layers: dict[str, CroppedLayer] = {}
-    all_layers.update(_build_guide_group(master_arr))
-    back_hair, front_hair = _build_hair_groups(master_arr)
+    all_layers.update(_build_guide_group(fb_placed, fb_ox, fb_oy))
+
+    back_hair, front_hair = _build_hair_groups(fb_placed, fb_ox, fb_oy, hfr_placed, hfr_ox, hfr_oy, hc_placed, placed_bust_4k)
     all_layers.update(back_hair)
-    all_layers.update(_draw_body_group(master_arr))
-    outfit, lower = _build_outfit_and_lower(master_arr)
+    all_layers.update(_build_body_group(bb_warped, bb_ox, bb_oy, placed_bust_4k, h_ox, h_oy, fb_placed, fb_ox, fb_oy))
+
+    outfit, lower = _build_outfit_and_lower(fb_placed, fb_ox, fb_oy, hc_placed, hc_ox, hc_oy)
     all_layers.update(outfit)
     all_layers.update(lower)
-    all_layers.update(_draw_face_group())
-    all_layers.update(_draw_eye_rig("EyeL", cx=1584, cy=672, is_left=True))
-    all_layers.update(_draw_eye_rig("EyeR", cx=1408, cy=674, is_left=False))
-    all_layers.update(_draw_brows_rig())
-    all_layers.update(_draw_mouth_rig(cx=1500, cy=784))
-    all_layers.update(front_hair)
-    all_layers.update(_build_effects_group())
+    all_layers.update(_build_face_group(placed_head, h_ox, h_oy))
 
-    del master_arr
+    eye_l_cx, eye_l_cy = hcx(538), hcy(514)
+    eye_r_cx, eye_r_cy = hcx(309), hcy(514)
+    mouth_cx, mouth_cy = DST_CX, hcy(676)
+
+    all_layers.update(_build_4k_eye_rig("EyeL", cx=eye_l_cx, cy=eye_l_cy, is_left=True, placed_head=placed_head, h_ox=h_ox, h_oy=h_oy))
+    all_layers.update(_build_4k_eye_rig("EyeR", cx=eye_r_cx, cy=eye_r_cy, is_left=False, placed_head=placed_head, h_ox=h_ox, h_oy=h_oy))
+    all_layers.update(_build_brows_rig())
+    all_layers.update(_build_mouth_rig(mouth_cx, mouth_cy, placed_head, h_ox, h_oy))
+    all_layers.update(front_hair)
+    all_layers.update(_build_effects_group(plates_dir / "butterflies_fx.png"))
+
+    del fb_placed, hc_placed, hfr_placed, bb_warped, placed_head, placed_bust_4k
 
     groups_by_id = {g["id"]: g for g in manifest["groups"]}
     composite = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
+    retracted_in_merged = {
+        "EyeL_Lid_Upper",
+        "EyeL_Lid_Lower",
+        "EyeR_Lid_Upper",
+        "EyeR_Lid_Lower",
+        "Mouth_Cavity",
+        "Mouth_Teeth",
+        "Mouth_Tongue",
+    }
     for gid in GROUP_DRAW_ORDER:
         group = groups_by_id[gid]
         if not group.get("export", True):
             continue
         ordered_ids = LAYER_DRAW_ORDER_OVERRIDES.get(gid, [lyr["id"] for lyr in group["layers"]])
         for lid in ordered_ids:
+            if lid in retracted_in_merged:
+                continue
             cl = all_layers[lid]
             composite.alpha_composite(cl.image, (cl.left, cl.top))
 
@@ -1422,7 +1974,9 @@ def export_web_rig_bundle(
     all_layers: dict[str, CroppedLayer],
     manifest: dict[str, Any],
     bundle_dir: Path,
-    scale: float = 0.36,
+    logical_scale: float = 0.50,
+    head_tex_scale: float = 1.00,
+    body_tex_scale: float = 0.55,
 ) -> None:
     layers_dir = bundle_dir / "layers"
     layers_dir.mkdir(parents=True, exist_ok=True)
@@ -1436,39 +1990,45 @@ def export_web_rig_bundle(
         ordered_ids = LAYER_DRAW_ORDER_OVERRIDES.get(gid, [l["id"] for l in group["layers"]])
         for lid in ordered_ids:
             cl = all_layers[lid]
-            sw = max(1, int(round(cl.image.width * scale)))
-            sh = max(1, int(round(cl.image.height * scale)))
-            sx0 = int(round(cl.left * scale))
-            sy0 = int(round(cl.top * scale))
-            small = cl.image.resize((sw, sh), Image.Resampling.LANCZOS)
+            lw = max(1.0, round(cl.image.width * logical_scale, 2))
+            lh = max(1.0, round(cl.image.height * logical_scale, 2))
+            lx = round(cl.left * logical_scale, 2)
+            ly = round(cl.top * logical_scale, 2)
+
+            tex_s = head_tex_scale if (gid in HIDPI_HEAD_GROUPS or lid in HIDPI_EXTRA_LAYERS) else body_tex_scale
+            tw = max(1, int(round(cl.image.width * tex_s)))
+            th = max(1, int(round(cl.image.height * tex_s)))
+            tex = cl.image if (tw == cl.image.width and th == cl.image.height) else cl.image.resize((tw, th), Image.Resampling.LANCZOS)
             rel_name = f"{lid}.png"
-            small.save(layers_dir / rel_name, optimize=True)
+            tex.save(layers_dir / rel_name, optimize=True)
             entries.append(
                 {
                     "id": lid,
                     "group": gid,
-                    "x": sx0,
-                    "y": sy0,
-                    "w": sw,
-                    "h": sh,
+                    "x": lx,
+                    "y": ly,
+                    "w": lw,
+                    "h": lh,
+                    "texW": tw,
+                    "texH": th,
                     "file": f"layers/{rel_name}",
                 }
             )
 
     bundle_meta = {
         "canvas": {
-            "width": int(round(CANVAS_W * scale)),
-            "height": int(round(CANVAS_H * scale)),
+            "width": int(round(CANVAS_W * logical_scale)),
+            "height": int(round(CANVAS_H * logical_scale)),
             "sourceWidth": CANVAS_W,
             "sourceHeight": CANVAS_H,
-            "scale": scale,
+            "scale": logical_scale,
         },
         "pivots": {
-            "head": [int(round(1500 * scale)), int(round(848 * scale))],
-            "body": [int(round(1500 * scale)), int(round(1720 * scale))],
-            "eyeL": [int(round(1584 * scale)), int(round(672 * scale))],
-            "eyeR": [int(round(1408 * scale)), int(round(674 * scale))],
-            "mouth": [int(round(1500 * scale)), int(round(784 * scale))],
+            "head": [round(DST_CX * logical_scale, 2), round(hcy(755) * logical_scale, 2)],
+            "body": [round(DST_CX * logical_scale, 2), round(fby(375) * logical_scale, 2)],
+            "eyeL": [round(hcx(538) * logical_scale, 2), round(hcy(514) * logical_scale, 2)],
+            "eyeR": [round(hcx(309) * logical_scale, 2), round(hcy(514) * logical_scale, 2)],
+            "mouth": [round(DST_CX * logical_scale, 2), round(hcy(676) * logical_scale, 2)],
         },
         "layers": entries,
     }
@@ -1478,7 +2038,7 @@ def export_web_rig_bundle(
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--concept", type=Path, default=root / "artwork/source/ai_fullbody_concept.png")
+    parser.add_argument("--plates-dir", type=Path, default=root / "artwork/source/plates")
     parser.add_argument("--manifest", type=Path, default=root / "artwork/layer_manifest.json")
     parser.add_argument("--output", type=Path, default=root / "artwork/source/ai_fullbody.psd")
     parser.add_argument("--export-preview-dir", type=Path)
@@ -1486,7 +2046,7 @@ def main() -> int:
     args = parser.parse_args()
 
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
-    all_layers, composite = build_all_ai_layers(args.concept, manifest)
+    all_layers, composite = build_all_ai_layers(args.plates_dir, manifest)
 
     psd_bytes = encode_layered_psd(manifest, all_layers, composite)
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -1500,64 +2060,25 @@ def main() -> int:
     if args.export_preview_dir is not None:
         pdir = args.export_preview_dir
         pdir.mkdir(parents=True, exist_ok=True)
-        light = Image.new("RGBA", (CANVAS_W, CANVAS_H), (238, 236, 242, 255))
-        light.alpha_composite(composite)
-        light.resize((900, 1500), Image.Resampling.LANCZOS).save(pdir / "01_composite_light.png")
-
-        dark = Image.new("RGBA", (CANVAS_W, CANVAS_H), (14, 9, 18, 255))
+        dark = Image.new("RGBA", (CANVAS_W, CANVAS_H), (12, 8, 18, 255))
         dark.alpha_composite(composite)
-        dark.resize((900, 1500), Image.Resampling.LANCZOS).save(pdir / "02_composite_dark.png")
+        dark.resize((960, 1600), Image.Resampling.LANCZOS).save(pdir / "02_composite_dark.png")
+        dark.crop((1020, 210, 1980, 1360)).save(pdir / "03_face_closeup_check.png")
 
-        def render_face_crop(
-            *,
-            blink: float = 0.0,
-            gaze_x: int = 0,
-            gaze_y: int = 0,
-            mouth_open: int = 0,
-            hide_front_hair: bool = False,
-        ) -> Image.Image:
-            fx0, fy0, fw, fh = 1150, 320, 700, 700
-            crop_c = Image.new("RGBA", (fw, fh), (22, 14, 28, 255))
-            groups_by_id = {g["id"]: g for g in manifest["groups"]}
-            for gid in GROUP_DRAW_ORDER:
-                group = groups_by_id[gid]
-                if not group.get("export", True):
+        body_only = Image.new("RGBA", (CANVAS_W, CANVAS_H), (12, 8, 18, 255))
+        groups_by_id = {g["id"]: g for g in manifest["groups"]}
+        skip_body_check = {"EyeL_Lid_Upper", "EyeL_Lid_Lower", "EyeR_Lid_Upper", "EyeR_Lid_Lower", "Mouth_Cavity", "Mouth_Teeth", "Mouth_Tongue"}
+        for gid in ("02_Body", "03_Face", "04_Eyes_L", "05_Eyes_R", "06_Brows", "07_Mouth"):
+            for lid in LAYER_DRAW_ORDER_OVERRIDES.get(gid, [l["id"] for l in groups_by_id[gid]["layers"]]):
+                if lid in skip_body_check:
                     continue
-                if hide_front_hair and gid == "08_FrontHair":
-                    continue
-                ordered_ids = LAYER_DRAW_ORDER_OVERRIDES.get(gid, [l["id"] for l in group["layers"]])
-                for lid in ordered_ids:
-                    cl = all_layers[lid]
-                    dx, dy = 0, 0
-                    if lid in ("EyeL_Iris", "EyeL_Pupil", "EyeR_Iris", "EyeR_Pupil"):
-                        dx, dy = gaze_x, gaze_y
-                    elif lid in ("EyeL_Highlight_Main", "EyeR_Highlight_Main"):
-                        dx, dy = gaze_x // 2, gaze_y // 2
-                    elif lid in ("EyeL_Lid_Upper", "EyeR_Lid_Upper", "EyeL_Lashes_Upper", "EyeR_Lashes_Upper"):
-                        dy = int(round(blink * 36))
-                    elif lid in ("EyeL_Lid_Lower", "EyeR_Lid_Lower", "EyeL_Lashes_Lower", "EyeR_Lashes_Lower"):
-                        dy = -int(round(blink * 12))
-                    elif lid == "Mouth_UpperLip":
-                        dy = -mouth_open // 2
-                    elif lid == "Mouth_LowerLip":
-                        dy = mouth_open
-
-                    px, py = cl.left + dx - fx0, cl.top + dy - fy0
-                    if px + cl.image.width <= 0 or py + cl.image.height <= 0 or px >= fw or py >= fh:
-                        continue
-                    crop_c.alpha_composite(cl.image, (px, py))
-            return crop_c
-
-        grid = Image.new("RGBA", (1400, 1400), (18, 12, 22, 255))
-        grid.paste(render_face_crop(), (0, 0))
-        grid.paste(render_face_crop(blink=1.0), (700, 0))
-        grid.paste(render_face_crop(gaze_x=16, gaze_y=-6, mouth_open=26), (0, 700))
-        grid.paste(render_face_crop(hide_front_hair=True, mouth_open=18), (700, 700))
-        grid.save(pdir / "03_face_rig_states_2x2.png")
+                cl = all_layers[lid]
+                body_only.alpha_composite(cl.image, (cl.left, cl.top))
+        body_only.resize((960, 1600), Image.Resampling.LANCZOS).save(pdir / "04_body_base_only_check.png")
 
     if args.export_web_bundle is not None:
         export_web_rig_bundle(all_layers, manifest, args.export_web_bundle)
-        print(f"Exported web rig bundle to {args.export_web_bundle}")
+        print(f"Exported HiDPI web rig bundle to {args.export_web_bundle}")
 
     return 0
 

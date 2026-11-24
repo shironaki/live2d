@@ -1,57 +1,58 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru" translate="no" class="notranslate">
 <head>
   <meta charset="utf-8" />
+  <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Ai — Living Character · 92-Layer Live2D Rig &amp; Runtime Studio</title>
+  <title>Ай — Живой персонаж · 92-слойная Live2D студия</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body translate="no" class="notranslate">
   <div class="studio-shell">
     <!-- Left Control Panel -->
     <aside class="panel left-drawer" id="left-drawer">
       <div class="brand">
         <div class="brand-title">
-          Ai · Living Character
-          <span class="badge">92 Layers · v0.6.0</span>
+          Ай · Живой персонаж
+          <span class="badge">92 слоя · HiDPI</span>
         </div>
         <div class="brand-sub">
-          Original 3000×5000 PSD rig studio driven live by <code>@ai-living-character/runtime-core@0.6.0</code>
+          Оригинальный риг 3000×5000 PSD под управлением <code>runtime-core@0.6.0</code>
         </div>
       </div>
 
       <section class="section">
         <div class="section-header">
-          <span>Camera &amp; Matte</span>
-          <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">Telegram Pack (17)</button>
+          <span>Камера и фон</span>
+          <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="camera-chips">
-          <button class="chip active" data-cam="portrait">Portrait</button>
-          <button class="chip" data-cam="face">Face Close-Up</button>
-          <button class="chip" data-cam="full">Full Body</button>
+          <button class="chip active" data-cam="portrait">Портрет</button>
+          <button class="chip" data-cam="face">Крупный план</button>
+          <button class="chip" data-cam="full">Полный рост</button>
         </div>
         <div class="chip-grid" id="bg-chips">
-          <button class="chip active" data-bg="bg-dark">Obsidian</button>
-          <button class="chip" data-bg="bg-light">Light Studio</button>
-          <button class="chip" data-bg="bg-checker">Alpha Grid</button>
+          <button class="chip active" data-bg="bg-dark">Обсидиан</button>
+          <button class="chip" data-bg="bg-light">Светлый</button>
+          <button class="chip" data-bg="bg-checker">Альфа-сетка</button>
         </div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Tracking &amp; Live Audio Lip-Sync</span>
+          <span>Трекинг и липсинк</span>
         </div>
         <div class="chip-grid">
-          <button class="chip active" id="btn-pointer-track">Mouse Gaze: ON</button>
-          <button class="chip" id="btn-mic-sync">Mic Lip-Sync: OFF</button>
-          <button class="chip" id="btn-audio-file">Load Audio</button>
-          <button class="chip" id="btn-talk-sim">Speech Demo: OFF</button>
-          <button class="chip" id="btn-blink-now">Blink</button>
+          <button class="chip active" id="btn-pointer-track">Взгляд: ВКЛ</button>
+          <button class="chip" id="btn-mic-sync">Микрофон: ВЫКЛ</button>
+          <button class="chip" id="btn-audio-file">Аудиофайл</button>
+          <button class="chip" id="btn-talk-sim">Демо речи: ВЫКЛ</button>
+          <button class="chip" id="btn-blink-now">Моргнуть</button>
         </div>
         <input type="file" id="audio-file-input" accept="audio/*" hidden />
         <div class="slider-row">
           <div class="slider-label">
-            <span>Mouth / Voice Envelope</span>
+            <span>Открытие рта / голос</span>
             <span id="mouth-slider-val">0.00</span>
           </div>
           <input type="range" id="mouth-slider" min="0" max="1" step="0.01" value="0" />
@@ -60,27 +61,27 @@
 
       <section class="section">
         <div class="section-header">
-          <span>Expressions (11 .exp3.json)</span>
+          <span>Эмоции (11 .exp3.json)</span>
         </div>
         <div class="chip-grid" id="expression-chips"></div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Motions (6 Keyframe Clips)</span>
+          <span>Анимации (6 клипов)</span>
         </div>
         <div class="chip-grid" id="motion-chips"></div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Overlap Proof Presets</span>
+          <span>Проверка перекрытий слоёв</span>
         </div>
         <div class="chip-grid" id="overlap-chips">
-          <button class="chip active" data-preset="all">All Layers</button>
-          <button class="chip" data-preset="no-bangs">Hide Bangs (Forehead/Brows)</button>
-          <button class="chip" data-preset="no-jacket">Hide Jacket (Shoulders/Arms)</button>
-          <button class="chip" data-preset="no-outfit">Body Base Only</button>
+          <button class="chip active" data-preset="all">Все слои</button>
+          <button class="chip" data-preset="no-bangs">Скрыть чёлку (лоб/брови)</button>
+          <button class="chip" data-preset="no-jacket">Скрыть куртку (плечи/руки)</button>
+          <button class="chip" data-preset="no-outfit">Только база тела</button>
         </div>
       </section>
     </aside>
@@ -90,11 +91,11 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Loading 92 PSD layers &amp; runtime-core…</span>
+          <span id="hud-status">Загрузка 92 слоёв PSD и runtime-core…</span>
         </div>
-        <div class="hud-pill" id="hud-expr">Expression: neutral · Motion: idle</div>
+        <div class="hud-pill" id="hud-expr">Эмоция: neutral · Движение: idle</div>
       </div>
-      <canvas id="rig-canvas" width="1080" height="1800"></canvas>
+      <canvas id="rig-canvas"></canvas>
       <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
 
@@ -102,14 +103,14 @@
     <aside class="panel right-drawer" id="right-drawer">
       <section class="section">
         <div class="section-header">
-          <span>Live2D Parameter Telemetry (19)</span>
+          <span>Параметры Live2D (19)</span>
         </div>
         <div class="param-list" id="param-list"></div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>PSD Layer Tree (12 Groups · 92 Layers)</span>
+          <span>Дерево слоёв PSD (12 групп · 92 слоя)</span>
         </div>
         <div class="group-tree" id="group-tree"></div>
       </section>
@@ -118,22 +119,22 @@
 
   <!-- Mobile / Telegram Mini App Bottom Nav -->
   <nav class="mobile-nav" id="mobile-nav">
-    <button class="chip active" data-mview="stage">Stage</button>
-    <button class="chip" data-mview="controls">Controls</button>
-    <button class="chip" data-mview="layers">92 Layers</button>
-    <button class="chip" data-mview="gallery">TG Pack</button>
+    <button class="chip active" data-mview="stage">Сцена</button>
+    <button class="chip" data-mview="controls">Пульт</button>
+    <button class="chip" data-mview="layers">92 слоя</button>
+    <button class="chip" data-mview="gallery">TG-пак</button>
   </nav>
 
   <!-- Rendered Telegram Media Pack Gallery Modal -->
   <div class="modal-backdrop" id="gallery-modal">
     <div class="modal-card">
       <div class="section-header" style="font-size:13px;color:#fff;">
-        <span>Telegram Gate E Rendered Media Pack (11 PNG Portraits · 6 Motion GIFs)</span>
-        <button class="chip" id="btn-close-gallery">Close</button>
+        <span>Медиапак Telegram Gate E (11 портретов PNG · 6 GIF-реакций)</span>
+        <button class="chip" id="btn-close-gallery">Закрыть</button>
       </div>
-      <div class="section-header"><span>Animated Reactions (GIF · 15 fps)</span></div>
+      <div class="section-header"><span>Анимированные реакции (GIF · 15 fps)</span></div>
       <div class="media-grid" id="gallery-motions"></div>
-      <div class="section-header"><span>Expression Portraits (720×900 PNG)</span></div>
+      <div class="section-header"><span>Портреты эмоций (PNG)</span></div>
       <div class="media-grid" id="gallery-expressions"></div>
     </div>
   </div>

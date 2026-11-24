@@ -3,10 +3,38 @@ import {
   createCharacterRuntime,
 } from "../runtime-core/src/index.js";
 
-const CAMERAS = {
-  portrait: { cx: 540, cy: 430, scale: 2.35 },
-  face: { cx: 540, cy: 255, scale: 4.35 },
-  full: { cx: 540, cy: 890, scale: 0.98 },
+/**
+ * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
+ * Dynamically fitted to any viewport width/height so Full Body, Portrait, and
+ * Face Close-Up always frame Ai cleanly without clipping or tiny margins.
+ */
+const CAMERA_BOXES = {
+  portrait: { cx: 750, cy: 555, boxW: 660, boxH: 940 },
+  face: { cx: 750, cy: 382, boxW: 455, boxH: 560 },
+  full: { cx: 750, cy: 1248, boxW: 940, boxH: 2330 },
+};
+
+const EXPR_LABELS_RU = {
+  neutral: "Спокойствие",
+  smile: "Улыбка",
+  happy: "Радость",
+  shy: "Смущение",
+  curious: "Любопытство",
+  laugh: "Смех",
+  surprised: "Удивление",
+  sad: "Грусть",
+  angry: "Злость",
+  annoyed: "Недовольство",
+  sleepy: "Сонливость",
+};
+
+const MOTION_LABELS_RU = {
+  idle: "Дыхание (цикл)",
+  greeting: "Приветствие",
+  blink: "Моргание",
+  curious: "Интерес",
+  laugh: "Смех",
+  farewell: "Прощание",
 };
 
 const HEAD_GROUPS = new Set([
@@ -30,7 +58,6 @@ if (IS_WIDGET) {
   document.documentElement.classList.add("widget-mode");
 }
 
-// Telegram Mini App integration when embedded inside Telegram WebApp
 if (window.Telegram?.WebApp) {
   try {
     window.Telegram.WebApp.ready();
@@ -40,21 +67,69 @@ if (window.Telegram?.WebApp) {
   }
 }
 
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
 async function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    img.decoding = "async";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.onerror = () => reject(new Error(`Не удалось загрузить ${src}`));
     img.src = src;
   });
+}
+
+function createOffscreenBuffer(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const cctx = c.getContext("2d");
+  cctx.imageSmoothingEnabled = true;
+  cctx.imageSmoothingQuality = "high";
+  return { canvas: c, ctx: cctx };
+}
+
+/**
+ * Draw a texture sliced into horizontal bands that bend quadratically from pinned root (t=0)
+ * to flowing tips (t=1), eliminating rigid cardboard-cutout hair/skirt motion.
+ */
+function drawCurvedVerticalStrips(ctx, img, x, y, w, h, tipBendX, midWaveX = 0, strips = 12) {
+  if (Math.abs(tipBendX) < 0.12 && Math.abs(midWaveX) < 0.08) {
+    ctx.drawImage(img, x, y, w, h);
+    return;
+  }
+  const texW = img.naturalWidth || img.width;
+  const texH = img.naturalHeight || img.height;
+  if (!texW || !texH) return;
+
+  const overlapLog = 0.65;
+  for (let i = 0; i < strips; i++) {
+    const t0 = i / strips;
+    const t1 = (i + 1) / strips;
+    const tm = (t0 + t1) * 0.5;
+
+    const sy0 = Math.max(0, Math.floor(t0 * texH - (i > 0 ? 1 : 0)));
+    const sy1 = Math.min(texH, Math.ceil(t1 * texH + (i < strips - 1 ? 1 : 0)));
+    const sh = sy1 - sy0;
+    if (sh <= 0) continue;
+
+    const dy0 = y + (sy0 / texH) * h - (i > 0 ? overlapLog * 0.2 : 0);
+    const dh = (sh / texH) * h + (i > 0 ? overlapLog * 0.2 : 0);
+    const offsetX = tipBendX * (tm * tm) + midWaveX * Math.sin(tm * Math.PI);
+
+    ctx.drawImage(img, 0, sy0, texW, sh, x + offsetX, dy0, w, dh);
+  }
 }
 
 async function init() {
   const hudStatus = document.getElementById("hud-status");
   const hudExpr = document.getElementById("hud-expr");
   const canvas = document.getElementById("rig-canvas");
+  const viewport = document.getElementById("viewport");
   const fallbackPortrait = document.getElementById("fallback-portrait");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: true });
 
   let rigBundle;
   let modelBundle;
@@ -76,25 +151,68 @@ async function init() {
         return {
           ...layer,
           img,
-          // In transparent desktop widget mode, omit ambient red backdrop glow so edges stay crystal-clean on any wallpaper
           visible: layer.group !== "00_Guides" && !(IS_WIDGET && layer.id === "Effect_RedGlow"),
         };
       }),
     );
   } catch (err) {
-    // Requirement #6: Clean fallback to approved static portrait if model load fails
     canvas.hidden = true;
     fallbackPortrait.hidden = false;
-    hudStatus.textContent = `Fallback Portrait Active (${err.message})`;
+    hudStatus.textContent = `Статичный портрет (${err.message})`;
     return;
   }
+
+  const layerById = new Map(loadedLayers.map((l) => [l.id, l]));
+
+  // Dedicated 4x supersampled offscreen buffers for artifact-free stencil eyes & anime mouth
+  const eyeBufL = createOffscreenBuffer(520, 320);
+  const eyeBufR = createOffscreenBuffer(520, 320);
+  const mouthBuf = createOffscreenBuffer(480, 320);
+
+  // Full-viewport HiDPI resize observer
+  let viewW = Math.max(320, viewport.clientWidth || 800);
+  let viewH = Math.max(320, viewport.clientHeight || 800);
+  let dpr = clamp(window.devicePixelRatio || 1, 1, 2.5);
+
+  function syncCanvasResolution() {
+    const rect = viewport.getBoundingClientRect();
+    viewW = Math.max(120, rect.width || window.innerWidth);
+    viewH = Math.max(120, rect.height || window.innerHeight);
+    dpr = clamp(window.devicePixelRatio || 1, 1, 2.5);
+    const targetW = Math.round(viewW * dpr);
+    const targetH = Math.round(viewH * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+  }
+  syncCanvasResolution();
+  const resizeObs = new ResizeObserver(() => syncCanvasResolution());
+  resizeObs.observe(viewport);
+  window.addEventListener("resize", syncCanvasResolution);
+
+  let activeCamKey = IS_WIDGET ? "portrait" : "portrait";
+  let userZoom = 1.0;
+
+  function computeTargetCamera(camKey, zoom = 1.0) {
+    const spec = CAMERA_BOXES[camKey] || CAMERA_BOXES.portrait;
+    const padFactor = IS_WIDGET ? 0.94 : 0.90;
+    const fitScale = Math.min((viewW * padFactor) / spec.boxW, (viewH * padFactor) / spec.boxH);
+    return {
+      cx: spec.cx,
+      cy: spec.cy,
+      scale: fitScale * zoom,
+    };
+  }
+
+  let currentCamera = computeTargetCamera(activeCamKey, userZoom);
 
   const runtime = createCharacterRuntime({
     contract: modelBundle.contract,
     parameterDefinitions: modelBundle.parameterDefinitions,
     motions: modelBundle.motions,
     expressions: modelBundle.expressions,
-    autoBlink: { minIntervalMs: 2600, maxIntervalMs: 5200, closeMs: 85, holdMs: 45, openMs: 120 },
+    autoBlink: { minIntervalMs: 2800, maxIntervalMs: 5400, closeMs: 85, holdMs: 45, openMs: 125 },
     physicsGroups: modelBundle.physicsGroups,
   });
 
@@ -136,11 +254,9 @@ async function init() {
     lipSyncDetector.reset();
     const btnMic = document.getElementById("btn-mic-sync");
     btnMic.classList.remove("active");
-    btnMic.textContent = "Mic Lip-Sync: OFF";
+    btnMic.textContent = "Микрофон: ВЫКЛ";
   }
 
-  let currentCamera = { ...CAMERAS.portrait };
-  let targetCamera = { ...CAMERAS.portrait };
   let pointerTracking = true;
   let talkDemo = false;
   let manualMouthOpen = 0;
@@ -152,11 +268,11 @@ async function init() {
     if (!btn) return;
     for (const b of e.currentTarget.querySelectorAll("button")) b.classList.remove("active");
     btn.classList.add("active");
-    targetCamera = { ...CAMERAS[btn.dataset.cam] };
+    activeCamKey = btn.dataset.cam;
+    userZoom = 1.0;
   });
 
   // Matte buttons
-  const viewport = document.getElementById("viewport");
   document.getElementById("bg-chips").addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-bg]");
     if (!btn) return;
@@ -172,7 +288,7 @@ async function init() {
     (e) => {
       e.preventDefault();
       const factor = e.deltaY < 0 ? 1.1 : 0.91;
-      targetCamera.scale = Math.max(0.75, Math.min(6.5, targetCamera.scale * factor));
+      userZoom = clamp(userZoom * factor, 0.55, 4.5);
     },
     { passive: false },
   );
@@ -180,10 +296,10 @@ async function init() {
   // Pointer gaze & head tracking
   viewport.addEventListener("pointermove", (e) => {
     const rect = viewport.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    pointerState.nx = Math.max(-1, Math.min(1, nx));
-    pointerState.ny = Math.max(-1, Math.min(1, ny));
+    const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+    const ny = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+    pointerState.nx = clamp(nx, -1, 1);
+    pointerState.ny = clamp(ny, -1, 1);
   });
 
   viewport.addEventListener("pointerleave", () => {
@@ -191,15 +307,13 @@ async function init() {
     pointerState.ny = 0;
   });
 
-  // Tracking & speech controls
   const btnPointer = document.getElementById("btn-pointer-track");
   btnPointer.addEventListener("click", () => {
     pointerTracking = !pointerTracking;
     btnPointer.classList.toggle("active", pointerTracking);
-    btnPointer.textContent = `Mouse Gaze: ${pointerTracking ? "ON" : "OFF"}`;
+    btnPointer.textContent = `Взгляд: ${pointerTracking ? "ВКЛ" : "ВЫКЛ"}`;
   });
 
-  // Live Microphone Lip-Sync (permission requested strictly on explicit click)
   const btnMic = document.getElementById("btn-mic-sync");
   btnMic.addEventListener("click", async () => {
     if (micStream) {
@@ -215,13 +329,12 @@ async function init() {
       const src = audioCtx.createMediaStreamSource(micStream);
       src.connect(an);
       btnMic.classList.add("active");
-      btnMic.textContent = "Mic Lip-Sync: LIVE";
+      btnMic.textContent = "Микрофон: В ЭФИРЕ";
     } catch {
-      hudStatus.textContent = "Microphone permission denied or unavailable";
+      hudStatus.textContent = "Доступ к микрофону отклонён или недоступен";
     }
   });
 
-  // Audio file lip-sync
   const audioInput = document.getElementById("audio-file-input");
   document.getElementById("btn-audio-file").addEventListener("click", () => {
     audioInput.click();
@@ -242,7 +355,6 @@ async function init() {
     audio.play();
   });
 
-  // Lifecycle safety: release mic immediately when page is backgrounded
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && micStream) {
       stopMicCapture();
@@ -253,7 +365,7 @@ async function init() {
   btnTalk.addEventListener("click", () => {
     talkDemo = !talkDemo;
     btnTalk.classList.toggle("active", talkDemo);
-    btnTalk.textContent = `Speech Demo: ${talkDemo ? "ON" : "OFF"}`;
+    btnTalk.textContent = `Демо речи: ${talkDemo ? "ВКЛ" : "ВЫКЛ"}`;
   });
 
   document.getElementById("btn-blink-now").addEventListener("click", () => {
@@ -272,7 +384,9 @@ async function init() {
   for (const { name } of modelBundle.expressionsIndex) {
     const btn = document.createElement("button");
     btn.className = `chip${name === "neutral" ? " active" : ""}`;
-    btn.textContent = name;
+    btn.dataset.expr = name;
+    btn.textContent = EXPR_LABELS_RU[name] || name;
+    btn.title = name;
     btn.addEventListener("click", () => {
       for (const b of exprContainer.querySelectorAll("button")) b.classList.remove("active");
       btn.classList.add("active");
@@ -286,7 +400,9 @@ async function init() {
   for (const { id, kind } of modelBundle.motionsIndex) {
     const btn = document.createElement("button");
     btn.className = `chip${id === "idle" ? " active" : ""}`;
-    btn.textContent = kind === "loop" ? `${id} (loop)` : id;
+    btn.dataset.motion = id;
+    btn.textContent = MOTION_LABELS_RU[id] || (kind === "loop" ? `${id} (цикл)` : id);
+    btn.title = id;
     btn.addEventListener("click", () => {
       if (kind === "loop") {
         runtime.setIdleMotion(id);
@@ -373,6 +489,12 @@ async function init() {
     groupCheckboxes.set(groupName, groupCb);
   }
 
+  function syncCameraChipUI(camKey) {
+    for (const b of document.querySelectorAll("#camera-chips button[data-cam]")) {
+      b.classList.toggle("active", b.dataset.cam === camKey);
+    }
+  }
+
   function applyVisibilityFilter(fn) {
     for (const l of loadedLayers) {
       l.visible = fn(l);
@@ -389,21 +511,31 @@ async function init() {
     for (const b of e.currentTarget.querySelectorAll("button")) b.classList.remove("active");
     btn.classList.add("active");
     const preset = btn.dataset.preset;
+    userZoom = 1.0;
     if (preset === "all") {
-      applyVisibilityFilter((l) => l.group !== "00_Guides");
+      applyVisibilityFilter((l) => l.group !== "00_Guides" && !(IS_WIDGET && l.id === "Effect_RedGlow"));
     } else if (preset === "no-bangs") {
       applyVisibilityFilter((l) => l.group !== "00_Guides" && !l.id.startsWith("Bangs_"));
-      targetCamera = { ...CAMERAS.face };
+      activeCamKey = "face";
+      syncCameraChipUI("face");
     } else if (preset === "no-jacket") {
       applyVisibilityFilter(
         (l) => l.group !== "00_Guides" && !l.id.startsWith("Jacket_") && !l.id.startsWith("Sleeve_"),
       );
-      targetCamera = { ...CAMERAS.portrait };
+      activeCamKey = "portrait";
+      syncCameraChipUI("portrait");
     } else if (preset === "no-outfit") {
       applyVisibilityFilter(
-        (l) => l.group !== "00_Guides" && l.group !== "09_Outfit" && l.group !== "10_LowerBody",
+        (l) =>
+          l.group !== "00_Guides" &&
+          l.group !== "09_Outfit" &&
+          l.group !== "10_LowerBody" &&
+          l.group !== "01_BackHair" &&
+          l.group !== "08_FrontHair" &&
+          l.group !== "11_Effects",
       );
-      targetCamera = { ...CAMERAS.full };
+      activeCamKey = "full";
+      syncCameraChipUI("full");
     }
   });
 
@@ -426,7 +558,7 @@ async function init() {
         card.className = "media-item";
         card.innerHTML = `
           <img src="/renders/${info.file}" alt="${id}" loading="lazy" />
-          <div class="media-caption"><span>▶ ${id}.gif</span><span>${Math.round(info.sizeBytes / 1024)} KB</span></div>
+          <div class="media-caption"><span>▶ ${id}.gif</span><span>${Math.round(info.sizeBytes / 1024)} КБ</span></div>
         `;
         motGrid.appendChild(card);
       }
@@ -436,7 +568,7 @@ async function init() {
         card.className = "media-item";
         card.innerHTML = `
           <img src="/renders/${info.file}" alt="${name}" loading="lazy" />
-          <div class="media-caption"><span>${name}.png</span><span>${Math.round(info.sizeBytes / 1024)} KB</span></div>
+          <div class="media-caption"><span>${name}.png</span><span>${Math.round(info.sizeBytes / 1024)} КБ</span></div>
         `;
         expGrid.appendChild(card);
       }
@@ -463,11 +595,13 @@ async function init() {
     else galleryModal.classList.remove("open");
   });
 
-  // Expose clean programmatic API for Windows/Android host wrappers
-  let widgetCamKey = "portrait";
+  // Programmatic API for Windows WPF, Android host, and headless verification
   window.aiWidget = {
     setExpression(name) {
       runtime.setExpression(name);
+      for (const b of exprContainer.querySelectorAll("button[data-expr]")) {
+        b.classList.toggle("active", b.dataset.expr === name);
+      }
     },
     playMotion(id) {
       runtime.playMotion(id, { restart: true });
@@ -476,20 +610,24 @@ async function init() {
       runtime.setIdleMotion(enabled ? "idle" : null);
     },
     setCamera(camKey) {
-      if (CAMERAS[camKey]) {
-        widgetCamKey = camKey;
-        targetCamera = { ...CAMERAS[camKey] };
+      if (CAMERA_BOXES[camKey]) {
+        activeCamKey = camKey;
+        userZoom = 1.0;
+        syncCameraChipUI(camKey);
       }
-      return widgetCamKey;
+      return activeCamKey;
     },
     cycleCamera() {
       const order = ["portrait", "full", "face"];
-      widgetCamKey = order[(order.indexOf(widgetCamKey) + 1) % order.length];
-      targetCamera = { ...CAMERAS[widgetCamKey] };
-      return widgetCamKey;
+      activeCamKey = order[(order.indexOf(activeCamKey) + 1) % order.length];
+      userZoom = 1.0;
+      syncCameraChipUI(activeCamKey);
+      return activeCamKey;
     },
     toggleSpeechDemo() {
       talkDemo = !talkDemo;
+      btnTalk.classList.toggle("active", talkDemo);
+      btnTalk.textContent = `Демо речи: ${talkDemo ? "ВКЛ" : "ВЫКЛ"}`;
       return talkDemo;
     },
     triggerBlink() {
@@ -497,14 +635,260 @@ async function init() {
     },
   };
 
-  hudStatus.textContent = `92/92 PSD Layers Ready · 3000×5000 Source · Runtime v0.6.0`;
+  hudStatus.textContent = `92/92 слоёв PSD готовы · 3000×5000 HiDPI · Runtime v0.6.0`;
 
-  let lastTime = performance.now();
   const [headPx, headPy] = rigBundle.pivots.head;
   const [bodyPx, bodyPy] = rigBundle.pivots.body;
+  const [mouthPx, mouthPy] = rigBundle.pivots.mouth || [750.0, 395.5];
+
+  /**
+   * Stencil-composited Live2D anime eye renderer:
+   * Clips Iris + Pupil + Highlights strictly inside the dynamically-squished Sclera mask
+   * and curves Upper/Lower Eyelashes cleanly without sliding any rectangular skin patches!
+   */
+  function drawClippedEye(mainCtx, prefix, isLeft, openRaw, smileRaw, gazeX, gazeY, breathPhase) {
+    const sc = layerById.get(`${prefix}_Sclera`);
+    const ir = layerById.get(`${prefix}_Iris`);
+    const pu = layerById.get(`${prefix}_Pupil`);
+    const hl1 = layerById.get(`${prefix}_Highlight_Main`);
+    const hl2 = layerById.get(`${prefix}_Highlight_Secondary`);
+    const lashUp = layerById.get(`${prefix}_Lashes_Upper`);
+    const lashLo = layerById.get(`${prefix}_Lashes_Lower`);
+    if (!sc || !sc.visible) return;
+
+    const open = clamp(openRaw, 0, 1.15);
+    const smile = clamp(smileRaw || 0, 0, 1);
+    const buf = isLeft ? eyeBufL : eyeBufR;
+    const SS = 4.0;
+    const originX = sc.x - 28;
+    const originY = sc.y - 26;
+    const ectx = buf.ctx;
+
+    ectx.setTransform(1, 0, 0, 1, 0, 0);
+    ectx.clearRect(0, 0, buf.canvas.width, buf.canvas.height);
+    ectx.save();
+    ectx.scale(SS, SS);
+    ectx.translate(-originX, -originY);
+
+    const scCx = sc.x + sc.w * 0.5;
+    const scBottom = sc.y + sc.h * 0.86 - smile * 2.2;
+    const openClamped = clamp(open, 0, 1.06);
+
+    if (openClamped > 0.055) {
+      // 1. Draw dynamically squished Sclera aperture as stencil mask
+      ectx.save();
+      ectx.translate(scCx, scBottom);
+      ectx.scale(1.0 + (1 - Math.min(1, openClamped)) * 0.03, openClamped);
+      ectx.translate(-scCx, -scBottom);
+      ectx.drawImage(sc.img, sc.x, sc.y, sc.w, sc.h);
+      ectx.restore();
+
+      // 2. Clip Iris + Pupil + Catchlights strictly inside the live Sclera alpha!
+      ectx.globalCompositeOperation = "source-atop";
+      const gx = gazeX * 5.2;
+      const gy = -gazeY * 2.6 + (1 - Math.min(1, openClamped)) * 2.4;
+
+      if (ir?.visible) {
+        ectx.drawImage(ir.img, ir.x + gx, ir.y + gy, ir.w, ir.h);
+      }
+      if (pu?.visible) {
+        const puPulse = 1.0 + Math.sin(breathPhase) * 0.035;
+        const pcx = pu.x + gx + pu.w * 0.5;
+        const pcy = pu.y + gy + pu.h * 0.5;
+        ectx.save();
+        ectx.translate(pcx, pcy);
+        ectx.scale(puPulse, puPulse);
+        ectx.translate(-pcx, -pcy);
+        ectx.drawImage(pu.img, pu.x + gx, pu.y + gy, pu.w, pu.h);
+        ectx.restore();
+      }
+      const hlAlpha = clamp((openClamped - 0.12) / 0.35, 0, 1);
+      if (hlAlpha > 0.01) {
+        ectx.globalAlpha = hlAlpha;
+        if (hl2?.visible) {
+          ectx.drawImage(hl2.img, hl2.x + gx * 0.82, hl2.y + gy * 0.82, hl2.w, hl2.h);
+        }
+        if (hl1?.visible) {
+          ectx.drawImage(hl1.img, hl1.x + gx * 0.72, hl1.y + gy * 0.72, hl1.w, hl1.h);
+        }
+        ectx.globalAlpha = 1.0;
+      }
+      ectx.globalCompositeOperation = "source-over";
+    }
+
+    // 3. Eyelashes ride smoothly along the live upper/lower lid curve (zero rectangular skin patches!)
+    const closedT = 1.0 - Math.min(1.0, openClamped);
+    if (lashLo?.visible && openClamped > 0.08) {
+      ectx.globalAlpha = clamp(openClamped * 1.15, 0, 1);
+      ectx.drawImage(lashLo.img, lashLo.x, lashLo.y - closedT * 2.6 - smile * 1.8, lashLo.w, lashLo.h);
+      ectx.globalAlpha = 1.0;
+    }
+    if (lashUp?.visible) {
+      const dropY = closedT * (sc.h * 0.88) - smile * 1.6;
+      const squashY = 1.0 - closedT * 0.34;
+      const lashCx = lashUp.x + lashUp.w * 0.5;
+      const lashCy = lashUp.y + dropY + lashUp.h * 0.5;
+      ectx.save();
+      ectx.translate(lashCx, lashCy);
+      ectx.rotate((isLeft ? -1 : 1) * closedT * 0.04);
+      ectx.scale(1.0, squashY);
+      ectx.translate(-lashCx, -lashCy);
+      ectx.drawImage(lashUp.img, lashUp.x, lashUp.y + dropY, lashUp.w, lashUp.h);
+      ectx.restore();
+    }
+
+    ectx.restore();
+    mainCtx.drawImage(buf.canvas, originX, originY, buf.canvas.width / SS, buf.canvas.height / SS);
+  }
+
+  /**
+   * Stencil-composited anime mouth renderer on pure porcelain Face_Base:
+   * Zero moving rectangular skin patches; crisp curved anime lip line when closed
+   * and smooth clipped cavity + teeth + tongue when open/speaking.
+   */
+  function drawClippedMouth(mainCtx, openRaw, formRaw) {
+    const cav = layerById.get("Mouth_Cavity");
+    const teeth = layerById.get("Mouth_Teeth");
+    const tongue = layerById.get("Mouth_Tongue");
+    const ulip = layerById.get("Mouth_UpperLip");
+    if (!ulip?.visible && !cav?.visible) return;
+
+    const open = clamp(openRaw || 0, 0, 1);
+    const form = clamp(formRaw || 0, -1, 1);
+    const SS = 4.0;
+    const originX = mouthPx - 60;
+    const originY = mouthPy - 40;
+    const mctx = mouthBuf.ctx;
+
+    mctx.setTransform(1, 0, 0, 1, 0, 0);
+    mctx.clearRect(0, 0, mouthBuf.canvas.width, mouthBuf.canvas.height);
+    mctx.save();
+    mctx.scale(SS, SS);
+    mctx.translate(-originX, -originY);
+
+    const halfW = 14.8 + form * 2.8 + open * 1.6;
+    const cornerLift = -form * 2.35 - 0.75;
+    const midDip = 1.15 + form * 0.85;
+
+    if (open > 0.035) {
+      const openH = 1.4 + open * 18.5;
+      const topY = mouthPy - open * 3.8;
+      const botY = topY + openH;
+
+      // 1. Smooth organic anime mouth interior mask
+      mctx.save();
+      mctx.beginPath();
+      mctx.moveTo(mouthPx - halfW, mouthPy + cornerLift * 0.65);
+      mctx.quadraticCurveTo(mouthPx, topY - 1.2, mouthPx + halfW, mouthPy + cornerLift * 0.65);
+      mctx.bezierCurveTo(
+        mouthPx + halfW * 0.86,
+        botY + 1.2,
+        mouthPx - halfW * 0.86,
+        botY + 1.2,
+        mouthPx - halfW,
+        mouthPy + cornerLift * 0.65,
+      );
+      mctx.closePath();
+      mctx.fillStyle = "#5c1125";
+      mctx.fill();
+
+      // 2. Clip teeth & warm tongue strictly inside the open mouth shape
+      mctx.clip();
+      if (cav?.visible) {
+        mctx.drawImage(cav.img, mouthPx - halfW - 2, topY - 3, (halfW + 2) * 2, openH + 6);
+      }
+      if (tongue?.visible) {
+        mctx.fillStyle = "#e25d77";
+        mctx.beginPath();
+        mctx.ellipse(mouthPx, botY - openH * 0.16, halfW * 0.76, Math.max(2.5, openH * 0.48), 0, 0, Math.PI * 2);
+        mctx.fill();
+      }
+      if (teeth?.visible && open > 0.12) {
+        mctx.fillStyle = "#fdf8fa";
+        mctx.beginPath();
+        mctx.roundRect(mouthPx - halfW * 0.68, topY - 1.2, halfW * 1.36, Math.min(4.2, openH * 0.28), 1.6);
+        mctx.fill();
+      }
+      mctx.restore();
+
+      // 3. Delicate upper & lower lip strokes + soft gloss
+      mctx.lineCap = "round";
+      mctx.lineJoin = "round";
+      mctx.strokeStyle = "rgba(110, 28, 48, 0.92)";
+      mctx.lineWidth = 1.25;
+      mctx.beginPath();
+      mctx.moveTo(mouthPx - halfW, mouthPy + cornerLift * 0.65);
+      mctx.quadraticCurveTo(mouthPx, topY - 1.2, mouthPx + halfW, mouthPy + cornerLift * 0.65);
+      mctx.stroke();
+
+      mctx.strokeStyle = "rgba(132, 42, 62, 0.58)";
+      mctx.lineWidth = 0.95;
+      mctx.beginPath();
+      mctx.moveTo(mouthPx - halfW * 0.82, mouthPy + cornerLift * 0.65 + openH * 0.32);
+      mctx.bezierCurveTo(
+        mouthPx - halfW * 0.65,
+        botY + 0.9,
+        mouthPx + halfW * 0.65,
+        botY + 0.9,
+        mouthPx + halfW * 0.82,
+        mouthPy + cornerLift * 0.65 + openH * 0.32,
+      );
+      mctx.stroke();
+
+      // Soft lower-lip gloss highlight
+      mctx.fillStyle = "rgba(255, 235, 240, 0.52)";
+      mctx.beginPath();
+      mctx.ellipse(mouthPx, botY + 2.1, 4.6, 1.2, 0, 0, Math.PI * 2);
+      mctx.fill();
+    } else {
+      // Serene closed anime lip line + subtle rose gloss sheen
+      mctx.fillStyle = "rgba(244, 152, 170, 0.34)";
+      mctx.beginPath();
+      mctx.ellipse(mouthPx, mouthPy + 3.1, 8.5, 2.3, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      mctx.fillStyle = "rgba(255, 246, 248, 0.58)";
+      mctx.beginPath();
+      mctx.ellipse(mouthPx, mouthPy + 3.5, 3.2, 0.85, 0, 0, Math.PI * 2);
+      mctx.fill();
+
+      mctx.lineCap = "round";
+      mctx.strokeStyle = "rgba(116, 32, 52, 0.90)";
+      mctx.lineWidth = 1.22;
+      mctx.beginPath();
+      mctx.moveTo(mouthPx - halfW, mouthPy + cornerLift);
+      mctx.bezierCurveTo(
+        mouthPx - halfW * 0.45,
+        mouthPy + midDip,
+        mouthPx + halfW * 0.45,
+        mouthPy + midDip,
+        mouthPx + halfW,
+        mouthPy + cornerLift,
+      );
+      mctx.stroke();
+
+      // Tiny anime corner accents
+      mctx.fillStyle = "rgba(110, 28, 48, 0.82)";
+      for (const sgn of [-1, 1]) {
+        mctx.beginPath();
+        mctx.arc(mouthPx + sgn * halfW, mouthPy + cornerLift, 0.95, 0, Math.PI * 2);
+        mctx.fill();
+      }
+    }
+
+    mctx.restore();
+    mainCtx.drawImage(
+      mouthBuf.canvas,
+      originX,
+      originY,
+      mouthBuf.canvas.width / SS,
+      mouthBuf.canvas.height / SS,
+    );
+  }
+
+  let lastTime = performance.now();
 
   function renderFrame(now) {
-    // Throttle rendering when tab is hidden or desktop host window is minimized
     if (document.hidden || window.__aiHostPaused) {
       setTimeout(() => requestAnimationFrame(renderFrame), 250);
       return;
@@ -513,10 +897,11 @@ async function init() {
     const dt = Math.min(50, Math.max(1, now - lastTime));
     lastTime = now;
 
-    const camAlpha = 1 - Math.exp(-dt * 0.012);
-    currentCamera.cx += (targetCamera.cx - currentCamera.cx) * camAlpha;
-    currentCamera.cy += (targetCamera.cy - currentCamera.cy) * camAlpha;
-    currentCamera.scale += (targetCamera.scale - currentCamera.scale) * camAlpha;
+    const desiredCamera = computeTargetCamera(activeCamKey, userZoom);
+    const camAlpha = 1 - Math.exp(-dt * 0.015);
+    currentCamera.cx += (desiredCamera.cx - currentCamera.cx) * camAlpha;
+    currentCamera.cy += (desiredCamera.cy - currentCamera.cy) * camAlpha;
+    currentCamera.scale += (desiredCamera.scale - currentCamera.scale) * camAlpha;
 
     let liveAudioEnvelope = 0;
     if (analyser && (micStream || (activeAudioElement && !activeAudioElement.paused))) {
@@ -526,7 +911,7 @@ async function init() {
     }
 
     const speechWave = talkDemo
-      ? Math.max(0, 0.48 + 0.42 * Math.sin(now * 0.014) * Math.cos(now * 0.0063))
+      ? Math.max(0, 0.46 + 0.42 * Math.sin(now * 0.014) * Math.cos(now * 0.0063))
       : 0;
     const mouthOpenInput = Math.max(manualMouthOpen, speechWave, liveAudioEnvelope);
 
@@ -534,7 +919,7 @@ async function init() {
     if (pointerTracking) {
       inputs["head.yawDegrees"] = pointerState.nx * 18;
       inputs["head.pitchDegrees"] = pointerState.ny * 14;
-      inputs["head.rollDegrees"] = pointerState.nx * 6;
+      inputs["head.rollDegrees"] = pointerState.nx * 5.5;
       inputs["body.yawDegrees"] = pointerState.nx * 5;
       inputs["gaze.x"] = pointerState.nx * 0.88;
       inputs["gaze.y"] = pointerState.ny * 0.78;
@@ -546,73 +931,157 @@ async function init() {
 
     const frame = runtime.update(inputs, dt);
     const status = runtime.getStatus();
-    hudExpr.textContent = `Expression: ${status.expression || "neutral"} · Motion: ${status.motion || "idle"}`;
+    const exprRu = EXPR_LABELS_RU[status.expression] || status.expression || "Спокойствие";
+    const motRu = MOTION_LABELS_RU[status.motion] || status.motion || "idle";
+    hudExpr.textContent = `Эмоция: ${exprRu} · Движение: ${motRu}`;
 
     for (const [id, entry] of paramDom.entries()) {
       const val = frame[id] ?? entry.def.default;
       const pct = ((val - entry.def.min) / (entry.def.max - entry.def.min)) * 100;
-      entry.fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      entry.fill.style.width = `${clamp(pct, 0, 100)}%`;
       entry.val.textContent = val.toFixed(2);
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(dpr, dpr);
+    ctx.translate(viewW * 0.5, viewH * 0.5);
     ctx.scale(currentCamera.scale, currentCamera.scale);
     ctx.translate(-currentCamera.cx, -currentCamera.cy);
 
-    const breathY = -(frame.ParamBreath ?? 0) * 2.2;
-    const bodyYawX = (frame.ParamBodyAngleX ?? 0) * 0.35;
-    const bodyRollRad = ((frame.ParamBodyAngleZ ?? 0) * 0.25 * Math.PI) / 180;
+    const breathVal = frame.ParamBreath ?? 0;
+    const breathY = -breathVal * 2.8;
+    const bodyYawX = (frame.ParamBodyAngleX ?? 0) * 0.42;
+    const bodyRollRad = ((frame.ParamBodyAngleZ ?? 0) * 0.24 * Math.PI) / 180;
 
-    const headYawX = (frame.ParamAngleX ?? 0) * 0.22;
-    const headPitchY = -(frame.ParamAngleY ?? 0) * 0.18;
-    const headRollRad = ((frame.ParamAngleZ ?? 0) * 0.28 * Math.PI) / 180;
+    const angleX = frame.ParamAngleX ?? 0;
+    const angleY = frame.ParamAngleY ?? 0;
+    const angleZ = frame.ParamAngleZ ?? 0;
+
+    const headYawX = angleX * 0.34;
+    const headPitchY = -angleY * 0.24;
+    const headRollRad = (angleZ * 0.28 * Math.PI) / 180;
 
     const eyeLOpen = frame.ParamEyeLOpen ?? 1;
     const eyeROpen = frame.ParamEyeROpen ?? 1;
+    const eyeLSmile = frame.ParamEyeLSmile ?? 0;
+    const eyeRSmile = frame.ParamEyeRSmile ?? 0;
     const gazeX = frame.ParamEyeBallX ?? 0;
     const gazeY = frame.ParamEyeBallY ?? 0;
     const mouthOpen = frame.ParamMouthOpenY ?? 0;
     const mouthForm = frame.ParamMouthForm ?? 0;
+    const cheekBlush = frame.ParamCheek ?? 0;
+
     const hairFront = frame.ParamHairFront ?? 0;
     const hairSideL = frame.ParamHairSideL ?? 0;
     const hairSideR = frame.ParamHairSideR ?? 0;
     const jacketSway = frame.ParamJacket ?? 0;
 
+    const breeze = Math.sin(now * 0.0017) * 2.1;
+    const breathPhase = now * 0.0022;
+
+    let drewEyeL = false;
+    let drewEyeR = false;
+    let drewMouth = false;
+
     for (const layer of loadedLayers) {
       if (!layer.visible) continue;
-
-      let dx = 0;
-      let dy = 0;
-      let alpha = 1;
       const id = layer.id;
       const group = layer.group;
 
+      // Composite EyeL, EyeR, and Mouth as unified stencil groups at their exact draw-order slot!
+      if (group === "04_Eyes_L") {
+        if (!drewEyeL) {
+          drewEyeL = true;
+          ctx.save();
+          ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + headPitchY);
+          ctx.rotate(headRollRad + bodyRollRad * 0.45);
+          ctx.translate(-headPx + angleX * 0.16, -headPy - angleY * 0.10);
+          drawClippedEye(ctx, "EyeL", true, eyeLOpen, eyeLSmile, gazeX, gazeY, breathPhase);
+          ctx.restore();
+        }
+        continue;
+      }
+
+      if (group === "05_Eyes_R") {
+        if (!drewEyeR) {
+          drewEyeR = true;
+          ctx.save();
+          ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + headPitchY);
+          ctx.rotate(headRollRad + bodyRollRad * 0.45);
+          ctx.translate(-headPx + angleX * 0.16, -headPy - angleY * 0.10);
+          drawClippedEye(ctx, "EyeR", false, eyeROpen, eyeRSmile, gazeX, gazeY, breathPhase);
+          ctx.restore();
+        }
+        continue;
+      }
+
+      if (group === "07_Mouth") {
+        if (!drewMouth) {
+          drewMouth = true;
+          ctx.save();
+          ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + headPitchY);
+          ctx.rotate(headRollRad + bodyRollRad * 0.45);
+          ctx.translate(-headPx + angleX * 0.20, -headPy - angleY * 0.13);
+          drawClippedMouth(ctx, mouthOpen, mouthForm);
+          ctx.restore();
+        }
+        continue;
+      }
+
+      let dx = 0;
+      let dy = 0;
+      let alpha = 1.0;
+      let tipBendX = 0;
+      let midWaveX = 0;
+
       if (group === "11_Effects") {
-        dy += Math.sin(now * 0.002 + layer.x * 0.02) * 3.0;
-        dx += Math.cos(now * 0.0015 + layer.y * 0.01) * 2.0;
+        if (id === "Effect_Butterflies") {
+          dy += Math.sin(now * 0.0023) * 5.5;
+          dx += Math.cos(now * 0.0016) * 3.5;
+          tipBendX = Math.sin(now * 0.0031) * 3.2;
+          alpha = 0.92 + 0.08 * Math.sin(now * 0.004);
+        } else if (id === "Effect_Particles") {
+          dy += Math.sin(now * 0.0014 + 1.2) * 4.0;
+          alpha = 0.78 + 0.22 * Math.sin(now * 0.003);
+        }
       }
 
       if (group === "01_BackHair") {
-        dx += headYawX * 0.45 + (id.includes("Left") ? hairSideL * 5.0 : id.includes("Right") ? hairSideR * 5.0 : (hairSideL + hairSideR) * 2.2);
-        dy += breathY * 0.6;
+        // Counter-parallax behind head + flowing tip curve
+        dx += -angleX * 0.22 + bodyYawX * 0.6;
+        dy += breathY * 0.7;
+        const sideForce = id.includes("Left")
+          ? hairSideL * 11.0
+          : id.includes("Right")
+            ? hairSideR * 11.0
+            : (hairSideL + hairSideR) * 5.2;
+        tipBendX = sideForce + breeze * 1.35 - angleX * 0.28;
+        midWaveX = Math.sin(now * 0.0022 + (id.includes("Left") ? 0.8 : -0.8)) * 1.8;
       }
 
       if (BODY_SWAY_GROUPS.has(group)) {
-        const isLower = group === "10_LowerBody" || id.includes("Leg") || id.includes("Foot") || id === "Body_LowerBody";
-        if (!isLower) {
+        const isLowerPinned =
+          id.includes("Boot") || id.includes("Foot") || id.includes("Stocking") || id.includes("Leg");
+        if (!isLowerPinned) {
           dx += bodyYawX;
           dy += breathY;
-        } else if (id.startsWith("Lower_Skirt") || id === "Lower_Chain") {
-          dx += jacketSway * 2.4;
-          dy += breathY * 0.35;
         }
-        if (id.startsWith("Jacket_") || id.startsWith("Sleeve_")) {
-          dx += jacketSway * 3.2;
-          dy += breathY * 0.25;
+        if (id.startsWith("Choker_")) {
+          // Choker follows upper neck smoothly between head & torso
+          dx += headYawX * 0.32;
+          dy += headPitchY * 0.22;
+        }
+        if (id.startsWith("Lower_Skirt") || id === "Lower_Chain") {
+          tipBendX = jacketSway * 5.5 + breeze * 0.7;
+          dy += breathY * 0.35;
+        } else if (id.startsWith("Jacket_") || id.startsWith("Sleeve_")) {
+          tipBendX = jacketSway * 4.8 + breeze * 0.5;
+          dy += breathY * 0.28;
         }
       }
 
@@ -620,56 +1089,56 @@ async function init() {
       ctx.save();
       if (isHeadLayer) {
         ctx.translate(headPx + bodyYawX + headYawX, headPy + breathY + headPitchY);
-        ctx.rotate(headRollRad + bodyRollRad * 0.5);
+        ctx.rotate(headRollRad + bodyRollRad * 0.45);
         ctx.translate(-headPx, -headPy);
-      } else if (BODY_SWAY_GROUPS.has(group) && !id.includes("Boot") && !id.includes("Foot") && !id.includes("Stocking") && !id.includes("Leg")) {
+
+        // 2.5D depth parallax inside the head
+        if (id.startsWith("Face_Ear_")) {
+          dx += -angleX * 0.24;
+          dy += angleY * 0.08;
+        } else if (id === "Face_Nose") {
+          dx += angleX * 0.24;
+          dy += -angleY * 0.15;
+        } else if (id.startsWith("Face_Blush_")) {
+          dx += angleX * 0.14;
+          dy += -angleY * 0.08;
+          alpha = clamp(0.62 + cheekBlush * 0.45, 0.35, 1.0);
+        } else if (group === "06_Brows") {
+          const browVal = id === "Brow_L" ? (frame.ParamBrowLY ?? 0) : (frame.ParamBrowRY ?? 0);
+          dx += angleX * 0.18;
+          dy += -angleY * 0.12 - browVal * 5.5;
+        } else if (group === "08_FrontHair") {
+          dx += angleX * 0.20;
+          dy += -angleY * 0.11;
+          if (id.startsWith("Bangs_")) {
+            tipBendX = hairFront * 7.5 + breeze * 0.55;
+          } else if (id.includes("Left")) {
+            tipBendX = hairSideL * 11.5 + breeze * 0.95;
+            midWaveX = Math.sin(now * 0.0024 + 0.5) * 1.4;
+          } else if (id.includes("Right")) {
+            tipBendX = hairSideR * 11.5 + breeze * 0.95;
+            midWaveX = Math.sin(now * 0.0024 - 0.5) * 1.4;
+          }
+        }
+      } else if (
+        BODY_SWAY_GROUPS.has(group) &&
+        !id.includes("Boot") &&
+        !id.includes("Foot") &&
+        !id.includes("Stocking") &&
+        !id.includes("Leg")
+      ) {
         ctx.translate(bodyPx, bodyPy);
-        ctx.rotate(bodyRollRad * 0.4);
+        ctx.rotate(bodyRollRad * 0.38);
         ctx.translate(-bodyPx, -bodyPy);
       }
 
-      if (group === "04_Eyes_L" || group === "05_Eyes_R") {
-        const open = group === "04_Eyes_L" ? eyeLOpen : eyeROpen;
-        const closed = 1 - Math.max(0, Math.min(1, open));
-        if (id.endsWith("_Iris") || id.endsWith("_Pupil")) {
-          dx += gazeX * 4.0;
-          dy += -gazeY * 2.2;
-        } else if (id.includes("_Highlight_")) {
-          dx += gazeX * 3.2;
-          dy += -gazeY * 1.8;
-          alpha = Math.max(0, 1 - closed * 1.35);
-        } else if (id.endsWith("_Lid_Upper")) {
-          dy += closed * 13.0;
-        } else if (id.endsWith("_Lashes_Upper")) {
-          dy += closed * 13.6;
-        } else if (id.endsWith("_Lid_Lower") || id.endsWith("_Lashes_Lower")) {
-          dy += -closed * 2.0;
-        }
-      } else if (group === "06_Brows") {
-        const browVal = id === "Brow_L" ? (frame.ParamBrowLY ?? 0) : (frame.ParamBrowRY ?? 0);
-        dy += -browVal * 5.0;
-      } else if (group === "07_Mouth") {
-        if (id === "Mouth_UpperLip") {
-          dy += -mouthOpen * 4.5;
-        } else if (id === "Mouth_LowerLip") {
-          dy += mouthOpen * 7.0;
-        } else if (id === "Mouth_Corner_L" || id === "Mouth_Corner_R") {
-          dy += -mouthForm * 2.4 + mouthOpen * 1.6;
-        } else if (id === "Mouth_Tongue") {
-          dy += mouthOpen * 1.9;
-        }
-      } else if (group === "08_FrontHair") {
-        if (id.startsWith("Bangs_")) {
-          dx += hairFront * 3.4;
-        } else if (id.includes("Left")) {
-          dx += hairSideL * 5.2;
-        } else if (id.includes("Right")) {
-          dx += hairSideR * 5.2;
-        }
-      }
-
       ctx.globalAlpha = alpha;
-      ctx.drawImage(layer.img, layer.x + dx, layer.y + dy, layer.w, layer.h);
+      if (Math.abs(tipBendX) >= 0.12 || Math.abs(midWaveX) >= 0.08) {
+        const strips = layer.h > 400 ? 16 : 10;
+        drawCurvedVerticalStrips(ctx, layer.img, layer.x + dx, layer.y + dy, layer.w, layer.h, tipBendX, midWaveX, strips);
+      } else {
+        ctx.drawImage(layer.img, layer.x + dx, layer.y + dy, layer.w, layer.h);
+      }
       ctx.restore();
     }
 
@@ -683,5 +1152,5 @@ async function init() {
 init().catch((err) => {
   console.error(err);
   const hud = document.getElementById("hud-status");
-  if (hud) hud.textContent = `Error: ${err.message}`;
+  if (hud) hud.textContent = `Ошибка: ${err.message}`;
 });
