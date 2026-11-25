@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Аи — Живая 3D VRM v10.0 · Полное 3D Обладание IK/FK · Физика 109 костей · 41 Морф · 3D Гардероб</title>
-  <link rel="stylesheet" href="./styles.css?v=10.0" />
+  <title>Аи — Живая 3D VRM v11.0 · Аналитическая IK/FK · 12 Контакт-поз · 3D Бельё и Модульный Гардероб</title>
+  <link rel="stylesheet" href="./styles.css?v=11.0" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -14,10 +14,10 @@
       <div class="brand">
         <div class="brand-title">
           Аи · Живая 3D VRM
-          <span class="badge">v10.0 · 3D IK/FK · 109 физ-костей · 41 морф</span>
+          <span class="badge">v11.0 · Analytic IK · 3D Бельё и Гардероб · 87 физ-костей</span>
         </div>
         <div class="brand-sub">
-          Полноценная трёхмерная модель Аи: прямое 3D-управление конечностями и телом (IK/FK), физика груди, волос, рукавов и юбки, модульное 3D-платье, 4 текстуры кожи/чулок и 20 mocap-анимаций
+          Полноценная трёхмерная модель Аи: аналитическая двухзвенная IK с pole-векторами и защитой от самопересечений, 12 контактных поз, реальные 3D-меши белья (бюстгальтер с застёжкой, трусики, чулки, подвязки), жакет с длинными рукавами, платье и 20 mocap-анимаций
         </div>
       </div>
 
@@ -53,39 +53,57 @@
         </div>
       </section>
 
-      <!-- NEW v10.0: 3D Modular Wardrobe + Gothic Dress + 4 Body Skins -->
+      <!-- v11.0: True 3D Modular Wardrobe & Real 3D Underwear -->
       <section class="section">
         <div class="section-header">
-          <span>3D Гардероб и корсетное платье</span>
+          <span>Модульный 3D Гардероб и реальное 3D Бельё</span>
         </div>
         <div class="chip-grid" id="vrm-outfit-chips">
-          <button class="chip active" data-vrmoutfit="gothic_canon">🎸 Готик-рок (канон)</button>
-          <button class="chip" data-vrmoutfit="gothic_ballgown">👗 Готическое платье 3D</button>
-          <button class="chip" data-vrmoutfit="evening_crimson">🍷 Вечерний бордо</button>
-          <button class="chip" data-vrmoutfit="street_casual">👟 Городской стрит</button>
-          <button class="chip" data-vrmoutfit="cozy_home">🏠 Домашний уют</button>
-          <button class="chip" data-vrmoutfit="base_lingerie">🖤 Гартеры и кружево</button>
-          <button class="chip" data-vrmoutfit="pure_anatomy">✨ Чистая анатомия</button>
+          <button class="chip active" data-vrmoutfit="academy">🎓 Академия</button>
+          <button class="chip" data-vrmoutfit="gothic_jacket">🧥 Готический жакет 3D</button>
+          <button class="chip" data-vrmoutfit="academy_sleeves">👚 Жилет + длинные рукава</button>
+          <button class="chip" data-vrmoutfit="gothic_dress">👗 Вечернее платье 3D</button>
+          <button class="chip" data-vrmoutfit="lingerie_garter">🖤 3D Бельё + подвязки</button>
+          <button class="chip" data-vrmoutfit="bra_panties">✨ 3D Бюстгальтер + трусики</button>
         </div>
         <div class="section-header" style="margin-top:6px;">
-          <span>Отдельные 3D-вещи (снять / надеть)</span>
+          <span>12 отдельных 3D-вещей (снять / надеть)</span>
         </div>
         <div class="chip-grid" id="vrm-slot-toggles">
-          <button class="chip active" data-vslot="top">Топ</button>
-          <button class="chip" data-vslot="dress">Платье 3D</button>
+          <button class="chip active" data-vslot="bra">3D Бюстгальтер</button>
+          <button class="chip active" data-vslot="panties">3D Трусики</button>
+          <button class="chip active" data-vslot="stockings">3D Чулки</button>
+          <button class="chip" data-vslot="garters">3D Подвязки</button>
+          <button class="chip active" data-vslot="top">Жилет</button>
+          <button class="chip" data-vslot="jacket">Жакет 3D</button>
+          <button class="chip" data-vslot="sleeves">Рукава 3D</button>
           <button class="chip active" data-vslot="skirt">Юбка</button>
+          <button class="chip" data-vslot="dress">Платье 3D</button>
           <button class="chip active" data-vslot="choker">Чокер</button>
-          <button class="chip active" data-vslot="shoes">Кроссовки</button>
-          <button class="chip" data-vslot="heels">Каблуки 3D</button>
+          <button class="chip active" data-vslot="shoes">Туфли</button>
+          <button class="chip" data-vslot="boots">Ботильоны 3D</button>
         </div>
-        <div class="section-header" style="margin-top:6px;">
-          <span>Кожа, чулки и бельё (2K UV)</span>
+      </section>
+
+      <!-- v11.0: 12 Collision-Safe IK Contact Poses -->
+      <section class="section">
+        <div class="section-header">
+          <span>12 Контактных поз (Analytic IK + Collisions)</span>
         </div>
-        <div class="chip-grid" id="body-skin-chips">
-          <button class="chip active" data-bskin="gothic_lace">Готика</button>
-          <button class="chip" data-bskin="crimson_garter">Гартеры</button>
-          <button class="chip" data-bskin="white_lace">Белые чулки</button>
-          <button class="chip" data-bskin="bare_anatomy">Босиком</button>
+        <div class="chip-grid" id="contact-pose-chips">
+          <button class="chip active" data-cpose="">Свободно</button>
+          <button class="chip" data-cpose="hands_on_waist">Руки на талии</button>
+          <button class="chip" data-cpose="hands_on_belly">На животике</button>
+          <button class="chip" data-cpose="arms_crossed_chest">Руки на груди</button>
+          <button class="chip" data-cpose="self_hug">Обнять себя</button>
+          <button class="chip" data-cpose="hands_opposite_shoulders">На плечах</button>
+          <button class="chip" data-cpose="clapping">Хлопки 👏</button>
+          <button class="chip" data-cpose="handshake">Рукопожатие</button>
+          <button class="chip" data-cpose="touch_cheek">К щеке</button>
+          <button class="chip" data-cpose="fix_hair">Волосы</button>
+          <button class="chip" data-cpose="fix_choker">Чокер</button>
+          <button class="chip" data-cpose="fix_sleeve">Манжет</button>
+          <button class="chip" data-cpose="fix_skirt">Юбка</button>
         </div>
       </section>
 
@@ -202,7 +220,7 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка живой 3D VRM Аи v10.0 (54 кости · 109 физ-костей · 41 морф · 20 VRMA)…</span>
+          <span id="hud-status">Загрузка живой 3D VRM Аи v11.0 (54 кости · 87 физ-костей · 12 3D-вещей · 20 VRMA)…</span>
         </div>
         <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Живая стойка</div>
       </div>
@@ -239,6 +257,14 @@
     <!-- Right 3D Anatomy Sculpt, Soft-Body Physics & 41-Morph Facial Studio -->
     <aside class="panel right-drawer" id="right-drawer">
       <section class="section accent-section">
+        <div class="section-header">
+          <span>Профиль физики и рендера (PC / Android)</span>
+        </div>
+        <div class="chip-grid" id="quality-tier-chips" style="margin-bottom:6px;">
+          <button class="chip active" data-qtier="high">💻 Windows High</button>
+          <button class="chip" data-qtier="balanced">⚖️ Balanced</button>
+          <button class="chip" data-qtier="mobile">📱 Android Mobile</button>
+        </div>
         <div class="section-header">
           <span>3D Физика (Ветер · Грудь · Дыхание)</span>
           <button class="chip" id="btn-reset-physics" style="padding:2px 6px;font-size:10px;">Сброс</button>

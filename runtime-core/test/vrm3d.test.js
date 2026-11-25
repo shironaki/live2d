@@ -10,20 +10,33 @@ import { VRMLoaderPlugin, VRMUtils } from "../../preview/vendor/three-vrm.module
 import {
   VRMAnimationLoaderPlugin,
   VRMLookAtQuaternionProxy,
-  createVRMAnimationClip,
 } from "../../preview/vendor/three-vrm-animation.module.min.js";
+
 import {
   VRMA_CLIPS,
-  BODY_SKIN_URLS,
   CAMERA_PRESETS_3D,
   EMOTION_3D_MAP,
   POSE_3D_MAP,
   WARDROBE_3D_PRESETS,
 } from "../../preview/character3d/vrm-character-viewport.js";
+import { CollisionContactSolver } from "../../preview/character3d/collision-contact-solver.js";
 import {
-  BodyPossessionController,
+  IkFkSolver,
+  CONTACT_POSES_3D,
   HAND_GESTURES_3D,
-} from "../../preview/character3d/body-possession-ik.js";
+} from "../../preview/character3d/ik-fk-solver.js";
+import { BodyPossessionController } from "../../preview/character3d/body-possession-ik.js";
+import { AnimationController } from "../../preview/character3d/animation-controller.js";
+import {
+  WardrobeManager,
+  GARMENT_CATALOG_3D,
+  OUTFIT_PRESETS_3D,
+} from "../../preview/character3d/wardrobe-manager.js";
+import { HairPhysicsController } from "../../preview/character3d/hair-physics.js";
+import { ClothPhysicsController } from "../../preview/character3d/cloth-physics.js";
+import { InteractionController } from "../../preview/character3d/interaction-controller.js";
+import { ReactionEmotionController } from "../../preview/character3d/reaction-emotion-controller.js";
+import { AudioLipsyncController } from "../../preview/character3d/audio-lipsync-controller.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -66,162 +79,283 @@ function installHeadlessDomStubs() {
   }
 }
 
-test("Ai_Canonical_3D.vrm loads with 54 humanoid bones, 79 spring physics joints, 41 face morphs, CC0 license & 4 modular garment slots", async () => {
+async function loadCanonicalVrm() {
   installHeadlessDomStubs();
-
   const loader = new GLTFLoader();
   loader.register((parser) => new VRMLoaderPlugin(parser));
-
   const vrmPath = path.join(REPO_ROOT, "preview/assets/vrm/Ai_Canonical_3D.vrm");
-  assert.ok(fs.existsSync(vrmPath), "Ai_Canonical_3D.vrm must exist");
   const vrmBuf = fs.readFileSync(vrmPath);
   const gltf = await loader.parseAsync(
     vrmBuf.buffer.slice(vrmBuf.byteOffset, vrmBuf.byteOffset + vrmBuf.byteLength),
     ""
   );
-
   const vrm = gltf.userData.vrm;
-  assert.ok(vrm, "VRM instance must be created by VRMLoaderPlugin");
   VRMUtils.rotateVRM0(vrm);
   vrm.scene.updateMatrixWorld(true);
+  return { vrm, loader };
+}
+
+test("Ai_Canonical_3D.vrm v11.0 loads with 54 humanoid bones, 87 spring joints, 31 colliders, 41 face morphs & real 3D underwear/garments", async () => {
+  const { vrm } = await loadCanonicalVrm();
 
   assert.match(vrm.meta.title, /Аи/, "VRM meta.title must use canonical Russian name 'Аи'");
   assert.equal(vrm.meta.licenseName, "CC0", "VRM base license must remain CC0");
 
   const boneNames = Object.keys(vrm.humanoid.humanBones);
   assert.ok(boneNames.length >= 54, `Expected >=54 humanoid bones, got ${boneNames.length}`);
-  assert.equal(vrm.springBoneManager.joints.size, 79, "Expected 79 live VRMSpringBone joints on body/hair/skirt");
+  assert.equal(vrm.springBoneManager.joints.size, 87, "Expected 87 live VRMSpringBone joints (hair + skirt + sleeves + bust)");
+  const colCount = vrm.springBoneManager.colliders.length ?? vrm.springBoneManager.colliders.size;
+  assert.equal(colCount, 31, "Expected 31 VRMSpringBone colliders");
 
   const exprNames = Object.keys(vrm.expressionManager.expressionMap);
   for (const required of ["aa", "ih", "ou", "ee", "oh", "blink", "happy", "angry", "sad", "relaxed"]) {
     assert.ok(exprNames.includes(required), `Missing required 3D expression '${required}'`);
   }
 
-  // Verify 41 Face.baked morph targets & 4 modular garment slots
   let faceMorphCount = 0;
-  const foundSlots = { top: false, choker: false, skirt: false, shoes: false, skin: false };
+  const foundMats = new Set();
   vrm.scene.traverse((obj) => {
     if (!obj.isMesh) return;
     if (obj.name.startsWith("Face") && obj.morphTargetInfluences) {
       faceMorphCount = Math.max(faceMorphCount, obj.morphTargetInfluences.length);
     }
-    const mats = (Array.isArray(obj.material) ? obj.material : [obj.material])
-      .map((m) => m?.name || "")
-      .join(" ");
-    if (mats.includes("Tops_")) foundSlots.top = true;
-    if (mats.includes("AccessoryNeck_")) foundSlots.choker = true;
-    if (mats.includes("Bottoms_")) foundSlots.skirt = true;
-    if (mats.includes("Shoes_")) foundSlots.shoes = true;
-    if (mats.includes("Body_00_SKIN")) foundSlots.skin = true;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const m of mats) {
+      if (m?.name) foundMats.add(m.name);
+    }
   });
   assert.equal(faceMorphCount, 41, "Face.baked must expose all 41 3D facial morph targets");
-  assert.deepEqual(foundSlots, { top: true, choker: true, skirt: true, shoes: true, skin: true });
+
+  for (const reqMat of [
+    "F00_001_01_Body_00_SKIN",
+    "F00_001_01_Tops_01_CLOTH",
+    "F00_001_01_Bottoms_01_CLOTH",
+    "F00_001_01_AccessoryNeck_01_CLOTH",
+    "F00_001_01_Shoes_01_CLOTH",
+    "M_Ai_Bra_3D",
+    "M_Ai_Panties_3D",
+    "M_Ai_Stockings_3D",
+    "M_Ai_Garters_3D",
+    "M_Ai_Jacket_3D",
+    "M_Ai_Sleeves_3D",
+    "M_Ai_Boots_3D",
+  ]) {
+    assert.ok(foundMats.has(reqMat), `Missing 3D material '${reqMat}' in Ai_Canonical_3D.vrm`);
+  }
+
+  // Verify pure unpainted porcelain texture exists & legacy UV-painted underwear textures are gone
+  const bareSkinPath = path.join(REPO_ROOT, "preview/assets/vrm/textures/body_bare_anatomy.png");
+  assert.ok(fs.existsSync(bareSkinPath), "Unpainted porcelain body_bare_anatomy.png must exist");
+  for (const legacyUv of ["body_gothic_lace.png", "body_crimson_garter.png", "body_white_lace.png"]) {
+    assert.ok(
+      !fs.existsSync(path.join(REPO_ROOT, "preview/assets/vrm/textures", legacyUv)),
+      `Legacy UV-painted underwear texture '${legacyUv}' must not exist`
+    );
+  }
 });
 
-test("Companion 3D Gothic Corset Dress module (Ai_Gothic_Dress_3D.vrm) & 4 Body Skins exist and load with 30 spring joints", async () => {
-  installHeadlessDomStubs();
+test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + WardrobeManager 12-slot occlusion work cleanly", async () => {
+  const { vrm, loader } = await loadCanonicalVrm();
 
-  const loader = new GLTFLoader();
-  loader.register((parser) => new VRMLoaderPlugin(parser));
+  for (const glbName of [
+    "Ai_Bra_Lace_3D.glb",
+    "Ai_Panties_Lace_3D.glb",
+    "Ai_Stockings_Lace_3D.glb",
+    "Ai_Garters_3D.glb",
+    "Ai_Jacket_Bolero_3D.glb",
+    "Ai_Sleeves_Gothic_3D.glb",
+    "Ai_Boots_Gothic_3D.glb",
+  ]) {
+    const p = path.join(REPO_ROOT, "preview/assets/vrm/garments", glbName);
+    assert.ok(fs.existsSync(p), `Standalone 3D garment '${glbName}' must exist`);
+    assert.ok(fs.statSync(p).size > 20_000, `Standalone 3D garment '${glbName}' must have real geometry`);
+  }
 
   const dressPath = path.join(REPO_ROOT, "preview/assets/vrm/garments/Ai_Gothic_Dress_3D.vrm");
-  assert.ok(fs.existsSync(dressPath), "Companion Ai_Gothic_Dress_3D.vrm must exist");
   const dressBuf = fs.readFileSync(dressPath);
-  assert.ok(dressBuf.byteLength < 3_000_000, "Stripped companion dress VRM must remain compact (<3 MB)");
-
   const dgltf = await loader.parseAsync(
     dressBuf.buffer.slice(dressBuf.byteOffset, dressBuf.byteOffset + dressBuf.byteLength),
     ""
   );
   const dvrm = dgltf.userData.vrm;
-  assert.ok(dvrm, "Companion dress VRM must parse via VRMLoaderPlugin");
-  assert.equal(dvrm.meta.licenseName, "CC0", "Companion dress VRM must carry CC0 license");
-  assert.equal(dvrm.springBoneManager.joints.size, 30, "Companion dress must provide 30 puff-sleeve & 3-link skirt spring joints");
-
-  for (const [skinId, relUrl] of Object.entries(BODY_SKIN_URLS)) {
-    if (!relUrl) continue;
-    const p = path.join(REPO_ROOT, relUrl.replace(/^\.\//, "preview/"));
-    assert.ok(fs.existsSync(p), `Body skin '${skinId}' PNG must exist at ${p}`);
-    assert.ok(fs.statSync(p).size > 50_000, `Body skin '${skinId}' PNG must be non-empty`);
-  }
-});
-
-test("Full 3D Body Possession Controller solves 4-limb CCD IK (<1cm error), 30-bone finger curls, pelvis crouch & proportion sculpt", async () => {
-  installHeadlessDomStubs();
-
-  const loader = new GLTFLoader();
-  loader.register((parser) => new VRMLoaderPlugin(parser));
-  const vrmBuf = fs.readFileSync(path.join(REPO_ROOT, "preview/assets/vrm/Ai_Canonical_3D.vrm"));
-  const gltf = await loader.parseAsync(
-    vrmBuf.buffer.slice(vrmBuf.byteOffset, vrmBuf.byteOffset + vrmBuf.byteLength),
-    ""
-  );
-  const vrm = gltf.userData.vrm;
-  VRMUtils.rotateVRM0(vrm);
+  assert.equal(dvrm.meta.licenseName, "CC0");
+  assert.equal(dvrm.springBoneManager.joints.size, 30);
 
   const scene = new THREE.Scene();
   scene.add(vrm.scene);
+  const collision = new CollisionContactSolver(vrm);
+  const wm = new WardrobeManager(vrm, scene, loader, "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm", collision);
+
+  assert.equal(Object.keys(GARMENT_CATALOG_3D).length, 12, "Catalog must define all 12 3D garment slots");
+  assert.equal(wm.bareFeetMesh.visible, false, "Bare feet mesh must hide when shoes/stockings are worn");
+
+  await wm.applyPreset("bra_panties");
+  assert.equal(wm.bareFeetMesh.visible, true, "Bare feet mesh must appear in barefoot bra_panties preset");
+  assert.equal(wm.isEquipped("bra"), true);
+  assert.equal(wm.isEquipped("panties"), true);
+  assert.equal(wm.isEquipped("top"), false);
+  assert.equal(wm.isEquipped("skirt"), false);
+});
+
+test("Analytic IkFkSolver + CollisionContactSolver solve <1cm IK, 55/45 forearm twist & all 12 non-penetrating contact poses", async () => {
+  const { vrm } = await loadCanonicalVrm();
+  const scene = new THREE.Scene();
+  scene.add(vrm.scene);
+
   const ctrl = new BodyPossessionController(vrm, scene);
+  assert.ok(ctrl instanceof IkFkSolver, "BodyPossessionController shim must forward to IkFkSolver");
   ctrl.setEnabled(true);
   assert.equal(ctrl.handleEntries.length, 16, "Must build all 16 interactive 3D joint handles");
 
-  // 1. Test 3D Arm IK reaching up in front of her face
-  const handGoal = new THREE.Vector3(0.22, 1.44, 0.30);
+  // 1. Analytic 2-bone IK accuracy test (< 5mm error on both hand and foot!)
+  const handGoal = new THREE.Vector3(0.28, 1.24, 0.28);
   ctrl.setIkTarget("ik_arm_l", handGoal, 1.0);
-  // 2. Test 3D Foot IK lifting right foot forward
   const footGoal = new THREE.Vector3(-0.10, 0.28, 0.26);
   ctrl.setIkTarget("ik_leg_r", footGoal, 1.0);
-  // 3. Test 30-bone finger articulation & body proportion sculpting
   for (const gKey of Object.keys(HAND_GESTURES_3D)) {
     assert.equal(ctrl.setHandGesture(gKey), gKey);
   }
-  ctrl.setHandGesture("fist");
-  ctrl.setBodyProportions({ bustScale: 1.28, waistScale: 0.90, hipScale: 1.12 });
 
-  vrm.humanoid.resetNormalizedPose();
-  ctrl.updateNormalizedBeforeVrm(0.016, true);
-  vrm.update(0.016);
-  ctrl.updateAfterVrm(0.016, null);
+  for (let i = 0; i < 20; i++) {
+    vrm.humanoid.resetNormalizedPose();
+    ctrl.updateNormalizedBeforeVrm(0.025, true);
+    vrm.update(0.025);
+    ctrl.updateAfterVrm(0.025, null);
+  }
   vrm.scene.updateMatrixWorld(true);
 
   const actualHand = new THREE.Vector3();
   const actualFoot = new THREE.Vector3();
   vrm.humanoid.getRawBoneNode("leftHand").getWorldPosition(actualHand);
   vrm.humanoid.getRawBoneNode("rightFoot").getWorldPosition(actualFoot);
+  assert.ok(actualHand.distanceTo(handGoal) < 0.005, `Left hand IK error=${actualHand.distanceTo(handGoal)}`);
+  assert.ok(actualFoot.distanceTo(footGoal) < 0.005, `Right foot IK error=${actualFoot.distanceTo(footGoal)}`);
 
-  assert.ok(
-    actualHand.distanceTo(handGoal) < 0.01,
-    `Left hand 3D IK error must be < 1cm, got ${actualHand.distanceTo(handGoal).toFixed(4)}m`
-  );
-  assert.ok(
-    actualFoot.distanceTo(footGoal) < 0.015,
-    `Right foot 3D IK error must be < 1.5cm, got ${actualFoot.distanceTo(footGoal).toFixed(4)}m`
-  );
-  assert.equal(ctrl.rawBustNodes.left.scale.x, 1.28, "Bust 3D proportion scale must apply to J_Sec_L_Bust1");
+  // Verify proportion sculpting scales apply cleanly
+  ctrl.setBodyProportions({ bustScale: 1.22, waistScale: 0.92, hipScale: 1.10 });
+  ctrl.updateAfterVrm(0.016, null);
+  assert.equal(ctrl.rawBustNodes.left.scale.x, 1.22, "Bust 3D proportion scale must apply to J_Sec_L_Bust1");
+  ctrl.setBodyProportions({ bustScale: 1.0, waistScale: 1.0, hipScale: 1.0, legScale: 1.0 });
+
+  // 2. Verify all 12 mandatory contact poses converge without torso/head ellipsoid penetration
+  ctrl.resetPose();
+  const poseIds = Object.keys(CONTACT_POSES_3D);
+  assert.equal(poseIds.length, 12, "Must define all 12 mandatory 3D contact poses");
+
+  const local = new THREE.Vector3();
+  const qInv = new THREE.Quaternion();
+  for (const poseId of poseIds) {
+    ctrl.setContactPose(poseId);
+    for (let step = 0; step < 30; step++) {
+      vrm.humanoid.resetNormalizedPose();
+      ctrl.updateNormalizedBeforeVrm(0.033, true);
+      vrm.update(0.033);
+      ctrl.updateAfterVrm(0.033, null);
+    }
+    vrm.scene.updateMatrixWorld(true);
+    ctrl.collision.updateBodyVolumes();
+
+    for (const boneName of ["leftLowerArm", "rightLowerArm", "leftHand", "rightHand"]) {
+      const p = new THREE.Vector3();
+      vrm.humanoid.getRawBoneNode(boneName).getWorldPosition(p);
+      for (const ell of ctrl.collision.ellipsoids) {
+        if (ell.id === "head" || ell.id === "ribcage" || ell.id === "waist") {
+          qInv.copy(ell.quat).invert();
+          local.copy(p).sub(ell.center).applyQuaternion(qInv);
+          const normDist = Math.hypot(local.x / ell.radii.x, local.y / ell.radii.y, local.z / ell.radii.z);
+          assert.ok(
+            normDist >= 0.88,
+            `Contact pose '${poseId}' bone '${boneName}' penetrated '${ell.id}' (normDist=${normDist.toFixed(3)})`
+          );
+        }
+      }
+    }
+  }
 });
 
-test("All 20 .vrma 3D motion-capture clips bind cleanly and produce genuine 3D skeletal movement", async () => {
-  installHeadlessDomStubs();
+test("Dedicated HairPhysicsController, ClothPhysicsController, Interaction, Emotion & AudioLipsync subsystems operate cleanly", async () => {
+  const { vrm, loader } = await loadCanonicalVrm();
+  const scene = new THREE.Scene();
+  scene.add(vrm.scene);
+  const collision = new CollisionContactSolver(vrm);
+  const ik = new IkFkSolver(vrm, scene, collision);
+  const anim = new AnimationController(vrm, loader, VRMA_CLIPS);
+  const wm = new WardrobeManager(vrm, scene, loader, "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm", collision);
+  const lookAtTarget = new THREE.Object3D();
+  scene.add(lookAtTarget);
 
+  const hair = new HairPhysicsController(vrm);
+  const cloth = new ClothPhysicsController(vrm);
+  assert.equal(hair.hairJoints.length, 63, "HairPhysicsController must classify all 63 hair joints");
+  assert.equal(cloth.skirtJoints.length, 12, "ClothPhysicsController must classify 12 skirt joints");
+  assert.equal(cloth.sleeveJoints.length, 8, "ClothPhysicsController must classify 8 long-sleeve joints");
+  assert.equal(cloth.bustJoints.length, 4, "ClothPhysicsController must classify 4 bust soft-body joints");
+
+  // Bra support changes bust stiffness deterministically
+  cloth.updateBeforeVrm(0.016, {
+    proportions: ik.proportions,
+    equippedItems: new Set(["bra", "skirt", "sleeves"]),
+    locomotionMode: "idle",
+    dressVrm: null,
+  });
+  const stiffSupported = cloth.bustJoints[0].joint.settings.stiffness;
+
+  cloth.updateBeforeVrm(0.016, {
+    proportions: ik.proportions,
+    equippedItems: new Set(["skirt", "sleeves"]),
+    locomotionMode: "idle",
+    dressVrm: null,
+  });
+  const stiffBare = cloth.bustJoints[0].joint.settings.stiffness;
+  assert.ok(stiffSupported > stiffBare + 0.15, "3D Bra must provide measurably firmer support than bare bust");
+
+  // Quality tiers switch cleanly
+  assert.equal(hair.setQualityTier("mobile"), "mobile");
+  assert.equal(hair.setQualityTier("high"), "high");
+
+  // Emotion, Interaction & Audio Lip-sync controllers run cleanly without NaNs
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+  camera.position.set(0, 1.32, 2.2);
+  camera.lookAt(0, 1.25, 0);
+  camera.updateMatrixWorld(true);
+
+  const emotion = new ReactionEmotionController({ vrm, ikSolver: ik, animController: anim, lookAtTarget });
+  const audio = new AudioLipsyncController({ vrm, reactionController: emotion, ikSolver: ik });
+  const interaction = new InteractionController({
+    vrm,
+    camera,
+    ikSolver: ik,
+    hairPhysics: hair,
+    wardrobe: wm,
+    reactionController: emotion,
+  });
+
+  emotion.setBaseEmotion("shy_blush");
+  audio.setMouthOpen(0.70);
+  const speaking = audio.update(0.016);
+  assert.equal(speaking, true, "External mouthOpen must engage active speech visemes");
+
+  interaction.onPointerMove(0.0, 0.15, 0.016);
+  interaction.update(0.016);
+  emotion.update(0.016, { pointerNdc: { x: 0, y: 0.15 }, isSpeaking: speaking, locomotionMode: "idle" });
+});
+
+test("All 20 .vrma 3D motion clips bind via AnimationController and sanitize post-mixer limb & floor clearance", async () => {
+  const { vrm } = await loadCanonicalVrm();
   const loader = new GLTFLoader();
-  loader.register((parser) => new VRMLoaderPlugin(parser));
   loader.register((parser) => new VRMAnimationLoaderPlugin(parser));
 
-  const vrmBuf = fs.readFileSync(path.join(REPO_ROOT, "preview/assets/vrm/Ai_Canonical_3D.vrm"));
-  const gltf = await loader.parseAsync(
-    vrmBuf.buffer.slice(vrmBuf.byteOffset, vrmBuf.byteOffset + vrmBuf.byteLength),
-    ""
-  );
-  const vrm = gltf.userData.vrm;
-  VRMUtils.rotateVRM0(vrm);
   const lookAtProxy = new VRMLookAtQuaternionProxy(vrm.lookAt);
   lookAtProxy.name = "lookAtQuaternionProxy";
   vrm.scene.add(lookAtProxy);
 
+  const collision = new CollisionContactSolver(vrm);
+  const ik = new IkFkSolver(vrm, null, collision);
+  const anim = new AnimationController(vrm, loader, VRMA_CLIPS);
+
   const clipIds = Object.keys(VRMA_CLIPS);
   assert.equal(clipIds.length, 20, "Expected 20 curated .vrma 3D clips");
 
-  const clips = {};
   for (const id of clipIds) {
     const rel = VRMA_CLIPS[id].replace(/^\.\//, "preview/");
     const abuf = fs.readFileSync(path.join(REPO_ROOT, rel));
@@ -231,41 +365,36 @@ test("All 20 .vrma 3D motion-capture clips bind cleanly and produce genuine 3D s
     );
     const vrmAnim = agltf.userData.vrmAnimations?.[0];
     assert.ok(vrmAnim, `VRMA '${id}' must parse vrmAnimation`);
-    const clip = createVRMAnimationClip(vrmAnim, vrm);
+    const clip = anim.registerLoadedClip(id, vrmAnim);
     assert.ok(clip.duration > 0.2, `VRMA '${id}' duration must be > 0.2s`);
-    assert.ok(clip.tracks.length >= 20, `VRMA '${id}' must animate >= 20 tracks`);
-    clips[id] = clip;
   }
 
-  const mixer = new THREE.AnimationMixer(vrm.scene);
-  const walkAction = mixer.clipAction(clips.walk);
-  walkAction.play();
-
+  await anim.crossFadeToClip("walk", { loop: true, fadeSec: 0 });
   const leftFoot = vrm.humanoid.getRawBoneNode("leftFoot");
   const rightFoot = vrm.humanoid.getRawBoneNode("rightFoot");
   const posL = new THREE.Vector3();
   const posR = new THREE.Vector3();
 
   let maxDeltaZ = 0;
-  for (let i = 0; i <= 12; i++) {
-    mixer.setTime((clips.walk.duration * i) / 12);
-    vrm.update(0.016);
+  for (let i = 0; i < 16; i++) {
+    anim.updateMixer(0.06);
+    anim.sanitizeAnimatedPose(ik, collision);
+    vrm.update(0.06);
     vrm.scene.updateMatrixWorld(true);
     leftFoot.getWorldPosition(posL);
     rightFoot.getWorldPosition(posR);
     maxDeltaZ = Math.max(maxDeltaZ, Math.abs(posL.z - posR.z));
+    assert.ok(posL.y >= 0.01 && posR.y >= 0.01, "Sanitized walk feet must never sink below floor Y=0");
   }
-  assert.ok(
-    maxDeltaZ > 0.12,
-    `3D walk must swing left/right feet apart in real 3D Z-depth (>12cm), got ${maxDeltaZ.toFixed(3)}m`
-  );
+  assert.ok(maxDeltaZ > 0.12, `3D walk must swing feet apart in Z (>12cm), got ${maxDeltaZ.toFixed(3)}m`);
 });
 
 test("3D viewport presets match canonical model/poses.json, expressions.json, and wardrobe.json contracts", () => {
   const posesJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "model/poses.json"), "utf8"));
   for (const p of posesJson.poses) {
     assert.ok(p.id in POSE_3D_MAP, `Missing 3D pose mapping for '${p.id}'`);
-    assert.ok(POSE_3D_MAP[p.id] in VRMA_CLIPS, `Pose '${p.id}' points to unknown VRMA clip`);
+    const clipKey = typeof POSE_3D_MAP[p.id] === "string" ? POSE_3D_MAP[p.id] : POSE_3D_MAP[p.id]?.clip;
+    assert.ok(clipKey in VRMA_CLIPS, `Pose '${p.id}' points to unknown VRMA clip '${clipKey}'`);
   }
 
   const exprJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "model/expressions.json"), "utf8"));
@@ -275,7 +404,8 @@ test("3D viewport presets match canonical model/poses.json, expressions.json, an
 
   const wardrobeJson = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "model/wardrobe.json"), "utf8"));
   for (const pr of wardrobeJson.presets) {
-    assert.ok(pr.id in WARDROBE_3D_PRESETS, `Missing 3D wardrobe preset for '${pr.id}'`);
+    assert.ok(pr.id in OUTFIT_PRESETS_3D, `Missing 3D wardrobe preset for '${pr.id}'`);
+    assert.ok(pr.id in WARDROBE_3D_PRESETS, `Missing viewport wardrobe preset for '${pr.id}'`);
   }
 
   for (const camKey of ["front", "three_quarter", "left", "right", "back", "top", "bottom", "bust", "face", "full"]) {

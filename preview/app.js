@@ -370,16 +370,19 @@ async function init() {
         onProgress: (ratio, loaded) => {
           const pct = Math.min(100, Math.round(ratio * 100));
           const mb = (loaded / 1e6).toFixed(1);
-          hudStatus.textContent = `Загрузка 3D VRM Аи v10.0: ${pct}% (${mb} МБ)…`;
+          hudStatus.textContent = `Загрузка 3D VRM Аи v11.0: ${pct}% (${mb} МБ)…`;
         },
         onReady: (diag) => {
-          hudStatus.textContent = `v10.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.springJoints + 30} физ-костей · ${diag.faceMorphs || 41} морф · 20 VRMA)`;
+          hudStatus.textContent = `v11.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 12 3D-вещей · 20 VRMA)`;
         },
         onPoseChanged: (info) => {
           const pill = document.getElementById("possession-status-pill");
           if (pill) {
-            pill.textContent = info.labelRu;
-            pill.classList.add("high");
+            pill.textContent = info.labelRu || "Свободно";
+            pill.classList.toggle("high", Boolean(info.contactPose || info.handleId));
+          }
+          for (const b of document.querySelectorAll("#contact-pose-chips button[data-cpose]")) {
+            b.classList.toggle("active", (b.dataset.cpose || null) === (info.contactPose || null));
           }
         },
         onHitZone: (hit) => {
@@ -416,6 +419,10 @@ async function init() {
       vp.init()
         .then(() => {
           vrmViewport = vp;
+          if (analyser && audioCtx) {
+            vp.attachAudioAnalyser(analyser, audioCtx.sampleRate);
+          }
+          syncVrmWardrobeChips();
           if (activeEngineMode !== "psd2d") {
             char3dHost.hidden = false;
             canvas.hidden = true;
@@ -743,6 +750,9 @@ async function init() {
     }
     if (audioCtx.state === "suspended") {
       audioCtx.resume().catch(() => {});
+    }
+    if (vrmViewport && analyser) {
+      vrmViewport.attachAudioAnalyser(analyser, audioCtx.sampleRate);
     }
     return analyser;
   }
@@ -1243,37 +1253,53 @@ async function init() {
     showReactionToast("3D-поза Аи", "Фух, размялась! Все суставы и конечности вернулись в естественную стойку~");
   });
 
-  document.getElementById("vrm-outfit-chips")?.addEventListener("click", (e) => {
+  document.getElementById("vrm-outfit-chips")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-vrmoutfit]");
     if (!btn || !vrmViewport) return;
     if (activeEngineMode === "psd2d") applyEngineMode("character");
-    vrmViewport.applyWardrobePreset(btn.dataset.vrmoutfit);
+    await vrmViewport.applyWardrobePreset(btn.dataset.vrmoutfit);
     syncVrmWardrobeChips();
     const labels = {
-      gothic_ballgown: "Ого! Настоящее корсетное готическое платье с пышными рукавами и каблуками~ Как я тебе?",
-      pure_anatomy: "Э-эй!! Совсем без одежды?! Не разглядывай так пристально...",
-      base_lingerie: "Кружевной комплект и бордовые чулки на подвязках... только между нами~",
+      gothic_dress: "Вечернее готическое платье 3D с пышными рукавами и ботильонами~",
+      gothic_jacket: "Укороченный готический жакет с длинными рукавами и ботильонами!",
+      lingerie_garter: "Реальный 3D кружевной бюстгальтер с застёжкой, трусики, пояс и чулки~",
+      bra_panties: "3D кружевной комплект белья (босиком)~",
     };
     if (labels[btn.dataset.vrmoutfit]) {
       showReactionToast("3D Гардероб Аи", labels[btn.dataset.vrmoutfit]);
-      vrmViewport.setEmotion(btn.dataset.vrmoutfit === "gothic_ballgown" ? "proud" : "shy_blush");
+      vrmViewport.setEmotion(
+        btn.dataset.vrmoutfit === "gothic_dress" || btn.dataset.vrmoutfit === "gothic_jacket" ? "proud" : "shy_blush"
+      );
     }
   });
 
-  document.getElementById("vrm-slot-toggles")?.addEventListener("click", (e) => {
+  document.getElementById("vrm-slot-toggles")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-vslot]");
     if (!btn || !vrmViewport) return;
     const slot = btn.dataset.vslot;
     const cur = Boolean(vrmViewport.getWardrobeState().slots[slot]);
-    vrmViewport.setGarmentSlotVisible(slot, !cur);
+    await vrmViewport.setGarmentSlotVisible(slot, !cur);
     syncVrmWardrobeChips();
   });
 
-  document.getElementById("body-skin-chips")?.addEventListener("click", async (e) => {
-    const btn = e.target.closest("button[data-bskin]");
+  document.getElementById("contact-pose-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-cpose]");
     if (!btn || !vrmViewport) return;
-    await vrmViewport.setBodySkin(btn.dataset.bskin);
-    syncVrmWardrobeChips();
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    const cpose = btn.dataset.cpose || null;
+    vrmViewport.setContactPose(cpose);
+    for (const b of document.querySelectorAll("#contact-pose-chips button[data-cpose]")) {
+      b.classList.toggle("active", b === btn);
+    }
+  });
+
+  document.getElementById("quality-tier-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-qtier]");
+    if (!btn || !vrmViewport) return;
+    const tier = vrmViewport.setQualityTier(btn.dataset.qtier);
+    for (const b of document.querySelectorAll("#quality-tier-chips button[data-qtier]")) {
+      b.classList.toggle("active", b.dataset.qtier === tier);
+    }
   });
 
   // Wire Right-Drawer 3D Physics, Body Proportion Sculpt & 41-Morph Facial Sliders

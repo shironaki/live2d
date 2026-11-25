@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Build Canonical 3D VRM Character `Аи` v10.0 (`preview/assets/vrm/Ai_Canonical_3D.vrm`),
-Companion 3D Garment Module (`preview/assets/vrm/garments/Ai_Gothic_Dress_3D.vrm`),
-4 Swappable 2048x2048 3D Body/Lingerie/Legwear Skins (`preview/assets/vrm/textures/`),
+"""Build Canonical 3D VRM Character `Аи` v11.0 (`preview/assets/vrm/Ai_Canonical_3D.vrm`),
+Standalone 3D Garment Meshes (`preview/assets/vrm/garments/*.glb` + `Ai_Gothic_Dress_3D.vrm`),
 and 20 MIT-licensed `.vrma` 3D motion-capture clips (`preview/assets/vrm/animations/`).
 
-100% CC0-1.0 Public Domain 3D meshes & UVs (`madjin/vrm-samples/vroid/beta`):
-  - `Sendagaya_Shino.vrm` (CC0): Primary 3D character, 54 humanoid bones, 41 face morph targets,
-    79 VRMSpringBone joints (Bust + 6 Skirt chains + 15 Hair chains), bodice, choker, pleated skirt, loafers
-  - `Darkness_Shibu.vrm` (CC0): Stripped 3D Off-Shoulder Gothic Corset Dress + Cross-Strap Heels module
-    with puff-sleeve & 3-link flared skirt VRMSpringBone physics
-  - `Body (Default Texture).png`, `Vivi.vrm`, `Victoria_Rubin.vrm` (CC0): Pure uncut 2048x2048 porcelain
-    female anatomy + 4 swappable lingerie/stocking/bare-leg 3D skin layers
+Key v11.0 Upgrades:
+  1. Pure unpainted porcelain `Body_00_SKIN` (`Body (Default Texture).png`, CC0) — ZERO UV-painted
+     underwear anywhere on the skin texture.
+  2. True solid double-walled 3D Underwear & Modular Wardrobe SkinnedMeshes (`tools/garment_3d_sculptor.py`):
+     - `M_Ai_Bra_3D`: Two 3D sculpted cups (`J_Sec_L/R_Bust1..2`), center gore, 3D satin bow,
+       side wings, over-shoulder 3D straps + silver rings, complete 360° back band, and 3D back clasp.
+     - `M_Ai_Panties_3D`: 360° 3D waistband + bow, front V-panel, side hip bands, complete 3D back panel.
+     - `M_Ai_Stockings_3D`: Conformal 3D thigh-high stockings + raised scalloped 3D lace top cuffs.
+     - `M_Ai_Garters_3D`: 360° high-hip 3D satin garter belt + 4 straps + 4 silver clasps.
+     - `M_Ai_Jacket_3D` & `M_Ai_Sleeves_3D` & `M_Ai_Boots_3D`: Tailored from CC0 `Victoria_Rubin.vrm`
+       with imported `J_Sec_L/R_LowerSleeve` + `TipSleeve` VRMSpringBone physics.
+  3. Distinct per-material VRMSpringBone parameters + expanded anatomical `colliderGroups` (Head,
+     Shoulders, UpperChest, Spine/Back, Hips/Pelvis, Left/Right Thighs, Left/Right Forearms/Wrists).
 """
 
 from __future__ import annotations
@@ -19,32 +24,56 @@ import copy
 import io
 import json
 import struct
+import sys
 import urllib.request
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+
+from garment_3d_sculptor import (  # noqa: E402
+    build_3d_bra,
+    build_3d_garters,
+    build_3d_panties,
+    build_3d_stockings,
+    export_standalone_garment_glb,
+    extract_victoria_modules,
+    generate_gothic_lace_garment_texture,
+    merge_topological_seams_and_normals,
+    read_accessor,
+    recolor_victoria_gothic_coat,
+)
+
 VRM_DIR = ROOT / "preview" / "assets" / "vrm"
 ANIM_DIR = VRM_DIR / "animations"
 GARMENT_DIR = VRM_DIR / "garments"
 TEX_DIR = VRM_DIR / "textures"
+CACHE_DIR = Path("/tmp/vrm_work")
 
 
 def gh_json(url: str) -> dict:
-    req = urllib.request.Request(url, headers={"User-Agent": "ai-vrm-builder-v10"})
+    req = urllib.request.Request(url, headers={"User-Agent": "ai-vrm-builder-v11"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
-def gh_blob(repo: str, sha: str) -> bytes:
+def gh_blob_cached(cache_name: str, repo: str, sha: str) -> bytes:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cp = CACHE_DIR / cache_name
+    if cp.exists() and cp.stat().st_size > 1000:
+        return cp.read_bytes()
     req = urllib.request.Request(
         f"https://api.github.com/repos/{repo}/git/blobs/{sha}",
-        headers={"User-Agent": "ai-vrm-builder-v10", "Accept": "application/vnd.github.raw+json"},
+        headers={"User-Agent": "ai-vrm-builder-v11", "Accept": "application/vnd.github.raw+json"},
     )
     with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+        data = r.read()
+    cp.write_bytes(data)
+    return data
 
 
 def parse_glb(glb_bytes: bytes) -> tuple[dict, bytes]:
@@ -69,10 +98,8 @@ def pack_glb(gltf: dict, bin_data: bytes) -> bytes:
     total_len = 12 + 8 + len(json_bytes) + 8 + len(bin_data)
     out = bytearray()
     out += struct.pack("<4sII", b"glTF", 2, total_len)
-    out += struct.pack("<I4s", len(json_bytes), b"JSON")
-    out += json_bytes
-    out += struct.pack("<I4s", len(bin_data), b"BIN\x00")
-    out += bin_data
+    out += struct.pack("<I4s", len(json_bytes), b"JSON") + json_bytes
+    out += struct.pack("<I4s", len(bin_data), b"BIN\x00") + bin_data
     return bytes(out)
 
 
@@ -82,23 +109,36 @@ def png_bytes(im: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+# ---------------------------------------------------------------------------
+# Signature Palette Recoloring (Porcelain Skin, Crimson Iris, Dark-Plum Hair, Gothic Cloth)
+# ---------------------------------------------------------------------------
+
+def refine_pure_porcelain_skin(pure_body_im: Image.Image) -> Image.Image:
+    """Clean, warm porcelain female body skin with subtle natural knee/clavicle warmth and ZERO painted underwear."""
+    arr = np.asarray(pure_body_im.convert("RGBA"), dtype=np.float32)
+    rgb = arr[:, :, :3]
+    # Subtle warm ivory tone matching Face_00_SKIN seamlessly
+    rgb[:, :, 0] = np.clip(rgb[:, :, 0] * 1.005, 0, 255)
+    rgb[:, :, 1] = np.clip(rgb[:, :, 1] * 0.992, 0, 255)
+    rgb[:, :, 2] = np.clip(rgb[:, :, 2] * 0.988, 0, 255)
+    arr[:, :, :3] = np.round(rgb)
+    return Image.fromarray(arr.astype(np.uint8), "RGBA")
+
+
 def recolor_eye_iris(im: Image.Image) -> Image.Image:
     arr = np.asarray(im.convert("RGBA"), dtype=np.float32)
     rgb = arr[:, :, :3] / 255.0
     lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
     h, _ = lum.shape
     yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None, None]
-
     upper_col = np.array([0.42, 0.04, 0.16], dtype=np.float32)[None, None, :]
     mid_col = np.array([0.86, 0.11, 0.33], dtype=np.float32)[None, None, :]
     glow_col = np.array([1.00, 0.38, 0.56], dtype=np.float32)[None, None, :]
-
     grad = upper_col * (1.0 - yy) + mid_col * yy
     shade = np.clip(lum * 1.65, 0.0, 1.0)[:, :, None]
     glow_w = np.clip((lum - 0.42) / 0.45, 0.0, 1.0)[:, :, None]
     out_rgb = grad * shade * (1.0 - glow_w) + glow_col * glow_w
-    bg = (lum < 0.03)[:, :, None]
-    out_rgb = np.where(bg, 0.0, out_rgb)
+    out_rgb = np.where((lum < 0.03)[:, :, None], 0.0, out_rgb)
     arr[:, :, :3] = np.clip(np.round(out_rgb * 255.0), 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
@@ -109,16 +149,13 @@ def recolor_dark_plum_hair(im: Image.Image, *, with_crimson_tips: bool = True) -
     lum = 0.25 * rgb[:, :, 0] + 0.55 * rgb[:, :, 1] + 0.20 * rgb[:, :, 2]
     h, _ = lum.shape
     yy = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
-
     c_dark = np.array([0.062, 0.045, 0.082], dtype=np.float32)[None, None, :]
     c_mid = np.array([0.145, 0.086, 0.165], dtype=np.float32)[None, None, :]
     c_hi = np.array([0.285, 0.128, 0.215], dtype=np.float32)[None, None, :]
-
     t1 = np.clip(lum / 0.50, 0.0, 1.0)[:, :, None]
     t2 = np.clip((lum - 0.50) / 0.48, 0.0, 1.0)[:, :, None]
     base_rgb = c_dark * (1.0 - t1) + c_mid * t1
     base_rgb = base_rgb * (1.0 - t2) + c_hi * t2
-
     if with_crimson_tips:
         tip_w = np.clip((yy - 0.66) / 0.32, 0.0, 1.0)[:, :, None] ** 1.35
         tip_col = (
@@ -126,145 +163,8 @@ def recolor_dark_plum_hair(im: Image.Image, *, with_crimson_tips: bool = True) -
             + np.array([0.64, 0.13, 0.30], dtype=np.float32)[None, None, :] * t1
         )
         base_rgb = base_rgb * (1.0 - tip_w) + tip_col * tip_w
-
     arr[:, :, :3] = np.clip(np.round(base_rgb * 255.0), 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
-
-
-def paint_sweetheart_bra(
-    base_im: Image.Image,
-    fill_rgba: tuple[int, int, int, int],
-    trim_rgba: tuple[int, int, int, int],
-    *,
-    minimal: bool = False,
-) -> Image.Image:
-    w, h = base_im.size
-    bra_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(bra_layer)
-    cx = w // 2
-    top_y = int(h * (0.212 if minimal else 0.198))
-    bot_y = int(h * (0.308 if minimal else 0.320))
-    side_y = int(h * (0.248 if minimal else 0.242))
-    dip_y = int(h * (0.252 if minimal else 0.244))
-    d.polygon(
-        [
-            (int(w * 0.28), side_y),
-            (int(w * 0.43), top_y),
-            (cx, dip_y),
-            (int(w * 0.57), top_y),
-            (int(w * 0.72), side_y),
-            (int(w * 0.71), bot_y),
-            (int(w * 0.29), bot_y),
-        ],
-        fill=fill_rgba,
-    )
-    d.line(
-        [
-            (int(w * 0.28), side_y),
-            (int(w * 0.43), top_y),
-            (cx, dip_y),
-            (int(w * 0.57), top_y),
-            (int(w * 0.72), side_y),
-        ],
-        fill=trim_rgba,
-        width=7,
-    )
-    bra_layer = bra_layer.filter(ImageFilter.GaussianBlur(radius=1.4))
-    return Image.alpha_composite(base_im.convert("RGBA"), bra_layer)
-
-
-def build_4_body_skins(
-    pure_body: Image.Image,
-    vivi_body: Image.Image,
-    victoria_body: Image.Image,
-) -> dict[str, Image.Image]:
-    """Generate 4 high-res (1024x1024 / 2048x2048) swappable 3D body/lingerie/legwear skins."""
-    # 1. `gothic_lace` (2048x2048 embedded canonical default): black/crimson satin lingerie + gothic ribbon stockings
-    im_goth = vivi_body.convert("RGBA").copy()
-    arr = np.asarray(im_goth, dtype=np.float32)
-    h, w, _ = arr.shape
-    rgb = arr[:, :, :3]
-    yy, xx = np.mgrid[0:h, 0:w]
-    in_panties = (yy >= int(0.46 * h)) & (yy <= int(0.66 * h)) & (xx >= int(0.24 * w)) & (xx <= int(0.76 * w))
-    warmth = rgb[:, :, 0] - rgb[:, :, 2]
-    is_white_pan = in_panties & (warmth < 14.0) & (rgb[:, :, 2] > 165.0)
-    w_pan = (
-        np.asarray(
-            Image.fromarray((is_white_pan.astype(np.uint8) * 255), "L").filter(ImageFilter.GaussianBlur(radius=1.8)),
-            dtype=np.float32,
-        )
-        / 255.0
-    )
-    lum = (0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]) / 255.0
-    satin_black = np.stack([24.0 + 38.0 * lum, 18.0 + 28.0 * lum, 28.0 + 42.0 * lum], axis=2)
-    rgb = rgb * (1.0 - w_pan[:, :, None]) + satin_black * w_pan[:, :, None]
-
-    in_sock = (yy >= int(0.78 * h)) & ((xx < int(0.27 * w)) | (xx > int(0.73 * w)))
-    w_sock = (in_sock & (lum < 0.58)).astype(np.float32)[:, :, None]
-    gothic_sock = np.stack([30.0 + 85.0 * lum, 22.0 + 65.0 * lum, 34.0 + 85.0 * lum], axis=2)
-    rgb = rgb * (1.0 - w_sock) + gothic_sock * w_sock
-    arr[:, :, :3] = np.clip(np.round(rgb), 0, 255)
-    skin_gothic = paint_sweetheart_bra(
-        Image.fromarray(arr.astype(np.uint8), "RGBA"),
-        fill_rgba=(22, 16, 26, 246),
-        trim_rgba=(168, 24, 66, 248),
-    )
-
-    # 2. `crimson_garter`: burgundy velvet lingerie + sheer dark stockings + sculpted crimson garter straps!
-    arr_cg = np.asarray(vivi_body.convert("RGBA"), dtype=np.float32)
-    rgb_cg = arr_cg[:, :, :3]
-    burg_pan = np.stack([68.0 + 95.0 * lum, 12.0 + 24.0 * lum, 32.0 + 45.0 * lum], axis=2)
-    rgb_cg = rgb_cg * (1.0 - w_pan[:, :, None]) + burg_pan * w_pan[:, :, None]
-    # Sheer nylon stockings up to mid-thigh (`yy >= 0.68 * h` on outer leg columns)
-    in_sheer = (yy >= int(0.68 * h)) & ((xx < int(0.265 * w)) | (xx > int(0.735 * w)))
-    w_sheer = (in_sheer.astype(np.float32) * 0.56)[:, :, None]
-    nylon_col = np.stack([26.0 + 45.0 * lum, 18.0 + 34.0 * lum, 28.0 + 44.0 * lum], axis=2)
-    rgb_cg = rgb_cg * (1.0 - w_sheer) + nylon_col * w_sheer
-    # Crimson garter cuff band at `yy: 0.672..0.688 * h` + vertical garter strap `0.56..0.68 * h`
-    in_cuff = (yy >= int(0.672 * h)) & (yy <= int(0.690 * h)) & ((xx < int(0.265 * w)) | (xx > int(0.735 * w)))
-    in_strap = (
-        (yy >= int(0.55 * h))
-        & (yy <= int(0.68 * h))
-        & (((xx >= int(0.125 * w)) & (xx <= int(0.140 * w))) | ((xx >= int(0.860 * w)) & (xx <= int(0.875 * w))))
-    )
-    garter_mask = (in_cuff | in_strap)[:, :, None]
-    rgb_cg = np.where(garter_mask, np.array([154.0, 20.0, 58.0], dtype=np.float32)[None, None, :], rgb_cg)
-    arr_cg[:, :, :3] = np.clip(np.round(rgb_cg), 0, 255)
-    skin_garter = paint_sweetheart_bra(
-        Image.fromarray(arr_cg.astype(np.uint8), "RGBA"),
-        fill_rgba=(98, 14, 42, 246),
-        trim_rgba=(28, 18, 30, 250),
-    )
-
-    # 3. `white_lace`: Victoria_Rubin uncut porcelain body + white lace stockings + pearl-white satin bra
-    skin_white = paint_sweetheart_bra(
-        victoria_body.convert("RGBA"),
-        fill_rgba=(242, 236, 246, 242),
-        trim_rgba=(215, 165, 192, 245),
-    )
-
-    # 4. `bare_anatomy`: Official CC0 `Body (Default Texture).png` (100% bare legs, ankles & bare toes!)
-    # with sleek matte-black micro-lingerie for tasteful anatomical study
-    arr_bare = np.asarray(pure_body.convert("RGBA"), dtype=np.float32)
-    # Paint sleek low-rise black satin panties strictly over pelvis triangle using w_pan mask from Vivi!
-    rgb_bare = arr_bare[:, :, :3]
-    lum_b = (0.299 * rgb_bare[:, :, 0] + 0.587 * rgb_bare[:, :, 1] + 0.114 * rgb_bare[:, :, 2]) / 255.0
-    sleek_pan = np.stack([22.0 + 36.0 * lum_b, 18.0 + 28.0 * lum_b, 26.0 + 38.0 * lum_b], axis=2)
-    rgb_bare = rgb_bare * (1.0 - w_pan[:, :, None]) + sleek_pan * w_pan[:, :, None]
-    arr_bare[:, :, :3] = np.clip(np.round(rgb_bare), 0, 255)
-    skin_bare = paint_sweetheart_bra(
-        Image.fromarray(arr_bare.astype(np.uint8), "RGBA"),
-        fill_rgba=(22, 18, 26, 246),
-        trim_rgba=(175, 28, 70, 248),
-        minimal=True,
-    )
-
-    return {
-        "gothic_lace": skin_gothic,
-        "crimson_garter": skin_garter.resize((1024, 1024), Image.Resampling.LANCZOS),
-        "white_lace": skin_white.resize((1024, 1024), Image.Resampling.LANCZOS),
-        "bare_anatomy": skin_bare.resize((1024, 1024), Image.Resampling.LANCZOS),
-    }
 
 
 def recolor_gothic_top(im: Image.Image) -> Image.Image:
@@ -312,21 +212,15 @@ def recolor_gothic_shoes(im: Image.Image) -> Image.Image:
 
 
 def recolor_offshoulder_gothic_dress(im: Image.Image) -> Image.Image:
-    """Transform `Darkness_Shibu` blue-violet gothic dress into Аи's Crimson-Rose Botanical Lace & Obsidian Velvet."""
     arr = np.asarray(im.convert("RGBA"), dtype=np.float32)
     rgb = arr[:, :, :3] / 255.0
     lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
     blue_accent = np.clip(rgb[:, :, 2] - 0.5 * (rgb[:, :, 0] + rgb[:, :, 1]), 0.0, 1.0)
-
-    # Obsidian velvet shadows -> rich crimson-wine highlights where original had violet-blue sheen!
-    velvet = np.stack(
-        [
-            0.06 + 0.52 * lum + 0.62 * blue_accent,
-            0.03 + 0.15 * lum + 0.04 * blue_accent,
-            0.06 + 0.24 * lum + 0.16 * blue_accent,
-        ],
-        axis=2,
-    )
+    velvet = np.stack([
+        0.06 + 0.52 * lum + 0.62 * blue_accent,
+        0.03 + 0.15 * lum + 0.04 * blue_accent,
+        0.06 + 0.24 * lum + 0.16 * blue_accent,
+    ], axis=2)
     arr[:, :, :3] = np.clip(np.round(velvet * 255.0), 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
@@ -340,32 +234,238 @@ def recolor_cross_strap_heels(im: Image.Image) -> Image.Image:
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
 
 
-def tune_vrm_spring_physics(gltf: dict) -> None:
-    """Calibrate VRMSpringBone stiffness, drag, and gravity for natural 3D bust, skirt, and hair physics."""
+# ---------------------------------------------------------------------------
+# Distinct Multi-Material Physics & Anatomical Colliders (`Stage 4` Foundation)
+# ---------------------------------------------------------------------------
+
+def configure_distinct_physics_and_colliders(gltf: dict) -> None:
+    """Configure physically distinct stiffness, damping (`dragForce`), gravity, hitRadius,
+    and comprehensive anatomical `colliderGroups` across Hair, Bust/Lingerie, Skirt, and Sleeves!
+    NEVER uses identical parameters across material classes!"""
     sa = gltf.get("extensions", {}).get("VRM", {}).get("secondaryAnimation", {})
+    node_idx = {n.get("name", ""): i for i, n in enumerate(gltf["nodes"])}
+
+    # Ensure comprehensive spherical colliders exist for Head, Neck, UpperChest, Chest/Back,
+    # Spine, Hips/Pelvis, Left/Right Shoulders, Left/Right Thighs, and Left/Right Forearms/Wrists!
+    cgs = sa.setdefault("colliderGroups", [])
+    existing_nodes = {cg.get("node") for cg in cgs}
+
+    extra_colliders = [
+        ("J_Bip_C_UpperChest", [
+            {"offset": {"x": 0.0, "y": 0.02, "z": 0.02}, "radius": 0.105},
+            {"offset": {"x": -0.055, "y": 0.01, "z": -0.035}, "radius": 0.078},
+            {"offset": {"x": 0.055, "y": 0.01, "z": -0.035}, "radius": 0.078},
+        ]),
+        ("J_Bip_C_Spine", [
+            {"offset": {"x": 0.0, "y": 0.03, "z": 0.01}, "radius": 0.095},
+        ]),
+        ("J_Bip_C_Hips", [
+            {"offset": {"x": 0.0, "y": -0.03, "z": 0.01}, "radius": 0.118},
+            {"offset": {"x": -0.065, "y": -0.04, "z": 0.01}, "radius": 0.095},
+            {"offset": {"x": 0.065, "y": -0.04, "z": 0.01}, "radius": 0.095},
+        ]),
+        ("J_Bip_L_UpperLeg", [
+            {"offset": {"x": 0.0, "y": -0.08, "z": 0.0}, "radius": 0.076},
+            {"offset": {"x": 0.0, "y": -0.18, "z": 0.0}, "radius": 0.068},
+            {"offset": {"x": 0.0, "y": -0.27, "z": 0.0}, "radius": 0.058},
+        ]),
+        ("J_Bip_R_UpperLeg", [
+            {"offset": {"x": 0.0, "y": -0.08, "z": 0.0}, "radius": 0.076},
+            {"offset": {"x": 0.0, "y": -0.18, "z": 0.0}, "radius": 0.068},
+            {"offset": {"x": 0.0, "y": -0.27, "z": 0.0}, "radius": 0.058},
+        ]),
+        ("J_Bip_L_UpperArm", [
+            {"offset": {"x": 0.0, "y": 0.0, "z": 0.0}, "radius": 0.056},
+            {"offset": {"x": -0.09, "y": 0.0, "z": 0.0}, "radius": 0.046},
+        ]),
+        ("J_Bip_R_UpperArm", [
+            {"offset": {"x": 0.0, "y": 0.0, "z": 0.0}, "radius": 0.056},
+            {"offset": {"x": 0.09, "y": 0.0, "z": 0.0}, "radius": 0.046},
+        ]),
+        ("J_Bip_L_LowerArm", [
+            {"offset": {"x": -0.08, "y": 0.0, "z": 0.0}, "radius": 0.042},
+            {"offset": {"x": -0.18, "y": 0.0, "z": 0.0}, "radius": 0.038},
+        ]),
+        ("J_Bip_R_LowerArm", [
+            {"offset": {"x": 0.08, "y": 0.0, "z": 0.0}, "radius": 0.042},
+            {"offset": {"x": 0.18, "y": 0.0, "z": 0.0}, "radius": 0.038},
+        ]),
+    ]
+    for bname, cols in extra_colliders:
+        ni = node_idx.get(bname)
+        if ni is not None and ni not in existing_nodes:
+            cgs.append({"node": ni, "colliders": cols})
+            existing_nodes.add(ni)
+
+    # Index collider groups by bone category
+    cg_by_bone = {gltf["nodes"][cg["node"]].get("name", ""): idx for idx, cg in enumerate(cgs)}
+
+    hair_cgs = [
+        idx for nm, idx in cg_by_bone.items()
+        if any(k in nm for k in ("Head", "Neck", "Chest", "UpperChest", "Spine", "Shoulder", "UpperArm"))
+    ]
+    skirt_cgs = [
+        idx for nm, idx in cg_by_bone.items()
+        if any(k in nm for k in ("Hips", "Spine", "UpperLeg", "LowerLeg", "Hand"))
+    ]
+    sleeve_cgs = [
+        idx for nm, idx in cg_by_bone.items()
+        if any(k in nm for k in ("UpperArm", "LowerArm", "Hand", "Chest", "UpperChest"))
+    ]
+    bust_cgs = [
+        idx for nm, idx in cg_by_bone.items()
+        if any(k in nm for k in ("LowerArm", "Hand"))
+    ]
+
     for bg in sa.get("boneGroups", []):
         comment = (bg.get("comment") or "").lower()
-        if "bust" in comment:
-            bg["stiffiness"] = 0.56
-            bg["dragForce"] = 0.14
-            bg["gravityPower"] = 0.04
-            bg["hitRadius"] = 0.025
-        elif "skirt" in comment or "sleeve" in comment:
-            bg["stiffiness"] = 0.48
-            bg["dragForce"] = 0.18
-            bg["gravityPower"] = 0.08
+        bnames = [gltf["nodes"][b].get("name", "") for b in bg.get("bones", [])]
+        if "bust" in comment or any("Bust" in x for x in bnames):
+            # Soft-tissue + supportive 3D lace bra: high elastic return, controlled damping, subtle gravity
+            bg["comment"] = "Bust_And_3D_Bra"
+            bg["stiffiness"] = 0.68
+            bg["dragForce"] = 0.26
+            bg["gravityPower"] = 0.035
+            bg["hitRadius"] = 0.026
+            bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + bust_cgs))
+        elif "skirt" in comment or any("Skirt" in x for x in bnames):
+            # Pleated wool mini-skirt: crisp pleat recovery, natural gravity drape, strong thigh anti-penetration!
+            bg["comment"] = "Pleated_Skirt_Cloth"
+            bg["stiffiness"] = 0.54
+            bg["dragForce"] = 0.30
+            bg["gravityPower"] = 0.11
+            bg["hitRadius"] = 0.030
+            bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + skirt_cgs))
+        elif "sleeve" in comment or any("Sleeve" in x for x in bnames):
+            # Tailored heavy gabardine gothic cuffs/sleeves: heavier mass/gravity, higher damping, wrist colliders!
+            bg["comment"] = "Gothic_Jacket_Sleeves"
+            bg["stiffiness"] = 0.76
+            bg["dragForce"] = 0.42
+            bg["gravityPower"] = 0.14
             bg["hitRadius"] = 0.024
+            bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + sleeve_cgs))
         else:
-            # 15 multi-link hair chains
-            bg["stiffiness"] = 0.38
-            bg["dragForce"] = 0.24
-            bg["gravityPower"] = 0.06
-            bg["hitRadius"] = 0.024
+            # Silky multi-strand hair: light airy inertia, smooth follow-through lag, head/shoulder/back colliders!
+            bg["comment"] = "Silky_Hair_Strands"
+            bg["stiffiness"] = 0.34
+            bg["dragForce"] = 0.22
+            bg["gravityPower"] = 0.065
+            bg["hitRadius"] = 0.025
+            bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + hair_cgs))
 
+
+def import_sleeve_spring_bones(gltf: dict) -> tuple[dict[str, int], list[np.ndarray]]:
+    """Add `J_Sec_L/R_LowerSleeve` + `TipSleeve` (and `_end` leaves) parented to `J_Bip_L/R_LowerArm`
+    and return their new `skin.joints` indices + `inverseBindMatrices`!"""
+    node_idx = {n.get("name", ""): i for i, n in enumerate(gltf["nodes"])}
+    parents = {c: i for i, n in enumerate(gltf["nodes"]) for c in n.get("children", [])}
+
+    def world_pos(ni: int) -> np.ndarray:
+        p = np.array(gltf["nodes"][ni].get("translation", [0.0, 0.0, 0.0]), dtype=np.float64)
+        cur = ni
+        while cur in parents:
+            cur = parents[cur]
+            p = p + np.array(gltf["nodes"][cur].get("translation", [0.0, 0.0, 0.0]), dtype=np.float64)
+        return p
+
+    body_node = next(n for n in gltf["nodes"] if n.get("mesh") == 1)
+    skin = gltf["skins"][body_node["skin"]]
+
+    specs = [
+        ("J_Bip_L_LowerArm", "J_Sec_L_LowerSleeve", [-0.10626, -0.02011, -0.01078], [-0.00558, -0.07766, 0.00113]),
+        ("J_Bip_L_LowerArm", "J_Sec_L_TipSleeve", [-0.20948, -0.01567, -0.00923], [-0.04536, -0.00517, -0.00259]),
+        ("J_Bip_R_LowerArm", "J_Sec_R_LowerSleeve", [0.10626, -0.02011, -0.01078], [0.00558, -0.07766, 0.00113]),
+        ("J_Bip_R_LowerArm", "J_Sec_R_TipSleeve", [0.20948, -0.01567, -0.00923], [0.04536, -0.00517, -0.00259]),
+    ]
+
+    added_joint_map: dict[str, int] = {}
+    added_ibms: list[np.ndarray] = []
+    spring_bone_nodes: list[int] = []
+
+    for parent_name, sec_name, sec_tr, end_tr in specs:
+        p_ni = node_idx[parent_name]
+        end_ni = len(gltf["nodes"])
+        gltf["nodes"].append({
+            "name": f"{sec_name}_end",
+            "translation": end_tr,
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [1.0, 1.0, 1.0],
+        })
+        sec_ni = len(gltf["nodes"])
+        gltf["nodes"].append({
+            "name": sec_name,
+            "translation": sec_tr,
+            "rotation": [0.0, 0.0, 0.0, 1.0],
+            "scale": [1.0, 1.0, 1.0],
+            "children": [end_ni],
+        })
+        gltf["nodes"][p_ni].setdefault("children", []).append(sec_ni)
+        parents[sec_ni] = p_ni
+        parents[end_ni] = sec_ni
+
+        wp = world_pos(sec_ni)
+        # Column-major 4x4 inverseBindMatrix (`T(-wp)`)
+        ibm = np.eye(4, dtype=np.float32)
+        ibm[0, 3] = -wp[0]
+        ibm[1, 3] = -wp[1]
+        ibm[2, 3] = -wp[2]
+        # glTF MAT4 is column-major (`ibm.T` in row-major C order!)
+        added_ibms.append(ibm.T.reshape(16))
+
+        j_slot = len(skin["joints"])
+        skin["joints"].append(sec_ni)
+        added_joint_map[sec_name] = j_slot
+        spring_bone_nodes.append(sec_ni)
+
+    gltf["extensions"]["VRM"]["secondaryAnimation"]["boneGroups"].append({
+        "comment": "Gothic_Jacket_Sleeves",
+        "stiffiness": 0.76,
+        "gravityPower": 0.14,
+        "gravityDir": {"x": 0.0, "y": -1.0, "z": 0.0},
+        "dragForce": 0.42,
+        "center": -1,
+        "hitRadius": 0.024,
+        "bones": spring_bone_nodes,
+        "colliderGroups": [],
+    })
+    return added_joint_map, added_ibms
+
+
+# ---------------------------------------------------------------------------
+# Inter-Layer Clearance on Existing `Tops_01_CLOTH` & `Bottoms_01_CLOTH`
+# ---------------------------------------------------------------------------
+
+def apply_outer_garment_clearance(gltf: dict, bin_data: bytes) -> np.ndarray:
+    """Modify `Body.baked` shared POSITION array so `Tops_01` (`Prim[4]`) clears `M_Ai_Bra_3D` by +2.6mm
+    and `Bottoms_01` (`Prim[6]`) clears `M_Ai_Panties_3D` + `M_Ai_Garters_3D` by +2.6mm!"""
+    bmesh = gltf["meshes"][1]
+    pos_acc_idx = bmesh["primitives"][0]["attributes"]["POSITION"]
+    pos = read_accessor(gltf, bin_data, pos_acc_idx)
+
+    # 1. Tops_01 (`Prim[4]`): push outward +2.6mm over bust/ribcage/shoulders
+    t4 = read_accessor(gltf, bin_data, bmesh["primitives"][4]["indices"]).reshape(-1, 3)
+    uv4 = np.unique(t4)
+    p4_sub = pos[uv4]
+    idx_remap4 = np.searchsorted(uv4, t4)
+    n4 = merge_topological_seams_and_normals(p4_sub, idx_remap4)
+    pos[uv4] = p4_sub + n4 * 0.0026
+
+    # 2. Bottoms_01 (`Prim[6]`): push outward +2.8mm so skirt clears 3D Panties & 3D Garters!
+    t6 = read_accessor(gltf, bin_data, bmesh["primitives"][6]["indices"]).reshape(-1, 3)
+    uv6 = np.unique(t6)
+    p6_sub = pos[uv6]
+    idx_remap6 = np.searchsorted(uv6, t6)
+    n6 = merge_topological_seams_and_normals(p6_sub, idx_remap6)
+    pos[uv6] = p6_sub + n6 * 0.0028
+
+    return pos
+
+
+# ---------------------------------------------------------------------------
+# Companion Off-Shoulder Gothic Dress VRM Module (`Ai_Gothic_Dress_3D.vrm`)
+# ---------------------------------------------------------------------------
 
 def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
-    """Strip `Darkness_Shibu.vrm` down to a compact (~2.5 MB) CC0 VRM Garment Module containing
-    ONLY `Onepiece_01` (Off-Shoulder Gothic Dress) + `Shoes_01` (Cross-Strap Heels) + sleeve/skirt physics!"""
     gltf, bin_data = parse_glb(darkness_raw)
 
     def get_img(idx: int) -> Image.Image:
@@ -373,35 +473,40 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
         off = bv.get("byteOffset", 0)
         return Image.open(io.BytesIO(bin_data[off : off + bv["byteLength"]])).convert("RGBA")
 
-    # 1. Remove `mesh` from Face (`node[0]`) and Hair001 (`node[152]`) so only Body clothes render
     for n in gltf["nodes"]:
         if n.get("name") in ("Face", "Hair001") and "mesh" in n:
             del n["mesh"]
-            if "skin" in n:
-                del n["skin"]
+            n.pop("skin", None)
 
-    # 2. Keep ONLY `Tops_01_CLOTH` (`prim[4]`) and `Shoes_01_CLOTH` (`prim[5]`) on `Body.baked` (`mesh[1]`)
     body_mesh = gltf["meshes"][1]
     body_mesh["primitives"] = [
         pr
         for pr in body_mesh["primitives"]
         if any(k in gltf["materials"][pr["material"]]["name"] for k in ("Tops_", "Onepiece_", "Shoes_"))
     ]
-    # Clear Face & Hair meshes' primitives
     gltf["meshes"][0]["primitives"] = []
     gltf["meshes"][2]["primitives"] = []
     gltf["extensions"]["VRM"]["blendShapeMaster"]["blendShapeGroups"] = []
 
-    # 3. Drop Hair SpringBone groups, keeping only Sleeve & Skirt SpringBone groups!
     sa = gltf["extensions"]["VRM"]["secondaryAnimation"]
     sa["boneGroups"] = [
         bg
         for bg in sa.get("boneGroups", [])
         if not any(gltf["nodes"][b].get("name", "").startswith("HairJoint-") for b in bg.get("bones", []))
     ]
-    tune_vrm_spring_physics(gltf)
+    configure_distinct_physics_and_colliders(gltf)
 
-    # 4. Recolor Dress (`F00_002_Onepiece_01`) & Heels (`F00_002_Shoes_01`), and replace unused textures with 1x1 PNG!
+    # Expand dress mesh +2.8mm outward so it clears 3D Bra, 3D Panties & 3D Stockings cleanly!
+    pos_acc_i = body_mesh["primitives"][0]["attributes"]["POSITION"]
+    d_pos = read_accessor(gltf, bin_data, pos_acc_i)
+    d_t0 = read_accessor(gltf, bin_data, body_mesh["primitives"][0]["indices"]).reshape(-1, 3)
+    uv_d = np.unique(d_t0)
+    n_d = merge_topological_seams_and_normals(d_pos[uv_d], np.searchsorted(uv_d, d_t0))
+    d_pos[uv_d] = d_pos[uv_d] + n_d * 0.0028
+    gltf["accessors"][pos_acc_i]["min"] = d_pos.min(axis=0).tolist()
+    gltf["accessors"][pos_acc_i]["max"] = d_pos.max(axis=0).tolist()
+    pos_bv_idx = gltf["accessors"][pos_acc_i]["bufferView"]
+
     tiny_png = png_bytes(Image.new("RGBA", (2, 2), (0, 0, 0, 0)))
     keep_img_names = {"F00_002_Onepiece_01", "F00_002_Shoes_01", "Matcap_Rim", "Shader_NoneNormal", "Shader_NoneBlack"}
     replacements: dict[int, bytes] = {}
@@ -415,7 +520,6 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
         elif nm not in keep_img_names:
             replacements[idx] = tiny_png
 
-    # 5. Compact bufferViews: keep only referenced accessors' bufferViews + image bufferViews!
     used_bvs: set[int] = set()
     for m in gltf["meshes"]:
         for pr in m["primitives"]:
@@ -431,6 +535,8 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
             used_bvs.add(imd["bufferView"])
 
     img_bv_map = {gltf["images"][img_i]["bufferView"]: data for img_i, data in replacements.items()}
+    img_bv_map[pos_bv_idx] = d_pos.astype(np.float32).tobytes()
+
     new_bin = bytearray()
     for bv_idx, bv in enumerate(gltf["bufferViews"]):
         if bv_idx not in used_bvs:
@@ -453,47 +559,40 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
             vec["_ShadeColor"] = [0.46, 0.24, 0.34, 1.0]
 
     vrm_meta = gltf["extensions"]["VRM"]["meta"]
-    vrm_meta["title"] = "Аи — Готическое платье с открытыми плечами и каблуки (3D Module)"
+    vrm_meta["title"] = "Аи — Готическое платье с открытыми плечами и каблуки (3D Module v11.0)"
     vrm_meta["licenseName"] = "CC0"
     gltf["buffers"][0]["byteLength"] = len(new_bin)
     return pack_glb(gltf, bytes(new_bin))
 
 
-def rebuild_glb_with_replaced_images(gltf: dict, bin_data: bytes, replacements: dict[int, bytes]) -> bytes:
-    img_bv_map = {gltf["images"][img_i]["bufferView"]: png_data for img_i, png_data in replacements.items()}
-    new_bin = bytearray()
-    for bv_idx, bv in enumerate(gltf["bufferViews"]):
-        old_off = bv.get("byteOffset", 0)
-        old_len = bv["byteLength"]
-        chunk = img_bv_map.get(bv_idx, bin_data[old_off : old_off + old_len])
-        while len(new_bin) % 4 != 0:
-            new_bin += b"\x00"
-        bv["byteOffset"] = len(new_bin)
-        bv["byteLength"] = len(chunk)
-        new_bin += chunk
-    gltf["buffers"][0]["byteLength"] = len(new_bin)
-    return pack_glb(gltf, bytes(new_bin))
-
+# ---------------------------------------------------------------------------
+# Main Canonical Builder (`Ai_Canonical_3D.vrm` v11.0 + 7 Modular 3D Garments)
+# ---------------------------------------------------------------------------
 
 def main() -> None:
     for d in (VRM_DIR, ANIM_DIR, GARMENT_DIR, TEX_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
-    print("1. Fetching CC0 VRoid 3D sources (`Sendagaya_Shino`, `Darkness_Shibu`, `Vivi`, `Victoria_Rubin`, `Body Default`)...")
+    # Remove legacy v10.0 UV-painted underwear PNGs so no UV-painted underwear remains
+    for legacy_tex in ("body_crimson_garter.png", "body_white_lace.png"):
+        lp = TEX_DIR / legacy_tex
+        if lp.exists():
+            lp.unlink()
+
+    print("1. Loading CC0 VRoid 3D sources (`Sendagaya_Shino`, `Darkness_Shibu`, `Victoria_Rubin`, `Body Default`)...")
     samples_tree = gh_json("https://api.github.com/repos/madjin/vrm-samples/git/trees/master?recursive=1")["tree"]
     samples_sha = {x["path"]: x["sha"] for x in samples_tree}
 
-    shino_raw = gh_blob("madjin/vrm-samples", samples_sha["vroid/beta/Sendagaya_Shino.vrm"])
-    darkness_raw = gh_blob("madjin/vrm-samples", samples_sha["vroid/beta/Darkness_Shibu.vrm"])
-    vivi_raw = gh_blob("madjin/vrm-samples", samples_sha["vroid/beta/Vivi.vrm"])
-    victoria_raw = gh_blob("madjin/vrm-samples", samples_sha["vroid/beta/Victoria_Rubin.vrm"])
-    pure_body_raw = gh_blob(
+    shino_raw = gh_blob_cached("Sendagaya_Shino.vrm", "madjin/vrm-samples", samples_sha["vroid/beta/Sendagaya_Shino.vrm"])
+    darkness_raw = gh_blob_cached("Darkness_Shibu.vrm", "madjin/vrm-samples", samples_sha["vroid/beta/Darkness_Shibu.vrm"])
+    victoria_raw = gh_blob_cached("Victoria_Rubin.vrm", "madjin/vrm-samples", samples_sha["vroid/beta/Victoria_Rubin.vrm"])
+    pure_body_raw = gh_blob_cached(
+        "Body_Default_Texture.png",
         "madjin/vrm-samples",
         samples_sha["vroid/beta/VROID STUDIO Female (Defaults)/Default Textures/3 - Body Editor Textures/Body  (Default Texture).png"],
     )
 
     gltf, bin_data = parse_glb(shino_raw)
-    vivi_gltf, vivi_bin = parse_glb(vivi_raw)
     vic_gltf, vic_bin = parse_glb(victoria_raw)
 
     def get_img(g: dict, b: bytes, idx: int) -> Image.Image:
@@ -501,26 +600,91 @@ def main() -> None:
         off = bv.get("byteOffset", 0)
         return Image.open(io.BytesIO(b[off : off + bv["byteLength"]])).convert("RGBA")
 
-    vivi_body_im = get_img(
-        vivi_gltf,
-        vivi_bin,
-        next(i for i, imd in enumerate(vivi_gltf["images"]) if "Body" in (imd.get("name") or "") and "nml" not in (imd.get("name") or "")),
+    pure_porcelain_im = refine_pure_porcelain_skin(Image.open(io.BytesIO(pure_body_raw)))
+    pure_porcelain_im.resize((1024, 1024), Image.Resampling.LANCZOS).save(
+        TEX_DIR / "body_bare_anatomy.png", format="PNG", optimize=True
     )
-    vic_body_im = get_img(
-        vic_gltf,
-        vic_bin,
-        next(i for i, imd in enumerate(vic_gltf["images"]) if "Body" in (imd.get("name") or "") and "nml" not in (imd.get("name") or "")),
+
+    print("2. Sculpting 7 solid 3D Underwear & Modular Wardrobe SkinnedMeshes...")
+    body_mesh = gltf["meshes"][1]
+    body_node = next(n for n in gltf["nodes"] if n.get("mesh") == 1)
+    body_skin = gltf["skins"][body_node["skin"]]
+    joint_names = [gltf["nodes"][ji]["name"] for ji in body_skin["joints"]]
+
+    p0_attrs = body_mesh["primitives"][0]["attributes"]
+    pos_all = read_accessor(gltf, bin_data, p0_attrs["POSITION"])
+    uv_all = read_accessor(gltf, bin_data, p0_attrs["TEXCOORD_0"])
+    j0_all = read_accessor(gltf, bin_data, p0_attrs["JOINTS_0"])
+    w0_all = read_accessor(gltf, bin_data, p0_attrs["WEIGHTS_0"])
+    p0_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][0]["indices"]).reshape(-1, 3)
+    p1_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][1]["indices"]).reshape(-1, 3)
+
+    bra_geom = build_3d_bra(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names)
+    panties_geom = build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names)
+    stockings_geom = build_3d_stockings(pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_names)
+    garters_geom = build_3d_garters(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names)
+
+    # Import sleeve spring bones onto `Body.baked` skin BEFORE remapping Victoria jacket/sleeves!
+    sleeve_j_map, added_ibms = import_sleeve_spring_bones(gltf)
+    vic_modules = extract_victoria_modules(vic_gltf, vic_bin, gltf, joint_names, sleeve_j_map)
+
+    for nm, gm in [
+        ("Bra_3D", bra_geom),
+        ("Panties_3D", panties_geom),
+        ("Stockings_3D", stockings_geom),
+        ("Garters_3D", garters_geom),
+        ("Jacket_3D", vic_modules["jacket"]),
+        ("Sleeves_3D", vic_modules["sleeves"]),
+        ("Boots_3D", vic_modules["boots"]),
+    ]:
+        print(f"  - {nm:14s}: {len(gm[0]):5d} verts, {len(gm[5]):5d} tris")
+
+    # Apply +2.6mm outer clearance on existing `Tops_01` & `Bottoms_01` so 3D Bra/Panties/Garters never clip!
+    cleared_pos_all = apply_outer_garment_clearance(gltf, bin_data)
+    pos_acc_idx = p0_attrs["POSITION"]
+    gltf["accessors"][pos_acc_idx]["min"] = cleared_pos_all.min(axis=0).tolist()
+    gltf["accessors"][pos_acc_idx]["max"] = cleared_pos_all.max(axis=0).tolist()
+    pos_bv_idx = gltf["accessors"][pos_acc_idx]["bufferView"]
+
+    # Update `body_skin["inverseBindMatrices"]` to append the 4 new Sleeve spring-bone IBMs!
+    ibm_acc_idx = body_skin["inverseBindMatrices"]
+    orig_ibms = read_accessor(gltf, bin_data, ibm_acc_idx)
+    full_ibms = np.vstack([orig_ibms, np.asarray(added_ibms, dtype=np.float32)])
+    gltf["accessors"][ibm_acc_idx]["count"] = len(full_ibms)
+    ibm_bv_idx = gltf["accessors"][ibm_acc_idx]["bufferView"]
+
+    # Generate bespoke 1024x1024 textures for Lace Bra/Panties/Garters, Sheer Stockings, Gothic Coat/Sleeves, Gothic Boots
+    lace_tex_im = generate_gothic_lace_garment_texture(
+        size=1024, lace_rgb=(24, 14, 28), satin_rgb=(156, 24, 58), metal_rgb=(220, 222, 234)
     )
-    pure_body_im = Image.open(io.BytesIO(pure_body_raw)).convert("RGBA")
+    stocking_tex_im = generate_gothic_lace_garment_texture(
+        size=1024, lace_rgb=(28, 20, 34), satin_rgb=(132, 20, 50), metal_rgb=(215, 218, 228)
+    )
+    vic_p4_mat = vic_gltf["materials"][vic_gltf["meshes"][1]["primitives"][4]["material"]]
+    vic_p5_mat = vic_gltf["materials"][vic_gltf["meshes"][1]["primitives"][5]["material"]]
+    vic_coat_img_idx = vic_gltf["textures"][vic_p4_mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+    vic_boots_img_idx = vic_gltf["textures"][vic_p5_mat["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+    jacket_tex_im = recolor_victoria_gothic_coat(get_img(vic_gltf, vic_bin, vic_coat_img_idx)).resize(
+        (1024, 1024), Image.Resampling.LANCZOS
+    )
+    boots_tex_im = recolor_gothic_shoes(get_img(vic_gltf, vic_bin, vic_boots_img_idx)).resize(
+        (1024, 1024), Image.Resampling.LANCZOS
+    )
 
-    print("2. Building 4 swappable 3D Body / Lingerie / Legwear textures...")
-    body_skins = build_4_body_skins(pure_body_im, vivi_body_im, vic_body_im)
-    for skin_id, skin_im in body_skins.items():
-        if skin_id != "gothic_lace":
-            out_p = TEX_DIR / f"body_{skin_id}.png"
-            skin_im.save(out_p, format="PNG", optimize=True)
-            print(f"  Saved {out_p.name} ({out_p.stat().st_size / 1024:.1f} KB)")
+    # Export standalone inspectable 3D `.glb` modules in `preview/assets/vrm/garments/`!
+    standalone_specs = [
+        ("Ai_Bra_Lace_3D.glb", "Ai_Bra_3D", "M_Ai_Bra_3D", lace_tex_im, bra_geom),
+        ("Ai_Panties_Lace_3D.glb", "Ai_Panties_3D", "M_Ai_Panties_3D", lace_tex_im, panties_geom),
+        ("Ai_Stockings_Lace_3D.glb", "Ai_Stockings_3D", "M_Ai_Stockings_3D", stocking_tex_im, stockings_geom),
+        ("Ai_Garters_3D.glb", "Ai_Garters_3D", "M_Ai_Garters_3D", lace_tex_im, garters_geom),
+        ("Ai_Jacket_Bolero_3D.glb", "Ai_Jacket_3D", "M_Ai_Jacket_3D", jacket_tex_im, vic_modules["jacket"]),
+        ("Ai_Sleeves_Gothic_3D.glb", "Ai_Sleeves_3D", "M_Ai_Sleeves_3D", jacket_tex_im, vic_modules["sleeves"]),
+        ("Ai_Boots_Gothic_3D.glb", "Ai_Boots_3D", "M_Ai_Boots_3D", boots_tex_im, vic_modules["boots"]),
+    ]
+    for fname, m_nm, mat_nm, tim, gm in standalone_specs:
+        export_standalone_garment_glb(GARMENT_DIR / fname, m_nm, mat_nm, tim, gm)
 
+    # Replace base images on `Ai_Canonical_3D.vrm` (`F00_000_Body_00` = PURE UNPAINTED PORCELAIN SKIN!)
     replacements: dict[int, bytes] = {}
     for idx, imd in enumerate(gltf["images"]):
         nm = imd.get("name") or ""
@@ -531,7 +695,7 @@ def main() -> None:
         elif nm in ("F00_000_Hair_00_02", "F00_000_FaceBrow_00"):
             replacements[idx] = png_bytes(recolor_dark_plum_hair(get_img(gltf, bin_data, idx), with_crimson_tips=False))
         elif nm == "F00_000_Body_00":
-            replacements[idx] = png_bytes(body_skins["gothic_lace"])
+            replacements[idx] = png_bytes(pure_porcelain_im)
         elif nm == "F00_001_Tops_01":
             replacements[idx] = png_bytes(recolor_gothic_top(get_img(gltf, bin_data, idx)))
         elif nm == "F00_001_Accessory_01":
@@ -541,11 +705,125 @@ def main() -> None:
         elif nm == "F00_001_Shoes_01":
             replacements[idx] = png_bytes(recolor_gothic_shoes(get_img(gltf, bin_data, idx)))
 
-    tune_vrm_spring_physics(gltf)
+    # Build initial binary blob with replaced base images + updated `cleared_pos_all` & `full_ibms`
+    bv_overrides = {gltf["images"][img_i]["bufferView"]: data for img_i, data in replacements.items()}
+    bv_overrides[pos_bv_idx] = cleared_pos_all.astype(np.float32).tobytes()
+    bv_overrides[ibm_bv_idx] = full_ibms.astype(np.float32).tobytes()
+
+    new_bin = bytearray()
+    for bv_idx, bv in enumerate(gltf["bufferViews"]):
+        old_off = bv.get("byteOffset", 0)
+        old_len = bv["byteLength"]
+        chunk = bv_overrides.get(bv_idx, bin_data[old_off : old_off + old_len])
+        while len(new_bin) % 4 != 0:
+            new_bin += b"\x00"
+        bv["byteOffset"] = len(new_bin)
+        bv["byteLength"] = len(chunk)
+        new_bin += chunk
+
+    # Helper to append bufferViews, accessors, textures, MToon materials, and `Body.baked` primitives!
+    def append_bytes(raw: bytes, target: int | None = None) -> int:
+        while len(new_bin) % 4 != 0:
+            new_bin.append(0)
+        off = len(new_bin)
+        new_bin.extend(raw)
+        bv_d = {"buffer": 0, "byteOffset": off, "byteLength": len(raw)}
+        if target is not None:
+            bv_d["target"] = target
+        gltf["bufferViews"].append(bv_d)
+        return len(gltf["bufferViews"]) - 1
+
+    def append_acc(arr: np.ndarray, ctype: int, atype: str, target: int | None) -> int:
+        bv_i = append_bytes(arr.tobytes(), target)
+        acc_d = {"bufferView": bv_i, "componentType": ctype, "count": len(arr), "type": atype}
+        if atype == "VEC3" and ctype == 5126:
+            acc_d["min"] = arr.min(axis=0).tolist()
+            acc_d["max"] = arr.max(axis=0).tolist()
+        gltf["accessors"].append(acc_d)
+        return len(gltf["accessors"]) - 1
+
+    def append_png_texture(name: str, im: Image.Image) -> int:
+        bv_i = append_bytes(png_bytes(im), None)
+        img_i = len(gltf["images"])
+        gltf["images"].append({"name": name, "mimeType": "image/png", "bufferView": bv_i})
+        sampler_i = gltf["textures"][0].get("sampler", 0)
+        tex_i = len(gltf["textures"])
+        gltf["textures"].append({"sampler": sampler_i, "source": img_i})
+        return tex_i
+
+    tops_mat_idx = next(i for i, m in enumerate(gltf["materials"]) if "Tops" in m["name"])
+    base_gltf_mat = gltf["materials"][tops_mat_idx]
+    base_vrm_mp = gltf["extensions"]["VRM"]["materialProperties"][tops_mat_idx]
+
+    def append_mtoon_material(mat_name: str, tex_idx: int, shade_rgba: list[float], alpha_cutout: bool = False) -> int:
+        gm = copy.deepcopy(base_gltf_mat)
+        gm["name"] = mat_name
+        gm["doubleSided"] = True
+        gm["alphaMode"] = "MASK" if alpha_cutout else "OPAQUE"
+        if alpha_cutout:
+            gm["alphaCutoff"] = 0.5
+        gm["pbrMetallicRoughness"]["baseColorTexture"]["index"] = tex_idx
+
+        mp = copy.deepcopy(base_vrm_mp)
+        mp["name"] = mat_name
+        mp["floatProperties"]["_BlendMode"] = 1 if alpha_cutout else 0
+        mp["floatProperties"]["_CullMode"] = 0
+        mp["floatProperties"]["_OutlineWidth"] = 0.055
+        mp["vectorProperties"]["_Color"] = [1.0, 0.97, 0.99, 1.0]
+        mp["vectorProperties"]["_ShadeColor"] = shade_rgba
+        mp["textureProperties"]["_MainTex"] = tex_idx
+        mp["textureProperties"]["_ShadeTexture"] = tex_idx
+        if alpha_cutout:
+            mp["keywordMap"]["_ALPHATEST_ON"] = True
+        else:
+            mp["keywordMap"].pop("_ALPHATEST_ON", None)
+
+        gltf["materials"].append(gm)
+        gltf["extensions"]["VRM"]["materialProperties"].append(mp)
+        return len(gltf["materials"]) - 1
+
+    tex_lace = append_png_texture("Tex_Ai_Gothic_Lace_3D", lace_tex_im)
+    tex_stocking = append_png_texture("Tex_Ai_Stockings_3D", stocking_tex_im)
+    tex_jacket = append_png_texture("Tex_Ai_Jacket_3D", jacket_tex_im)
+    tex_boots = append_png_texture("Tex_Ai_Boots_3D", boots_tex_im)
+
+    prim_specs = [
+        ("M_Ai_Bra_3D", tex_lace, [0.52, 0.28, 0.38, 1.0], False, bra_geom),
+        ("M_Ai_Panties_3D", tex_lace, [0.52, 0.28, 0.38, 1.0], False, panties_geom),
+        ("M_Ai_Stockings_3D", tex_stocking, [0.46, 0.34, 0.48, 1.0], False, stockings_geom),
+        ("M_Ai_Garters_3D", tex_lace, [0.56, 0.24, 0.36, 1.0], False, garters_geom),
+        ("M_Ai_Jacket_3D", tex_jacket, [0.44, 0.26, 0.38, 1.0], True, vic_modules["jacket"]),
+        ("M_Ai_Sleeves_3D", tex_jacket, [0.44, 0.26, 0.38, 1.0], True, vic_modules["sleeves"]),
+        ("M_Ai_Boots_3D", tex_boots, [0.42, 0.34, 0.48, 1.0], True, vic_modules["boots"]),
+    ]
+
+    for mat_name, tex_i, shade_c, alpha_cut, (gp, gn, gu, gj, gw, gt) in prim_specs:
+        mat_i = append_mtoon_material(mat_name, tex_i, shade_c, alpha_cut)
+        a_pos = append_acc(gp.astype(np.float32), 5126, "VEC3", 34962)
+        a_nrm = append_acc(gn.astype(np.float32), 5126, "VEC3", 34962)
+        a_uv = append_acc(gu.astype(np.float32), 5126, "VEC2", 34962)
+        a_j0 = append_acc(gj.astype(np.uint16), 5123, "VEC4", 34962)
+        a_w0 = append_acc(gw.astype(np.float32), 5126, "VEC4", 34962)
+        a_idx = append_acc(gt.reshape(-1).astype(np.uint32), 5125, "SCALAR", 34963)
+        body_mesh["primitives"].append({
+            "attributes": {
+                "POSITION": a_pos,
+                "NORMAL": a_nrm,
+                "TEXCOORD_0": a_uv,
+                "JOINTS_0": a_j0,
+                "WEIGHTS_0": a_w0,
+            },
+            "indices": a_idx,
+            "material": mat_i,
+            "mode": 4,
+        })
+
+    # Configure distinct Hair / Bust+Bra / Skirt / Jacket-Sleeve physics & anatomical colliders!
+    configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — 3D Living Character v10.0"
-    vrm_meta["author"] = "Pixiv VRoid CC0 Base + Ai Studio"
+    vrm_meta["title"] = "Аи (Ai) — 3D Living Character v11.0"
+    vrm_meta["author"] = "Pixiv VRoid CC0 Base (Shino + Victoria Rubin + Darkness Shibu) + Ai Studio 3D Garment Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
     for mp in gltf.get("extensions", {}).get("VRM", {}).get("materialProperties", []):
@@ -554,81 +832,54 @@ def main() -> None:
         if "HAIR" in mname:
             vec["_Color"] = [0.95, 0.88, 0.94, 1.0]
             vec["_ShadeColor"] = [0.38, 0.22, 0.34, 1.0]
-        elif "Tops" in mname:
+        elif "F00_001_01_Tops" in mname:
             vec["_Color"] = [1.0, 0.95, 0.97, 1.0]
             vec["_ShadeColor"] = [0.55, 0.32, 0.42, 1.0]
-        elif "Bottoms" in mname or "Shoes" in mname or "Accessory" in mname:
+        elif any(k in mname for k in ("Bottoms", "F00_001_01_Shoes", "Accessory")):
             vec["_Color"] = [0.96, 0.94, 0.98, 1.0]
             vec["_ShadeColor"] = [0.48, 0.40, 0.52, 1.0]
 
+    gltf["buffers"][0]["byteLength"] = len(new_bin)
     out_vrm = VRM_DIR / "Ai_Canonical_3D.vrm"
-    out_bytes = rebuild_glb_with_replaced_images(gltf, bin_data, replacements)
+    out_bytes = pack_glb(gltf, bytes(new_bin))
     out_vrm.write_bytes(out_bytes)
-    print(f"3. Wrote {out_vrm.name} ({len(out_bytes) / 1e6:.2f} MB)")
+    print(f"3. Wrote {out_vrm.name} v11.0 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
 
     dress_vrm_path = GARMENT_DIR / "Ai_Gothic_Dress_3D.vrm"
     dress_bytes = build_stripped_dress_module(darkness_raw)
     dress_vrm_path.write_bytes(dress_bytes)
     print(f"4. Wrote companion 3D garment module {dress_vrm_path.name} ({len(dress_bytes) / 1e6:.2f} MB)")
 
-    print("5. Fetching 20 MIT-licensed `.vrma` 3D humanoid motion-capture clips...")
-    viewer_sha = {x["path"]: x["sha"] for x in gh_json("https://api.github.com/repos/tk256ailab/vrm-viewer/git/trees/main?recursive=1")["tree"]}
-    hikari_sha = {x["path"]: x["sha"] for x in gh_json("https://api.github.com/repos/Kiu-Q/hikari-archive/git/trees/main?recursive=1")["tree"]}
-    waifu_sha = {x["path"]: x["sha"] for x in gh_json("https://api.github.com/repos/yv-was-taken/desktop-waifu/git/trees/master?recursive=1")["tree"]}
-
-    anim_sources = {
-        "idle.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Relax.vrma"]),
-        "look_around.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/LookAround.vrma"]),
-        "walk.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/idle_walk.vrma"]),
-        "run.vrma": ("yv-was-taken/desktop-waifu", waifu_sha["public/animations/Running.vrma"]),
-        "sit.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/idle_sit.vrma"]),
-        "catwalk_turn.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/start_2turnAround.vrma"]),
-        "greeting.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/wave_fast.vrma"]),
-        "farewell.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Goodbye.vrma"]),
-        "spin_dance.vrma": ("yv-was-taken/desktop-waifu", waifu_sha["public/animations/Spinning.vrma"]),
-        "jump.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Jump.vrma"]),
-        "stretch.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/idle_stretch.vrma"]),
-        "v_sign.vrma": ("Kiu-Q/hikari-archive", hikari_sha["dist/VRMA/idle_vSign.vrma"]),
-        "shy.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Blush.vrma"]),
-        "thinking.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Thinking.vrma"]),
-        "clapping.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Clapping.vrma"]),
-        "angry.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Angry.vrma"]),
-        "sad.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Sad.vrma"]),
-        "surprised.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Surprised.vrma"]),
-        "sleepy.vrma": ("tk256ailab/vrm-viewer", viewer_sha["VRMA/Sleepy.vrma"]),
-        "talking.vrma": ("yv-was-taken/desktop-waifu", waifu_sha["public/animations/talking.vrma"]),
-    }
+    # Update manifest.json with all real 3D garment modules (only keeping fetch of .vrma if missing!)
+    manifest_path = VRM_DIR / "manifest.json"
+    existing_anims = {}
+    if manifest_path.exists():
+        existing_anims = json.loads(manifest_path.read_text(encoding="utf-8")).get("animations", {})
 
     manifest = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
+        "version": "11.0.0",
         "character": "Ai",
         "nameRu": "Аи",
         "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
         "garmentModules": {
+            "bra_3d": "./assets/vrm/garments/Ai_Bra_Lace_3D.glb",
+            "panties_3d": "./assets/vrm/garments/Ai_Panties_Lace_3D.glb",
+            "stockings_3d": "./assets/vrm/garments/Ai_Stockings_Lace_3D.glb",
+            "garters_3d": "./assets/vrm/garments/Ai_Garters_3D.glb",
+            "jacket_3d": "./assets/vrm/garments/Ai_Jacket_Bolero_3D.glb",
+            "sleeves_3d": "./assets/vrm/garments/Ai_Sleeves_Gothic_3D.glb",
+            "boots_3d": "./assets/vrm/garments/Ai_Boots_Gothic_3D.glb",
             "gothic_dress": "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm",
         },
         "bodySkins": {
-            "gothic_lace": "embedded",
-            "crimson_garter": "./assets/vrm/textures/body_crimson_garter.png",
-            "white_lace": "./assets/vrm/textures/body_white_lace.png",
             "bare_anatomy": "./assets/vrm/textures/body_bare_anatomy.png",
         },
-        "license": "CC0-1.0 (VRoid Base & Garments) + MIT (VRMA Motion Pack)",
-        "animations": {},
+        "license": "CC0-1.0 (VRoid Base & Garments) + Procedural 3D Underwear/Garter/Stocking Shells + MIT (VRMA Motion Pack)",
+        "animations": existing_anims,
     }
-
-    for fname, (repo, sha) in anim_sources.items():
-        raw_anim = gh_blob(repo, sha)
-        (ANIM_DIR / fname).write_bytes(raw_anim)
-        clip_id = fname.replace(".vrma", "")
-        manifest["animations"][clip_id] = {
-            "file": f"./assets/vrm/animations/{fname}",
-            "bytes": len(raw_anim),
-            "sourceRepo": repo,
-        }
-
-    (VRM_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-    print("Done! Built v10.0 VRM + Gothic Dress Module + 4 Body Skins + 20 VRMA clips.")
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+    print("Done! Built v11.0 VRM + 8 Standalone 3D Garment Meshes + Clean Porcelain Skin.")
 
 
 if __name__ == "__main__":

@@ -1,18 +1,23 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
+  "version": "11.0.0",
   "character": "Ai",
   "nameRu": "Аи",
   "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
   "garmentModules": {
+    "bra_3d": "./assets/vrm/garments/Ai_Bra_Lace_3D.glb",
+    "panties_3d": "./assets/vrm/garments/Ai_Panties_Lace_3D.glb",
+    "stockings_3d": "./assets/vrm/garments/Ai_Stockings_Lace_3D.glb",
+    "garters_3d": "./assets/vrm/garments/Ai_Garters_3D.glb",
+    "jacket_3d": "./assets/vrm/garments/Ai_Jacket_Bolero_3D.glb",
+    "sleeves_3d": "./assets/vrm/garments/Ai_Sleeves_Gothic_3D.glb",
+    "boots_3d": "./assets/vrm/garments/Ai_Boots_Gothic_3D.glb",
     "gothic_dress": "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm"
   },
   "bodySkins": {
-    "gothic_lace": "embedded",
-    "crimson_garter": "./assets/vrm/textures/body_crimson_garter.png",
-    "white_lace": "./assets/vrm/textures/body_white_lace.png",
     "bare_anatomy": "./assets/vrm/textures/body_bare_anatomy.png"
   },
-  "license": "CC0-1.0 (VRoid Base & Garments) + MIT (VRMA Motion Pack)",
+  "license": "CC0-1.0 (VRoid Base & Garments) + Procedural 3D Underwear/Garter/Stocking Shells + MIT (VRMA Motion Pack)",
   "animations": {
     "idle": {
       "file": "./assets/vrm/animations/idle.vrma",
