@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Аи — Живая 3D VRM Модель · 54 кости · 18 VRMA Mocap-анимаций · MToon</title>
-  <link rel="stylesheet" href="./styles.css?v=9.0" />
+  <title>Аи — Живая 3D VRM v10.0 · Полное 3D Обладание IK/FK · Физика 109 костей · 41 Морф · 3D Гардероб</title>
+  <link rel="stylesheet" href="./styles.css?v=10.0" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -13,17 +13,17 @@
     <aside class="panel left-drawer" id="left-drawer">
       <div class="brand">
         <div class="brand-title">
-          Аи · Настоящая 3D VRM
-          <span class="badge">v9.0 · WebGL 3D · 54 кости · 18 VRMA</span>
+          Аи · Живая 3D VRM
+          <span class="badge">v10.0 · 3D IK/FK · 109 физ-костей · 41 морф</span>
         </div>
         <div class="brand-sub">
-          Полноценная трёхмерная VRM-модель Аи в реальном 3D-пространстве: MToon-шейдер, физика волос и юбки (VRMSpringBone), 18 скелетных mocap-анимаций и свободная орбита камеры 360°
+          Полноценная трёхмерная модель Аи: прямое 3D-управление конечностями и телом (IK/FK), физика груди, волос, рукавов и юбки, модульное 3D-платье, 4 текстуры кожи/чулок и 20 mocap-анимаций
         </div>
       </div>
 
       <section class="section accent-section">
         <div class="section-header">
-          <span>Движок рендера (3D WebGL / 2D PSD)</span>
+          <span>Режим 3D-сцены / Инспектора</span>
           <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="engine-mode-chips">
@@ -34,9 +34,90 @@
         </div>
       </section>
 
+      <!-- NEW v10.0: Full 3D Body Possession & Caress Section -->
+      <section class="section accent-section">
+        <div class="section-header">
+          <span>Полное 3D-обладание телом (IK / FK)</span>
+          <span id="possession-status-pill" class="tension-pill">Свободно</span>
+        </div>
+        <div class="chip-grid">
+          <button class="chip" id="btn-possession-toggle" title="Показать 16 интерактивных 3D-узлов на руках, ногах, талии, голове и груди Аи">🕹️ Обладание 3D: ВЫКЛ</button>
+          <button class="chip" id="btn-caress-toggle" title="Зажмите ЛКМ и гладьте Аи по голове, щекам и телу — она тянется навстречу руке!">💕 Гладить Аи: ВЫКЛ</button>
+        </div>
+        <div class="chip-grid" style="margin-top:4px;">
+          <button class="chip active" id="btn-hold-pose" title="Фиксировать поставленную вами 3D-позу или плавно возвращать как живую пружину">📌 Фиксация позы: ВКЛ</button>
+          <button class="chip" id="btn-reset-pose">↺ Сбросить 3D-позу</button>
+        </div>
+        <div class="chip-grid" style="margin-top:4px;">
+          <button class="chip active" id="btn-pointer-track">👁 Живой взгляд + саккады: ВКЛ</button>
+        </div>
+      </section>
+
+      <!-- NEW v10.0: 3D Modular Wardrobe + Gothic Dress + 4 Body Skins -->
       <section class="section">
         <div class="section-header">
-          <span>Обзор 360° (ЛКМ вправо/влево — поворот · Колесо — зум)</span>
+          <span>3D Гардероб и корсетное платье</span>
+        </div>
+        <div class="chip-grid" id="vrm-outfit-chips">
+          <button class="chip active" data-vrmoutfit="gothic_canon">🎸 Готик-рок (канон)</button>
+          <button class="chip" data-vrmoutfit="gothic_ballgown">👗 Готическое платье 3D</button>
+          <button class="chip" data-vrmoutfit="evening_crimson">🍷 Вечерний бордо</button>
+          <button class="chip" data-vrmoutfit="street_casual">👟 Городской стрит</button>
+          <button class="chip" data-vrmoutfit="cozy_home">🏠 Домашний уют</button>
+          <button class="chip" data-vrmoutfit="base_lingerie">🖤 Гартеры и кружево</button>
+          <button class="chip" data-vrmoutfit="pure_anatomy">✨ Чистая анатомия</button>
+        </div>
+        <div class="section-header" style="margin-top:6px;">
+          <span>Отдельные 3D-вещи (снять / надеть)</span>
+        </div>
+        <div class="chip-grid" id="vrm-slot-toggles">
+          <button class="chip active" data-vslot="top">Топ</button>
+          <button class="chip" data-vslot="dress">Платье 3D</button>
+          <button class="chip active" data-vslot="skirt">Юбка</button>
+          <button class="chip active" data-vslot="choker">Чокер</button>
+          <button class="chip active" data-vslot="shoes">Кроссовки</button>
+          <button class="chip" data-vslot="heels">Каблуки 3D</button>
+        </div>
+        <div class="section-header" style="margin-top:6px;">
+          <span>Кожа, чулки и бельё (2K UV)</span>
+        </div>
+        <div class="chip-grid" id="body-skin-chips">
+          <button class="chip active" data-bskin="gothic_lace">Готика</button>
+          <button class="chip" data-bskin="crimson_garter">Гартеры</button>
+          <button class="chip" data-bskin="white_lace">Белые чулки</button>
+          <button class="chip" data-bskin="bare_anatomy">Босиком</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>20 Mocap-движений (.vrma) и 30 костей пальцев</span>
+        </div>
+        <div class="chip-grid" id="locomotion-chips">
+          <button class="chip active" data-loco="idle">🧘 Стойка</button>
+          <button class="chip" data-loco="walk">🚶‍♀️ Походка</button>
+          <button class="chip" data-loco="catwalk">👠 Подиум</button>
+          <button class="chip" data-loco="sit">🪑 Сесть</button>
+          <button class="chip" data-loco="run">🏃‍♀️ Бег</button>
+          <button class="chip" data-loco="spin_dance">💃 Пируэт</button>
+          <button class="chip" data-loco="jump">✨ Прыжок</button>
+          <button class="chip" data-loco="greeting">👋 Привет</button>
+        </div>
+        <div class="section-header" style="margin-top:6px;">
+          <span>Жесты пальцев в 3D (30 фаланг)</span>
+        </div>
+        <div class="chip-grid" id="hand-gesture-chips">
+          <button class="chip active" data-hgest="natural">Естественная</button>
+          <button class="chip" data-hgest="open">Ладонь</button>
+          <button class="chip" data-hgest="peace">Мир ✌️</button>
+          <button class="chip" data-hgest="fist">Кулак ✊</button>
+          <button class="chip" data-hgest="heart_wave">Нежная</button>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Камера 360° и фон</span>
         </div>
         <div class="chip-grid" id="camera-3d-chips">
           <button class="chip active" data-cam3d="front">Спереди</button>
@@ -47,8 +128,8 @@
           <button class="chip" data-cam3d="top">Сверху</button>
           <button class="chip" data-cam3d="bottom">Снизу</button>
           <button class="chip" data-cam3d="bust">Портрет</button>
-          <button class="chip" data-cam3d="face">Крупный план</button>
-          <button class="chip" data-cam3d="turntable" id="btn-turntable">🔄 Авто-облёт 360°</button>
+          <button class="chip" data-cam3d="face">Лицо вблизи</button>
+          <button class="chip" data-cam3d="turntable" id="btn-turntable">🔄 360°</button>
         </div>
         <div class="chip-grid" id="camera-chips" style="margin-top:4px;">
           <button class="chip active" data-cam="full">Полный рост</button>
@@ -62,72 +143,19 @@
         </div>
       </section>
 
-      <section class="section accent-section">
-        <div class="section-header">
-          <span>Интерактивность и физика ткани</span>
-          <span id="cloth-tension-badge" class="tension-pill">Ткань: целая</span>
-        </div>
-        <div class="chip-grid" id="tool-mode-chips">
-          <button class="chip active" data-tool="interact" title="Потяните вправо/влево для разворота 360° или нажимайте на зоны тела Аи">👋 Поворот 360° и касания</button>
-          <button class="chip" data-tool="cloth" title="Зажмите мышь на одежде или чулках и потяните — реалистичные стрелки и надрывы по шву">✂️ Тянуть / рвать ткань</button>
-        </div>
-        <div class="chip-grid">
-          <button class="chip" id="btn-repair-cloth">🧵 Починить всю одежду</button>
-          <button class="chip active" id="btn-pointer-track">👁 Взгляд за курсором: ВКЛ</button>
-        </div>
-      </section>
-
       <section class="section">
         <div class="section-header">
-          <span>Реальная 3D-анимация скелета (.vrma Mocap)</span>
-        </div>
-        <div class="chip-grid" id="locomotion-chips">
-          <button class="chip active" data-loco="idle">🧘 Стойка 3D</button>
-          <button class="chip" data-loco="walk">🚶‍♀️ Походка 3D</button>
-          <button class="chip" data-loco="run">🏃‍♀️ Бег 3D</button>
-          <button class="chip" data-loco="spin_dance">💃 Пируэт 360°</button>
-          <button class="chip" data-loco="jump">✨ Прыжок 3D</button>
-          <button class="chip" data-loco="greeting">👋 Приветствие 3D</button>
-        </div>
-        <div class="section-header" style="margin-top:6px;">
-          <span>Жест кистей и пальцев (20 фаланг)</span>
-        </div>
-        <div class="chip-grid" id="hand-gesture-chips">
-          <button class="chip active" data-hgest="natural">Естественная</button>
-          <button class="chip" data-hgest="open">Ладонь</button>
-          <button class="chip" data-hgest="peace">Мир ✌️</button>
-          <button class="chip" data-hgest="fist">Кулак</button>
-          <button class="chip" data-hgest="heart_wave">Волна</button>
-        </div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <span>Модульный гардероб (Mix &amp; Match)</span>
-        </div>
-        <div class="chip-grid" id="wardrobe-presets"></div>
-        <div class="wardrobe-slots" id="wardrobe-slots"></div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <span>Позы тела (7 поз)</span>
-        </div>
-        <div class="chip-grid" id="pose-chips"></div>
-      </section>
-
-      <section class="section">
-        <div class="section-header">
-          <span>Эмоции (11 .exp3.json)</span>
+          <span>Эмоции (11 состояний + 41 морф)</span>
         </div>
         <div class="chip-grid" id="expression-chips"></div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Реакции и голос</span>
+          <span>Позы и голосовая синхронизация</span>
         </div>
-        <div class="chip-grid" id="motion-chips"></div>
+        <div class="chip-grid" id="pose-chips"></div>
+        <div class="chip-grid" id="motion-chips" style="margin-top:4px;"></div>
         <div class="chip-grid" style="margin-top:4px;">
           <button class="chip" id="btn-mic-sync">Микрофон: ВЫКЛ</button>
           <button class="chip" id="btn-audio-file">Аудиофайл</button>
@@ -144,18 +172,29 @@
         </div>
       </section>
 
-      <section class="section">
-        <div class="section-header">
-          <span>Быстрые образы</span>
+      <!-- Collapsible 2D PSD Legacy Controls -->
+      <details class="section" style="padding:8px 10px;">
+        <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">2D PSD Гардероб и физика надрыва ткани</summary>
+        <div style="margin-top:6px;">
+          <span id="cloth-tension-badge" class="tension-pill">Ткань: целая</span>
+          <div class="chip-grid" id="tool-mode-chips" style="margin-top:4px;">
+            <button class="chip active" data-tool="interact">👋 3D Сцена</button>
+            <button class="chip" data-tool="cloth">✂️ Тянуть 2D ткань</button>
+          </div>
+          <div class="chip-grid" style="margin-top:4px;">
+            <button class="chip" id="btn-repair-cloth">🧵 Починить 2D ткань</button>
+          </div>
+          <div class="chip-grid" id="wardrobe-presets" style="margin-top:6px;"></div>
+          <div class="wardrobe-slots" id="wardrobe-slots" style="margin-top:6px;"></div>
+          <div class="chip-grid" id="overlap-chips" style="margin-top:6px;">
+            <button class="chip active" data-preset="all">Готика канон</button>
+            <button class="chip" data-preset="short-bob">Короткое каре</button>
+            <button class="chip" data-preset="no-bangs">Открытый лоб</button>
+            <button class="chip" data-preset="no-jacket">Без куртки</button>
+            <button class="chip" data-preset="no-outfit">Анатомия в белье</button>
+          </div>
         </div>
-        <div class="chip-grid" id="overlap-chips">
-          <button class="chip active" data-preset="all">Готика канон</button>
-          <button class="chip" data-preset="short-bob">Короткое каре</button>
-          <button class="chip" data-preset="no-bangs">Открытый лоб</button>
-          <button class="chip" data-preset="no-jacket">Без куртки</button>
-          <button class="chip" data-preset="no-outfit">Анатомия в белье</button>
-        </div>
-      </section>
+      </details>
     </aside>
 
     <!-- Center Real-Time WebGL 3D VRM Stage -->
@@ -163,20 +202,21 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка настоящей 3D VRM-модели Аи (54 кости · MToon · 18 VRMA)…</span>
+          <span id="hud-status">Загрузка живой 3D VRM Аи v10.0 (54 кости · 109 физ-костей · 41 морф · 20 VRMA)…</span>
         </div>
         <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Живая стойка</div>
       </div>
 
-      <!-- Floating Quick 360° Angle Bar on Stage -->
+      <!-- Floating Quick 360° & Body Possession Bar on Stage -->
       <div class="floating-angle-bar" id="floating-angle-bar">
         <button class="angle-pill active" data-qcam="front">Спереди</button>
         <button class="angle-pill" data-qcam="three_quarter">3/4</button>
         <button class="angle-pill" data-qcam="left">Слева</button>
         <button class="angle-pill" data-qcam="right">Справа</button>
         <button class="angle-pill" data-qcam="back">Сзади</button>
-        <button class="angle-pill" data-qcam="top">Сверху</button>
-        <button class="angle-pill" data-qcam="bottom">Снизу</button>
+        <button class="angle-pill" data-qcam="face">Вблизи</button>
+        <button class="angle-pill" id="btn-quick-possession">🕹️ Обладание 3D</button>
+        <button class="angle-pill" id="btn-quick-caress">💕 Гладить</button>
         <button class="angle-pill" data-qcam="skeleton_toggle" id="btn-quick-skeleton">🦴 Скелет</button>
         <button class="angle-pill" data-qcam="turntable" id="btn-quick-turntable">🔄 360°</button>
       </div>
@@ -188,7 +228,7 @@
       </div>
 
       <div class="stage-hint" id="stage-hint">
-        Зажмите ЛКМ для свободного 3D-вращения камеры 360° · ПКМ — панорама · Колесо — зум · Клик по 3D-модели — живые реакции
+        ЛКМ — 360° камера · Shift+ЛКМ или «🕹️ Обладание 3D» — двигать руки, ноги, таз, голову и грудь Аи · Клик по телу — 9 зон реакций!
       </div>
 
       <div id="character-3d-host" class="character-3d-host"></div>
@@ -196,29 +236,126 @@
       <img id="fallback-portrait" src="/fallback-portrait.jpg" alt="Ai Portrait Fallback" hidden style="max-height:100%;max-width:100%;object-fit:contain;" />
     </main>
 
-    <!-- Right Telemetry & Layer Tree Drawer -->
+    <!-- Right 3D Anatomy Sculpt, Soft-Body Physics & 41-Morph Facial Studio -->
     <aside class="panel right-drawer" id="right-drawer">
-      <section class="section">
+      <section class="section accent-section">
         <div class="section-header">
-          <span>Живые параметры Live2D (31)</span>
+          <span>3D Физика (Ветер · Грудь · Дыхание)</span>
+          <button class="chip" id="btn-reset-physics" style="padding:2px 6px;font-size:10px;">Сброс</button>
         </div>
-        <div class="param-list" id="param-list"></div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Турбулентный 3D ветер</span>
+            <span id="val-phys-wind">0.18</span>
+          </div>
+          <input type="range" id="sl-phys-wind" min="0" max="1.2" step="0.02" value="0.18" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Упругость груди и волос (Jiggle)</span>
+            <span id="val-phys-jiggle">1.00</span>
+          </div>
+          <input type="range" id="sl-phys-jiggle" min="0.35" max="2.0" step="0.05" value="1.00" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Глубина живого дыхания</span>
+            <span id="val-phys-breath">1.00</span>
+          </div>
+          <input type="range" id="sl-phys-breath" min="0" max="2.2" step="0.05" value="1.00" />
+        </div>
       </section>
 
       <section class="section">
         <div class="section-header">
-          <span>Дерево слоёв PSD (12 групп · 92 слоя)</span>
+          <span>3D Скульптор тела и форм Аи</span>
+          <button class="chip" id="btn-reset-sculpt" style="padding:2px 6px;font-size:10px;">Канон</button>
         </div>
-        <div class="group-tree" id="group-tree"></div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Объём груди 3D</span>
+            <span id="val-sculpt-bust">1.00</span>
+          </div>
+          <input type="range" id="sl-sculpt-bust" min="0.75" max="1.48" step="0.02" value="1.00" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Талия (изящный изгиб)</span>
+            <span id="val-sculpt-waist">1.00</span>
+          </div>
+          <input type="range" id="sl-sculpt-waist" min="0.82" max="1.18" step="0.02" value="1.00" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Округлость бёдер</span>
+            <span id="val-sculpt-hips">1.00</span>
+          </div>
+          <input type="range" id="sl-sculpt-hips" min="0.88" max="1.24" step="0.02" value="1.00" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Длина ног</span>
+            <span id="val-sculpt-legs">1.00</span>
+          </div>
+          <input type="range" id="sl-sculpt-legs" min="0.92" max="1.12" step="0.01" value="1.00" />
+        </div>
       </section>
+
+      <section class="section">
+        <div class="section-header">
+          <span>Тонкая мимика (41 3D-морф лица)</span>
+          <button class="chip" id="btn-reset-microface" style="padding:2px 6px;font-size:10px;">Сброс</button>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Милые клычки 3D (Fang)</span>
+            <span id="val-face-fangs">0.00</span>
+          </div>
+          <input type="range" id="sl-face-fangs" min="0" max="1" step="0.02" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Звёздочки в глазах ✨</span>
+            <span id="val-face-stars">0.00</span>
+          </div>
+          <input type="range" id="sl-face-stars" min="0" max="1" step="0.02" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Губки: Надуть ↔ Ухмылка</span>
+            <span id="val-face-smirk">0.00</span>
+          </div>
+          <input type="range" id="sl-face-smirk" min="-1" max="1" step="0.04" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Брови: Смущение ↔ Игривость</span>
+            <span id="val-face-brows">0.00</span>
+          </div>
+          <input type="range" id="sl-face-brows" min="-1" max="1" step="0.04" value="0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Нежный прищур улыбки</span>
+            <span id="val-face-eyesmile">0.00</span>
+          </div>
+          <input type="range" id="sl-face-eyesmile" min="0" max="1" step="0.02" value="0" />
+        </div>
+      </section>
+
+      <details class="section" style="padding:8px 10px;">
+        <summary style="cursor:pointer;font-size:11.5px;color:var(--muted);">Живые параметры 2D (31) и слои PSD (92)</summary>
+        <div class="param-list" id="param-list" style="margin-top:8px;"></div>
+        <div class="group-tree" id="group-tree" style="margin-top:8px;"></div>
+      </details>
     </aside>
   </div>
 
   <!-- Mobile / Telegram Mini App Bottom Nav -->
   <nav class="mobile-nav" id="mobile-nav">
-    <button class="chip active" data-mview="stage">Сцена 360°</button>
-    <button class="chip" data-mview="controls">Гардероб и ракурсы</button>
-    <button class="chip" data-mview="layers">31 пар. / Слои</button>
+    <button class="chip active" data-mview="stage">Сцена 3D</button>
+    <button class="chip" data-mview="controls">Гардероб и ИИ</button>
+    <button class="chip" data-mview="layers">Физика и Тело</button>
     <button class="chip" data-mview="gallery">TG-пак</button>
   </nav>
 
@@ -236,6 +373,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=9.0"></script>
+  <script type="module" src="./app.js?v=10.0"></script>
 </body>
 </html>

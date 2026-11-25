@@ -345,14 +345,17 @@ async function init() {
   const fallbackPortrait = document.getElementById("fallback-portrait");
   const ctx = canvas.getContext("2d", { alpha: true });
 
-  const ASSET_VER = "v=9.0";
+  const ASSET_VER = "v=10.0";
   let activeEngineMode = "character"; // "character" | "skeleton" | "anatomy" | "psd2d"
   let activeAngle3D = "front"; // "front" | "three_quarter" | "left" | "right" | "back" | "top" | "bottom"
   let turntableActive = false;
   let turntableYawDeg = 0; // 0 = front, 45 = 3/4, 90 = right, 180 = back, 270 = left
-  let activeLocomotion = "idle"; // "idle" | "walk" | "run" | "spin_dance" | "jump" | "greeting"
+  let activeLocomotion = "idle";
   let locoTimer = 0;
   let activeHandGesture = "natural";
+  let possessionActive = false;
+  let caressActive = false;
+  let holdPoseActive = true;
   let skelGraph = null;
   let vrmViewport = null;
   const isVrm3DActive = () => Boolean(vrmViewport) && activeEngineMode !== "psd2d";
@@ -367,25 +370,46 @@ async function init() {
         onProgress: (ratio, loaded) => {
           const pct = Math.min(100, Math.round(ratio * 100));
           const mb = (loaded / 1e6).toFixed(1);
-          hudStatus.textContent = `Загрузка 3D VRM-модели Аи: ${pct}% (${mb} МБ)…`;
+          hudStatus.textContent = `Загрузка 3D VRM Аи v10.0: ${pct}% (${mb} МБ)…`;
         },
         onReady: (diag) => {
-          hudStatus.textContent = `v9.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.expressions} морфов · 18 VRMA Mocap)`;
+          hudStatus.textContent = `v10.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.springJoints + 30} физ-костей · ${diag.faceMorphs || 41} морф · 20 VRMA)`;
+        },
+        onPoseChanged: (info) => {
+          const pill = document.getElementById("possession-status-pill");
+          if (pill) {
+            pill.textContent = info.labelRu;
+            pill.classList.add("high");
+          }
         },
         onHitZone: (hit) => {
           const zoneRuMap = {
-            head_pat: "Голова (3D)",
-            face_cheek: "Лицо / Щёки (3D)",
-            hand_touch: "Кисть руки (3D)",
-            shoulders_chest: "Плечи / Торс (3D)",
-            skirt_legs: "Юбка / Ноги (3D)",
+            head_pat: "Голова / Причёска (3D)",
+            head_caress: "Ласка по голове 💕",
+            body_caress: "Нежное касание 💕",
+            face_cheek: "Щёчки (3D)",
+            neck_collarbone: "Шея и ключицы (3D)",
+            chest_bust: "Грудь Soft-Body (3D)",
+            hand_touch: "Ладонь Аи (3D)",
+            shoulders_chest: "Плечи (3D)",
+            waist_stomach: "Талия (щекотно!)",
+            hips_skirt: "Бёдра и юбка (3D)",
+            legs_thighs: "Чулки и ножки (3D)",
+            feet_shoes: "Туфельки / Стопы (3D)",
+            camera_closeup: "Камера вплотную 😳",
             torso: "Аи (3D)",
           };
-          if ( typeof showReactionToast === "function" ) {
+          if (typeof showReactionToast === "function") {
             showReactionToast(zoneRuMap[hit.zone] || "Аи (3D)", hit.line);
           }
-          if ( typeof playVoiceCue === "function" ) {
-            playVoiceCue(hit.zone === "head_pat" ? "laugh" : hit.zone === "hand_touch" ? "greeting" : "gasp");
+          if (typeof playVoiceCue === "function") {
+            playVoiceCue(
+              hit.zone === "head_pat" || hit.zone === "head_caress" || hit.zone === "waist_stomach"
+                ? "laugh"
+                : hit.zone === "hand_touch"
+                  ? "greeting"
+                  : "gasp"
+            );
           }
         },
       });
@@ -939,12 +963,13 @@ async function init() {
     }
 
     const modeLabels = {
-      character: "🌐 Живая 3D VRM Аи · MToon · 54 кости · VRMSpringBone физика волос и юбки",
+      character: "🌐 Живая 3D VRM Аи · 3D IK/FK Обладание · 109 физ-костей · 41 морф · 20 VRMA",
       skeleton: "🦴 3D Рентген гуманоидного скелета Аи в реальном времени",
-      anatomy: "🏛️ 3D Скульптурная анатомия Аи · Свободная камера 360°",
+      anatomy: "🏛️ 3D Чистая скульптурная анатомия Аи · Свободная камера 360°",
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
-    hudStatus.textContent = `v9.0 · ${modeLabels[mode] || modeLabels.character}`;
+    hudStatus.textContent = `v10.0 · ${modeLabels[mode] || modeLabels.character}`;
+    if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }
 
   function sync3DCameraUI(presetKey) {
@@ -1102,8 +1127,224 @@ async function init() {
     for (const b of e.currentTarget.querySelectorAll("button")) {
       b.classList.toggle("active", b === btn);
     }
+    vrmViewport?.setHandGesture(activeHandGesture);
     if (skelGraph) {
       skelGraph.motion.setHandGesture(activeHandGesture);
+    }
+  });
+
+  // =========================================================================
+  // v10.0: Full 3D Body Possession, Caress, 3D Wardrobe, Sculpt & 41-Morphs
+  // =========================================================================
+  function syncVrmWardrobeChips() {
+    if (!vrmViewport) return;
+    const st = vrmViewport.getWardrobeState();
+    for (const b of document.querySelectorAll("#vrm-outfit-chips button[data-vrmoutfit]")) {
+      b.classList.toggle("active", b.dataset.vrmoutfit === st.presetId);
+    }
+    for (const b of document.querySelectorAll("#vrm-slot-toggles button[data-vslot]")) {
+      b.classList.toggle("active", Boolean(st.slots[b.dataset.vslot]));
+    }
+    for (const b of document.querySelectorAll("#body-skin-chips button[data-bskin]")) {
+      b.classList.toggle("active", b.dataset.bskin === st.bodySkin);
+    }
+  }
+
+  function togglePossessionUI(force) {
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    possessionActive = typeof force === "boolean" ? force : !possessionActive;
+    if (possessionActive && caressActive) {
+      caressActive = false;
+      vrmViewport?.setCaressMode(false);
+    }
+    vrmViewport?.setPossessionMode(possessionActive);
+    const btnL = document.getElementById("btn-possession-toggle");
+    const btnQ = document.getElementById("btn-quick-possession");
+    const btnC = document.getElementById("btn-caress-toggle");
+    const btnQC = document.getElementById("btn-quick-caress");
+    const pill = document.getElementById("possession-status-pill");
+    if (btnL) {
+      btnL.classList.toggle("active", possessionActive);
+      btnL.textContent = `🕹️ Обладание 3D: ${possessionActive ? "ВКЛ" : "ВЫКЛ"}`;
+    }
+    if (btnQ) btnQ.classList.toggle("active", possessionActive);
+    if (btnC) {
+      btnC.classList.remove("active");
+      btnC.textContent = "💕 Гладить Аи: ВЫКЛ";
+    }
+    if (btnQC) btnQC.classList.remove("active");
+    if (pill) {
+      pill.textContent = possessionActive ? "16 узлов IK/FK" : "Свободно";
+      pill.classList.toggle("high", possessionActive);
+    }
+    if (possessionActive) {
+      showReactionToast(
+        "Полное 3D-обладание телом (IK/FK)",
+        "Тяните бирюзовые сферы (ладони и стопы IK), розовые (голова, грудь, талия, присед тазом) или фиолетовые (Soft-Body физика)!"
+      );
+    }
+  }
+
+  function toggleCaressUI(force) {
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    caressActive = typeof force === "boolean" ? force : !caressActive;
+    if (caressActive && possessionActive) {
+      possessionActive = false;
+      vrmViewport?.setPossessionMode(false);
+    }
+    vrmViewport?.setCaressMode(caressActive);
+    const btnC = document.getElementById("btn-caress-toggle");
+    const btnQC = document.getElementById("btn-quick-caress");
+    const btnL = document.getElementById("btn-possession-toggle");
+    const btnQ = document.getElementById("btn-quick-possession");
+    if (btnC) {
+      btnC.classList.toggle("active", caressActive);
+      btnC.textContent = `💕 Гладить Аи: ${caressActive ? "ВКЛ" : "ВЫКЛ"}`;
+    }
+    if (btnQC) btnQC.classList.toggle("active", caressActive);
+    if (btnL) {
+      btnL.classList.remove("active");
+      btnL.textContent = "🕹️ Обладание 3D: ВЫКЛ";
+    }
+    if (btnQ) btnQ.classList.remove("active");
+    if (caressActive) {
+      showReactionToast(
+        "Режим нежных поглаживаний 💕",
+        "Зажмите ЛКМ и водите по голове, щекам или плечам Аи — она прикрывает глаза и тянется навстречу вашей руке!"
+      );
+    }
+  }
+
+  document.getElementById("btn-possession-toggle")?.addEventListener("click", () => togglePossessionUI());
+  document.getElementById("btn-quick-possession")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    togglePossessionUI();
+  });
+  document.getElementById("btn-caress-toggle")?.addEventListener("click", () => toggleCaressUI());
+  document.getElementById("btn-quick-caress")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleCaressUI();
+  });
+
+  document.getElementById("btn-hold-pose")?.addEventListener("click", (e) => {
+    holdPoseActive = !holdPoseActive;
+    vrmViewport?.setPossessionHoldPose(holdPoseActive);
+    e.currentTarget.classList.toggle("active", holdPoseActive);
+    e.currentTarget.textContent = holdPoseActive ? "📌 Фиксация позы: ВКЛ" : "🌊 Живая пружина";
+  });
+
+  document.getElementById("btn-reset-pose")?.addEventListener("click", () => {
+    vrmViewport?.resetPossessionPose();
+    const pill = document.getElementById("possession-status-pill");
+    if (pill) {
+      pill.textContent = possessionActive ? "Поза сброшена" : "Свободно";
+      pill.classList.remove("high");
+    }
+    showReactionToast("3D-поза Аи", "Фух, размялась! Все суставы и конечности вернулись в естественную стойку~");
+  });
+
+  document.getElementById("vrm-outfit-chips")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-vrmoutfit]");
+    if (!btn || !vrmViewport) return;
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    vrmViewport.applyWardrobePreset(btn.dataset.vrmoutfit);
+    syncVrmWardrobeChips();
+    const labels = {
+      gothic_ballgown: "Ого! Настоящее корсетное готическое платье с пышными рукавами и каблуками~ Как я тебе?",
+      pure_anatomy: "Э-эй!! Совсем без одежды?! Не разглядывай так пристально...",
+      base_lingerie: "Кружевной комплект и бордовые чулки на подвязках... только между нами~",
+    };
+    if (labels[btn.dataset.vrmoutfit]) {
+      showReactionToast("3D Гардероб Аи", labels[btn.dataset.vrmoutfit]);
+      vrmViewport.setEmotion(btn.dataset.vrmoutfit === "gothic_ballgown" ? "proud" : "shy_blush");
+    }
+  });
+
+  document.getElementById("vrm-slot-toggles")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-vslot]");
+    if (!btn || !vrmViewport) return;
+    const slot = btn.dataset.vslot;
+    const cur = Boolean(vrmViewport.getWardrobeState().slots[slot]);
+    vrmViewport.setGarmentSlotVisible(slot, !cur);
+    syncVrmWardrobeChips();
+  });
+
+  document.getElementById("body-skin-chips")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-bskin]");
+    if (!btn || !vrmViewport) return;
+    await vrmViewport.setBodySkin(btn.dataset.bskin);
+    syncVrmWardrobeChips();
+  });
+
+  // Wire Right-Drawer 3D Physics, Body Proportion Sculpt & 41-Morph Facial Sliders
+  function bindSlider(sliderId, valId, onChange) {
+    const sl = document.getElementById(sliderId);
+    const vl = document.getElementById(valId);
+    if (!sl) return;
+    sl.addEventListener("input", () => {
+      const v = Number(sl.value);
+      if (vl) vl.textContent = v.toFixed(2);
+      onChange(v);
+    });
+  }
+
+  bindSlider("sl-phys-wind", "val-phys-wind", (v) => vrmViewport?.setPhysicsTuning({ windStrength: v }));
+  bindSlider("sl-phys-jiggle", "val-phys-jiggle", (v) => vrmViewport?.setPhysicsTuning({ jiggleMultiplier: v }));
+  bindSlider("sl-phys-breath", "val-phys-breath", (v) => vrmViewport?.setPhysicsTuning({ breathIntensity: v }));
+
+  document.getElementById("btn-reset-physics")?.addEventListener("click", () => {
+    for (const [id, vid, def] of [
+      ["sl-phys-wind", "val-phys-wind", 0.18],
+      ["sl-phys-jiggle", "val-phys-jiggle", 1.0],
+      ["sl-phys-breath", "val-phys-breath", 1.0],
+    ]) {
+      const el = document.getElementById(id);
+      const vl = document.getElementById(vid);
+      if (el) el.value = String(def);
+      if (vl) vl.textContent = def.toFixed(2);
+    }
+    vrmViewport?.setPhysicsTuning({ windStrength: 0.18, jiggleMultiplier: 1.0, breathIntensity: 1.0 });
+  });
+
+  bindSlider("sl-sculpt-bust", "val-sculpt-bust", (v) => vrmViewport?.setBodyProportions({ bustScale: v }));
+  bindSlider("sl-sculpt-waist", "val-sculpt-waist", (v) => vrmViewport?.setBodyProportions({ waistScale: v }));
+  bindSlider("sl-sculpt-hips", "val-sculpt-hips", (v) => vrmViewport?.setBodyProportions({ hipScale: v }));
+  bindSlider("sl-sculpt-legs", "val-sculpt-legs", (v) => vrmViewport?.setBodyProportions({ legScale: v }));
+
+  document.getElementById("btn-reset-sculpt")?.addEventListener("click", () => {
+    for (const [id, vid] of [
+      ["sl-sculpt-bust", "val-sculpt-bust"],
+      ["sl-sculpt-waist", "val-sculpt-waist"],
+      ["sl-sculpt-hips", "val-sculpt-hips"],
+      ["sl-sculpt-legs", "val-sculpt-legs"],
+    ]) {
+      const el = document.getElementById(id);
+      const vl = document.getElementById(vid);
+      if (el) el.value = "1.00";
+      if (vl) vl.textContent = "1.00";
+    }
+    vrmViewport?.setBodyProportions({ bustScale: 1.0, waistScale: 1.0, hipScale: 1.0, legScale: 1.0 });
+  });
+
+  bindSlider("sl-face-fangs", "val-face-fangs", (v) => vrmViewport?.setFaceMicroOverride("fangs", v));
+  bindSlider("sl-face-stars", "val-face-stars", (v) => vrmViewport?.setFaceMicroOverride("starEyes", v));
+  bindSlider("sl-face-smirk", "val-face-smirk", (v) => vrmViewport?.setFaceMicroOverride("smirkPout", v));
+  bindSlider("sl-face-brows", "val-face-brows", (v) => vrmViewport?.setFaceMicroOverride("browMood", v));
+  bindSlider("sl-face-eyesmile", "val-face-eyesmile", (v) => vrmViewport?.setFaceMicroOverride("eyeSmile", v));
+
+  document.getElementById("btn-reset-microface")?.addEventListener("click", () => {
+    for (const [id, vid, k] of [
+      ["sl-face-fangs", "val-face-fangs", "fangs"],
+      ["sl-face-stars", "val-face-stars", "starEyes"],
+      ["sl-face-smirk", "val-face-smirk", "smirkPout"],
+      ["sl-face-brows", "val-face-brows", "browMood"],
+      ["sl-face-eyesmile", "val-face-eyesmile", "eyeSmile"],
+    ]) {
+      const el = document.getElementById(id);
+      const vl = document.getElementById(vid);
+      if (el) el.value = "0";
+      if (vl) vl.textContent = "0.00";
+      vrmViewport?.setFaceMicroOverride(k, 0);
     }
   });
 
