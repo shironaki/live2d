@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createServer } from "node:http";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { createGzip } from "node:zlib";
 import { extname, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -110,6 +111,14 @@ const server = createServer(async (req, res) => {
   const pathname = url.pathname;
 
   try {
+    if (pathname === "/api/client-log" && req.method === "POST") {
+      const rawLog = await readBody(req, 64 * 1024);
+      console.error("[CLIENT-LOG]", rawLog);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end('{"ok":true}');
+      return;
+    }
+
     if (pathname === "/api/annotations") {
       await mkdir(ANNOTATIONS_DIR, { recursive: true });
       if (req.method === "GET") {
@@ -199,13 +208,51 @@ const server = createServer(async (req, res) => {
 
     const ext = extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || "application/octet-stream";
-    const body = await readFile(filePath);
+    const etag = `W/"${fileStat.size.toString(16)}-${Math.trunc(fileStat.mtimeMs).toString(16)}"`;
+    const isCodeOrHtml = ext === ".html" || ext === ".js" || ext === ".mjs" || ext === ".css" || ext === ".json";
+    const cacheHeader = isCodeOrHtml
+      ? "no-cache"
+      : "public, max-age=3600, must-revalidate";
+
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, { ETag: etag, "Cache-Control": cacheHeader });
+      res.end();
+      return;
+    }
+
+    const compressible = new Set([".html", ".css", ".js", ".mjs", ".json", ".svg", ".vrm", ".glb", ".vrma", ".gltf"]);
+    const acceptEnc = String(req.headers["accept-encoding"] || "");
+    const useGzip = req.method === "GET" && compressible.has(ext) && acceptEnc.includes("gzip") && !req.headers.range;
+
+    if (useGzip) {
+      res.writeHead(200, {
+        "Content-Type": contentType,
+        "Content-Encoding": "gzip",
+        Vary: "Accept-Encoding",
+        ETag: etag,
+        "Cache-Control": cacheHeader,
+      });
+      const gz = createGzip({ level: ext === ".vrm" || ext === ".glb" ? 4 : 6 });
+      const rs = createReadStream(filePath);
+      rs.on("error", () => res.destroy());
+      rs.pipe(gz).pipe(res);
+      return;
+    }
+
     res.writeHead(200, {
       "Content-Type": contentType,
-      "Content-Length": body.byteLength,
-      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Content-Length": fileStat.size,
+      "Accept-Ranges": "bytes",
+      ETag: etag,
+      "Cache-Control": cacheHeader,
     });
-    res.end(req.method === "HEAD" ? undefined : body);
+    if (req.method === "HEAD") {
+      res.end();
+      return;
+    }
+    const rs = createReadStream(filePath);
+    rs.on("error", () => res.destroy());
+    rs.pipe(res);
   } catch (err) {
     const status = err && err.code === "ENOENT" ? 404 : 500;
     res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });

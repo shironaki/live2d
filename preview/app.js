@@ -359,8 +359,11 @@ async function init() {
   let holdPoseActive = true;
   let skelGraph = null;
   let vrmViewport = null;
+  let vrmLoading = true;
   let reviewAnnotator = null;
-  const isVrm3DActive = () => Boolean(vrmViewport) && activeEngineMode !== "psd2d";
+  let psd2dSpritesReady = false;
+  let psd2dLoadingPromise = null;
+  const isVrm3DActive = () => activeEngineMode !== "psd2d";
 
   const viewportStageEl = document.querySelector(".viewport-wrap");
   if (viewportStageEl) {
@@ -385,96 +388,122 @@ async function init() {
     }
   }
 
-  // Boot the True WebGL 3D VRM Engine IMMEDIATELY (parallel with 2D PSD inspector bundle)
-  if (char3dHost) {
+  // Boot the True WebGL 3D VRM Engine EXCLUSIVELY in 3D modes (NEVER fall back to 2D sprites!)
+  async function boot3DVrmEngine() {
+    if (!char3dHost) return;
     char3dHost.hidden = false;
     canvas.hidden = true;
-    try {
-      const vp = new VrmCharacterViewport(char3dHost, {
-        vrmUrl: "./assets/vrm/Ai_Canonical_3D.vrm",
-        onProgress: (ratio, loaded) => {
-          const pct = Math.min(100, Math.round(ratio * 100));
-          const mb = (loaded / 1e6).toFixed(1);
-          hudStatus.textContent = `Загрузка 3D VRM Аи v12.0: ${pct}% (${mb} МБ)…`;
-        },
-        onReady: (diag) => {
-          hudStatus.textContent = `v12.0 · 🌐 Живая 3D Аи (Канон Готик-Рок · ${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
-        },
-        onWardrobeChanged: () => {
-          syncVrmWardrobeChips();
-        },
-        onPoseChanged: (info) => {
-          const pill = document.getElementById("possession-status-pill");
-          if (pill) {
-            pill.textContent = info.labelRu || "Живое касание";
-            pill.classList.toggle("high", Boolean(info.contactPose || info.handleId));
-          }
-          for (const b of document.querySelectorAll("#contact-pose-chips button[data-cpose]")) {
-            b.classList.toggle("active", (b.dataset.cpose || null) === (info.contactPose || null));
-          }
-        },
-        onHitZone: (hit) => {
-          const zoneRuMap = {
-            head_hair: "Волосы и макушка Аи 💕",
-            face_cheek: "Щёчка Аи 💕",
-            neck_choker: "Кожаный чокер с кольцом",
-            shoulders: "Открытые плечи Аи",
-            chest_bust: "Бордовый кроп-топ Аи 😳",
-            waist_belly: "Открытый животик Аи (щекотно!)",
-            skirt_front: "Мини-юбка с цепочкой ♡",
-            skirt_back: "Мини-юбка сзади",
-            left_sleeve: "Рукав кожаной косухи",
-            right_sleeve: "Рукав кожаной косухи",
-            left_hand: "Ладонь Аи 🤝",
-            right_hand: "Ладонь Аи 🤝",
-            legs_stockings_l: "Капроновые чулки Аи",
-            legs_stockings_r: "Правый гартер и чулок Аи",
-            boots_l: "Лакированные берцы Аи",
-            boots_r: "Лакированные берцы Аи",
-            garment_toggle: "Гардероб Аи (Alt+Клик)",
-            camera_closeup: "Камера вплотную 😳",
-          };
-          if (typeof showReactionToast === "function") {
-            showReactionToast(hit.zoneLabelRu || zoneRuMap[hit.zone] || "Аи", hit.line);
-          }
-          if (typeof playVoiceCue === "function") {
-            playVoiceCue(
-              hit.zone === "head_hair" || hit.zone === "waist_belly"
-                ? "laugh"
-                : hit.zone === "left_hand" || hit.zone === "right_hand"
-                  ? "greeting"
-                  : "gasp"
-            );
-          }
-        },
-      });
-      vp.init()
-        .then(() => {
-          vrmViewport = vp;
-          reviewAnnotator?.attachViewport(vp);
-          if (analyser && audioCtx) {
-            vp.attachAudioAnalyser(analyser, audioCtx.sampleRate);
-          }
-          syncVrmWardrobeChips();
-          if (activeEngineMode !== "psd2d") {
-            char3dHost.hidden = false;
-            canvas.hidden = true;
-            vp.setXrayEnabled(activeEngineMode === "skeleton");
-            if (activeEngineMode === "anatomy") vp.toggleAnatomyMode(true);
-          }
-        })
-        .catch((err3d) => {
-          console.warn("WebGL VRM fallback to 2D canvas:", err3d);
-          vrmViewport = null;
-          char3dHost.hidden = true;
-          canvas.hidden = false;
+    vrmLoading = true;
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const vp = new VrmCharacterViewport(char3dHost, {
+          vrmUrl: "./assets/vrm/Ai_Canonical_3D.vrm",
+          onProgress: (ratio, loaded, total) => {
+            const pct = total > 0 ? Math.min(100, Math.round(ratio * 100)) : 0;
+            const mb = (loaded / 1e6).toFixed(1);
+            if (activeEngineMode !== "psd2d") {
+              hudStatus.textContent =
+                pct > 0
+                  ? `Загрузка 3D-модели Аи v12.2: ${pct}% (${mb} МБ)…`
+                  : `Загрузка 3D-модели Аи v12.2 (${mb} МБ)…`;
+            }
+          },
+          onReady: (diag) => {
+            vrmLoading = false;
+            hudStatus.textContent = `v12.2 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+          },
+          onWardrobeChanged: () => {
+            if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
+          },
+          onPoseChanged: (info) => {
+            const pill = document.getElementById("possession-status-pill");
+            if (pill) {
+              pill.textContent = info.labelRu || "Живое касание";
+              pill.classList.toggle("high", Boolean(info.contactPose || info.handleId));
+            }
+            for (const b of document.querySelectorAll("#contact-pose-chips button[data-cpose]")) {
+              b.classList.toggle("active", (b.dataset.cpose || null) === (info.contactPose || null));
+            }
+          },
+          onHitZone: (hit) => {
+            const zoneRuMap = {
+              head_hair: "Волосы и макушка Аи 💕",
+              face_cheek: "Щёчка Аи 💕",
+              neck_choker: "Кожаный чокер с кольцом",
+              shoulders: "Открытые плечи Аи",
+              chest_bust: "Бордовый кроп-топ Аи 😳",
+              waist_belly: "Открытый животик Аи (щекотно!)",
+              skirt_front: "Мини-юбка с цепочкой ♡",
+              skirt_back: "Мини-юбка сзади",
+              left_sleeve: "Рукав кожаной косухи",
+              right_sleeve: "Рукав кожаной косухи",
+              left_hand: "Ладонь Аи 🤝",
+              right_hand: "Ладонь Аи 🤝",
+              legs_stockings_l: "Капроновые чулки Аи",
+              legs_stockings_r: "Правый гартер и чулок Аи",
+              boots_l: "Лакированные берцы Аи",
+              boots_r: "Лакированные берцы Аи",
+              garment_toggle: "Гардероб Аи (Alt+Клик)",
+              camera_closeup: "Камера вплотную 😳",
+            };
+            if (typeof showReactionToast === "function") {
+              showReactionToast(hit.zoneLabelRu || zoneRuMap[hit.zone] || "Аи", hit.line);
+            }
+            if (typeof playVoiceCue === "function") {
+              playVoiceCue(
+                hit.zone === "head_hair" || hit.zone === "waist_belly"
+                  ? "laugh"
+                  : hit.zone === "left_hand" || hit.zone === "right_hand"
+                    ? "greeting"
+                    : "gasp"
+              );
+            }
+          },
         });
-    } catch (errInit3d) {
-      console.warn("WebGL context unavailable, falling back to 2D canvas:", errInit3d);
-      char3dHost.hidden = true;
-      canvas.hidden = false;
+
+        await vp.init();
+        vrmViewport = vp;
+        vrmLoading = false;
+        reviewAnnotator?.attachViewport(vp);
+        if (analyser && audioCtx) {
+          vp.attachAudioAnalyser(analyser, audioCtx.sampleRate);
+        }
+        if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
+        if (activeEngineMode !== "psd2d") {
+          char3dHost.hidden = false;
+          canvas.hidden = true;
+          vp.setXrayEnabled(activeEngineMode === "skeleton");
+          if (activeEngineMode === "anatomy") vp.toggleAnatomyMode(true);
+        }
+        return;
+      } catch (err3d) {
+        const msg = err3d?.message || String(err3d);
+        fetch("/api/client-log", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attempt, error: msg, stack: err3d?.stack || "" }),
+        }).catch(() => {});
+        if (attempt < 3) {
+          hudStatus.textContent = `Повтор загрузки 3D-модели Аи (${attempt + 1}/3)…`;
+          await new Promise((r) => setTimeout(r, 900 * attempt));
+        } else {
+          vrmLoading = false;
+          // Stay in 3D host — NEVER silently switch to 2D sprites!
+          char3dHost.hidden = false;
+          canvas.hidden = true;
+          hudStatus.textContent = `Ошибка 3D WebGL: ${msg} (нажмите сюда для повтора)`;
+          hudStatus.style.cursor = "pointer";
+          hudStatus.onclick = () => {
+            hudStatus.onclick = null;
+            boot3DVrmEngine();
+          };
+        }
+      }
     }
   }
+  boot3DVrmEngine();
+
   let rigBundle;
   let modelBundle;
   let wardrobeManifest;
@@ -500,71 +529,66 @@ async function init() {
       }),
     ]);
 
-    const layerPromises = rigBundle.layers.map(async (layer) => {
-      const img = await loadImage(`./assets/${layer.file}?${ASSET_VER}`);
-      return {
-        ...layer,
-        img,
-        visible: layer.group !== "00_Guides" && !(IS_WIDGET && layer.id === "Effect_RedGlow"),
-      };
-    });
+    // Lightweight metadata stubs ONLY at startup (ZERO 2D sprite PNG downloads during 3D mode!)
+    loadedLayers = rigBundle.layers.map((layer) => ({
+      ...layer,
+      img: null,
+      visible: layer.group !== "00_Guides" && !(IS_WIDGET && layer.id === "Effect_RedGlow"),
+    }));
+  } catch (err) {
+    hudStatus.textContent = `Ошибка манифеста (${err.message})`;
+    return;
+  }
 
-    const wardrobePromises = [];
-    if (wardrobeManifest.softBodyBust) {
-      wardrobePromises.push(
-        loadImage(`./assets/${wardrobeManifest.softBodyBust.file}?${ASSET_VER}`).then((img) => {
-          wardrobeAssets.bust = { ...wardrobeManifest.softBodyBust, img };
-        }),
+  async function ensurePsd2dSpritesLoaded() {
+    if (psd2dSpritesReady) return;
+    if (psd2dLoadingPromise) return psd2dLoadingPromise;
+    hudStatus.textContent = "Загрузка 92 слоёв 2D PSD-инспектора…";
+    psd2dLoadingPromise = (async () => {
+      await Promise.all(
+        loadedLayers.map(async (l) => {
+          if (!l.img) l.img = await loadImage(`./assets/${l.file}?${ASSET_VER}`);
+        })
       );
-    }
-    if (wardrobeManifest.seamlessBody) {
-      for (const [meshKey, meta] of Object.entries(wardrobeManifest.seamlessBody)) {
+      const wardrobePromises = [];
+      if (wardrobeManifest.softBodyBust) {
         wardrobePromises.push(
-          loadImage(`./assets/${meta.file}?${ASSET_VER}`).then((img) => {
-            wardrobeAssets.seamlessBody[meshKey] = { ...meta, img };
-          }),
+          loadImage(`./assets/${wardrobeManifest.softBodyBust.file}?${ASSET_VER}`).then((img) => {
+            wardrobeAssets.bust = { ...wardrobeManifest.softBodyBust, img };
+          })
         );
       }
-    }
-    if (wardrobeManifest.turnaroundViews) {
-      for (const [viewKey, meta] of Object.entries(wardrobeManifest.turnaroundViews)) {
-        wardrobePromises.push(
-          loadImage(`./assets/${meta.file}?${ASSET_VER}`)
-            .then((img) => {
-              wardrobeAssets.turnaroundViews[viewKey] = { ...meta, img };
-            })
-            .catch(() => {}),
-        );
-      }
-    }
-    for (const [slotId, slotItems] of Object.entries(wardrobeManifest.items || {})) {
-      wardrobeAssets.items[slotId] = {};
-      for (const [itemId, parts] of Object.entries(slotItems)) {
-        wardrobeAssets.items[slotId][itemId] = {};
-        for (const [partKey, meta] of Object.entries(parts)) {
+      if (wardrobeManifest.seamlessBody) {
+        for (const [meshKey, meta] of Object.entries(wardrobeManifest.seamlessBody)) {
           wardrobePromises.push(
             loadImage(`./assets/${meta.file}?${ASSET_VER}`).then((img) => {
-              wardrobeAssets.items[slotId][itemId][partKey] = {
-                ...meta,
-                img,
-                hitMask: slotId === "hairStyle" ? null : buildAlphaMask(img),
-              };
-            }),
+              wardrobeAssets.seamlessBody[meshKey] = { ...meta, img };
+            })
           );
         }
       }
-    }
-
-    const [layersResolved] = await Promise.all([
-      Promise.all(layerPromises),
-      Promise.all(wardrobePromises),
-    ]);
-    loadedLayers = layersResolved;
-  } catch (err) {
-    canvas.hidden = true;
-    fallbackPortrait.hidden = false;
-    hudStatus.textContent = `Статичный портрет (${err.message})`;
-    return;
+      for (const [slotId, slotItems] of Object.entries(wardrobeManifest.items || {})) {
+        wardrobeAssets.items[slotId] = {};
+        for (const [itemId, parts] of Object.entries(slotItems)) {
+          wardrobeAssets.items[slotId][itemId] = {};
+          for (const [partKey, meta] of Object.entries(parts)) {
+            wardrobePromises.push(
+              loadImage(`./assets/${meta.file}?${ASSET_VER}`).then((img) => {
+                wardrobeAssets.items[slotId][itemId][partKey] = {
+                  ...meta,
+                  img,
+                  hitMask: slotId === "hairStyle" ? null : buildAlphaMask(img),
+                };
+              })
+            );
+          }
+        }
+      }
+      await Promise.all(wardrobePromises);
+      psd2dSpritesReady = true;
+      hudStatus.textContent = "v12.2 · 📑 2D Инспектор 92 слоёв PSD";
+    })();
+    return psd2dLoadingPromise;
   }
 
   const layerById = new Map(loadedLayers.map((l) => [l.id, l]));
@@ -973,7 +997,8 @@ async function init() {
       quickSkelBtn.classList.toggle("active", mode === "skeleton");
     }
 
-    const use3D = mode !== "psd2d" && Boolean(char3dHost) && (Boolean(vrmViewport) || canvas.hidden);
+    // ALWAYS use 3D WebGL stage for `character`, `skeleton`, and `anatomy` — ONLY `psd2d` shows the 2D PSD canvas!
+    const use3D = mode !== "psd2d" && Boolean(char3dHost);
     if (char3dHost) char3dHost.hidden = !use3D;
     canvas.hidden = use3D;
     if (use3D && vrmViewport) {
@@ -986,19 +1011,8 @@ async function init() {
       }
     }
 
-    if (mode === "anatomy" && prevMode !== "anatomy") {
-      savedOutfitBeforeAnatomy = { ...wardrobe.getState().equipped };
-      wardrobe.applyPreset("base_lingerie");
-      refreshWardrobeSelectors("base_lingerie");
-    } else if (prevMode === "anatomy" && mode !== "anatomy" && savedOutfitBeforeAnatomy) {
-      for (const [sl, it] of Object.entries(savedOutfitBeforeAnatomy)) {
-        wardrobe.equip(sl, it);
-      }
-      savedOutfitBeforeAnatomy = null;
-      refreshWardrobeSelectors(null);
-    }
-
     if (mode === "psd2d") {
+      ensurePsd2dSpritesLoaded();
       turntableActive = false;
       activeAngle3D = "front";
       turntableYawDeg = 0;
@@ -1006,12 +1020,14 @@ async function init() {
     }
 
     const modeLabels = {
-      character: "🌐 Живая 3D VRM Аи · 3D IK/FK Обладание · 109 физ-костей · 41 морф · 20 VRMA",
-      skeleton: "🦴 3D Рентген гуманоидного скелета Аи в реальном времени",
-      anatomy: "🏛️ 3D Чистая скульптурная анатомия Аи · Свободная камера 360°",
+      character: "🌐 Живая 3D VRM Аи · Готик-Рок Канон · Прямое касание · 📌 Пометки",
+      skeleton: "🦴 3D Рентген 202-костного анатомического скелета Аи",
+      anatomy: "🏛️ 3D Анатомия Аи + PolyOne Female Base Mesh · Камера 360°",
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
-    hudStatus.textContent = `v10.0 · ${modeLabels[mode] || modeLabels.character}`;
+    if (!vrmLoading || mode === "psd2d") {
+      hudStatus.textContent = `v12.2 · ${modeLabels[mode] || modeLabels.character}`;
+    }
     if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }
 
@@ -3049,8 +3065,8 @@ async function init() {
       );
     }
 
-    // When WebGL 3D VRM is active, skip 2D canvas rasterization completely for silky 60 FPS WebGL!
-    if (isVrm3DActive()) {
+    // Skip 2D canvas rasterization completely whenever in 3D mode OR while 2D PSD sprites are not loaded!
+    if (isVrm3DActive() || !psd2dSpritesReady) {
       requestAnimationFrame(renderFrame);
       return;
     }

@@ -168,13 +168,18 @@ export class VrmCharacterViewport {
     this.camera = new THREE.PerspectiveCamera(30, w / h, 0.05, 30.0);
     this.camera.position.set(0.0, 0.94, 3.05);
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      preserveDrawingBuffer: true,
-      powerPreference: "high-performance",
-    });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobileGpu = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent || "");
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        antialias: !isMobileGpu,
+        alpha: true,
+        preserveDrawingBuffer: true,
+        powerPreference: isMobileGpu ? "default" : "high-performance",
+      });
+    } catch {
+      this.renderer = new THREE.WebGLRenderer({ alpha: true, antialias: false });
+    }
+    this.renderer.setPixelRatio(isMobileGpu ? Math.min(window.devicePixelRatio || 1, 1.5) : Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
