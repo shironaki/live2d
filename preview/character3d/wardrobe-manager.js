@@ -1,19 +1,20 @@
 /**
- * WardrobeManager — True 3D Modular Garment & Lingerie System for Аи (`Ai`) v11.0.
+ * WardrobeManager — True 3D Canonical Gothic-Rock Wardrobe & Lingerie System for Аи (`Ai`) v12.0.
  *
- * Manages 12 independent real 3D SkinnedMesh garments (ZERO UV-painted underwear!):
- *   - `bra`       (`M_Ai_Bra_3D` — 2 cups, gore, 3D bow, wings, straps, back band, 3D clasp)
- *   - `panties`   (`M_Ai_Panties_3D` — waistband, 3D bow, front V-panel, sides, full 3D back)
- *   - `stockings` (`M_Ai_Stockings_3D` — thigh-high sheer 3D stockings + scalloped lace cuffs)
- *   - `garters`   (`M_Ai_Garters_3D` — 360° high-hip 3D satin belt + 4 straps + 4 silver clips)
- *   - `top`       (`F00_001_01_Tops_01_CLOTH` — crimson knit vest & blouse collar)
- *   - `skirt`     (`F00_001_01_Bottoms_01_CLOTH` — pleated mini-skirt with 10 spring chains)
- *   - `jacket`    (`M_Ai_Jacket_3D` — cropped gothic bolero jacket)
- *   - `sleeves`   (`M_Ai_Sleeves_3D` — long flared gothic sleeves with spring-bone cuffs)
+ * Manages 12 independent watertight (`OPAQUE`, `doubleSided`) 3D SkinnedMesh garments matching
+ * `artwork/source/ai_character_sheet.png` & `artwork/source/ai_fullbody_concept.png`:
+ *   - `top`       (`M_Ai_CropTop_3D` — off-shoulder crimson ribbed crop top exposing shoulders & midriff)
+ *   - `jacket`    (`M_Ai_Jacket_3D` — open off-the-shoulder glossy black leather biker jacket with studs & zippers)
+ *   - `skirt`     (`F00_001_01_Bottoms_01_CLOTH` + `M_Ai_BeltChain_3D` — black pleated mini-skirt + eyelet belt & heart chain)
+ *   - `choker`    (`M_Ai_Choker_3D` — black leather neck choker + 3D silver O-ring)
+ *   - `stockings` (`M_Ai_Stockings_3D` — sheer black nylon thigh-high stockings with skin translucency)
+ *   - `garters`   (`M_Ai_Garters_3D` — asymmetric right-thigh leather garter + double silver-buckled straps)
+ *   - `boots`     (`M_Ai_Boots_3D` — tall glossy black chunky platform lace-up combat boots with 6 buckles)
+ *   - `bra`       (`M_Ai_Bra_3D` — flush black silk & floral lace sweetheart demi-bra)
+ *   - `panties`   (`M_Ai_Panties_3D` — flush black silk & floral lace bikini brief)
+ *   - `sleeves`   (`M_Ai_Sleeves_3D` — detachable gothic arm warmers)
  *   - `dress`     (`Ai_Gothic_Dress_3D.vrm` — off-shoulder crimson-velvet gothic evening dress)
- *   - `choker`    (`F00_001_01_AccessoryNeck_01_CLOTH` — crimson satin neck choker)
- *   - `shoes`     (`F00_001_01_Shoes_01_CLOTH` — gothic Mary-Jane loafers)
- *   - `boots`     (`M_Ai_Boots_3D` — gothic lace-up ankle boots / heels)
+ *   - `shoes`     (`F00_001_01_Shoes_01_CLOTH` — classic low black gothic loafers)
  */
 
 import * as THREE from "../vendor/three.module.min.js";
@@ -22,59 +23,59 @@ import { VRMUtils } from "../vendor/three-vrm.module.min.js";
 export const GARMENT_CATALOG_3D = {
   bra: { id: "bra", labelRu: "3D Бюстгальтер", category: "underwear", matName: "M_Ai_Bra_3D" },
   panties: { id: "panties", labelRu: "3D Трусики", category: "underwear", matName: "M_Ai_Panties_3D" },
-  stockings: { id: "stockings", labelRu: "3D Чулки с кружевом", category: "legwear", matName: "M_Ai_Stockings_3D" },
-  garters: { id: "garters", labelRu: "3D Пояс и подвязки", category: "legwear", matName: "M_Ai_Garters_3D" },
-  top: { id: "top", labelRu: "Жилет и блузка", category: "upper", matName: "F00_001_01_Tops_01_CLOTH" },
-  jacket: { id: "jacket", labelRu: "Готический жакет", category: "outer", matName: "M_Ai_Jacket_3D" },
-  sleeves: { id: "sleeves", labelRu: "Длинные рукава", category: "outer", matName: "M_Ai_Sleeves_3D" },
-  skirt: { id: "skirt", labelRu: "Плиссированная юбка", category: "lower", matName: "F00_001_01_Bottoms_01_CLOTH" },
+  stockings: { id: "stockings", labelRu: "Полупрозрачные чулки", category: "legwear", matName: "M_Ai_Stockings_3D" },
+  garters: { id: "garters", labelRu: "Кожаный гартер (прав.)", category: "legwear", matName: "M_Ai_Garters_3D" },
+  top: { id: "top", labelRu: "Бордовый кроп-топ Аи", category: "upper", matName: "M_Ai_CropTop_3D" },
+  jacket: { id: "jacket", labelRu: "Кожаная косуха", category: "outer", matName: "M_Ai_Jacket_3D" },
+  sleeves: { id: "sleeves", labelRu: "Готические рукава", category: "outer", matName: "M_Ai_Sleeves_3D" },
+  skirt: { id: "skirt", labelRu: "Мини-юбка + цепь ♡", category: "lower", matName: "F00_001_01_Bottoms_01_CLOTH" },
   dress: { id: "dress", labelRu: "Вечернее платье", category: "onepiece", externalVrm: true },
-  choker: { id: "choker", labelRu: "Чокер с лентой", category: "accessory", matName: "F00_001_01_AccessoryNeck_01_CLOTH" },
-  shoes: { id: "shoes", labelRu: "Туфли Мэри-Джейн", category: "footwear", matName: "F00_001_01_Shoes_01_CLOTH" },
-  boots: { id: "boots", labelRu: "Ботильоны на каблуке", category: "footwear", matName: "M_Ai_Boots_3D" },
+  choker: { id: "choker", labelRu: "Чокер с кольцом O-ring", category: "accessory", matName: "M_Ai_Choker_3D" },
+  shoes: { id: "shoes", labelRu: "Чёрные лоферы", category: "footwear", matName: "F00_001_01_Shoes_01_CLOTH" },
+  boots: { id: "boots", labelRu: "Высокие берцы на платформе", category: "footwear", matName: "M_Ai_Boots_3D" },
 };
 
 export const OUTFIT_PRESETS_3D = {
-  academy: {
-    labelRu: "Академия (жилет + юбка + чулки)",
-    items: ["bra", "panties", "stockings", "top", "skirt", "choker", "shoes"],
+  gothic_canon: {
+    labelRu: "Канон Аи — Готик-рок (косуха + кроп-топ + берцы)",
+    items: ["bra", "panties", "stockings", "garters", "top", "jacket", "skirt", "choker", "boots"],
+  },
+  street_casual: {
+    labelRu: "Кроп-топ и мини-юбка (без косухи)",
+    items: ["bra", "panties", "stockings", "garters", "top", "skirt", "choker", "boots"],
   },
   gothic_jacket: {
-    labelRu: "Готический жакет и ботильоны",
-    items: ["bra", "panties", "stockings", "garters", "jacket", "sleeves", "skirt", "choker", "boots"],
-  },
-  academy_sleeves: {
-    labelRu: "Жилет с длинными рукавами",
-    items: ["bra", "panties", "stockings", "top", "sleeves", "skirt", "choker", "shoes"],
+    labelRu: "Косуха поверх кружевного белья",
+    items: ["bra", "panties", "stockings", "garters", "jacket", "skirt", "choker", "boots"],
   },
   gothic_dress: {
     labelRu: "Вечернее готическое платье",
     items: ["bra", "panties", "stockings", "dress", "choker", "boots"],
   },
   lingerie_garter: {
-    labelRu: "3D Кружевное бельё, чулки и подвязки",
+    labelRu: "3D Шёлковое бельё, чулки и гартер",
     items: ["bra", "panties", "stockings", "garters", "choker"],
   },
   bra_panties: {
     labelRu: "3D Бюстгальтер и трусики (босиком)",
     items: ["bra", "panties"],
   },
-  // Canonical `model/wardrobe.json` preset contract mappings (100% real 3D garments)
-  gothic_canon: {
-    labelRu: "Готик-рок (канон)",
-    items: ["bra", "panties", "stockings", "garters", "jacket", "sleeves", "skirt", "choker", "boots"],
+  // Legacy / contract aliases mapped cleanly onto authentic 3D outfits of Аи
+  academy: {
+    labelRu: "Кроп-топ + юбка + лоферы",
+    items: ["bra", "panties", "stockings", "top", "skirt", "choker", "shoes"],
+  },
+  academy_sleeves: {
+    labelRu: "Кроп-топ с готическими рукавами",
+    items: ["bra", "panties", "stockings", "garters", "top", "sleeves", "skirt", "choker", "boots"],
   },
   base_lingerie: {
     labelRu: "База тела (в 3D белье)",
     items: ["bra", "panties"],
   },
-  street_casual: {
-    labelRu: "Городской стрит",
-    items: ["bra", "panties", "stockings", "top", "skirt", "choker", "shoes"],
-  },
   cozy_home: {
-    labelRu: "Домашний уют",
-    items: ["bra", "panties", "sleeves", "top"],
+    labelRu: "Домашний образ (кроп-топ + чулки)",
+    items: ["bra", "panties", "stockings", "top", "choker"],
   },
   evening_crimson: {
     labelRu: "Вечерний бордо",
@@ -103,7 +104,6 @@ export class WardrobeManager {
     this.dressModuleUrl = dressModuleUrl;
     this.collision = collisionSolver;
 
-    // Map material name -> Mesh[] + capture bare feet (`Bodybaked_1`) & torso skin (`Bodybaked`)
     this.meshesByMat = new Map();
     this.bareFeetMesh = null;
     this.bodySkinMesh = null;
@@ -119,14 +119,13 @@ export class WardrobeManager {
       }
     });
 
-    // Companion Evening Dress VRM module (lazy-loaded on first equip)
     this.dressVrm = null;
     this._dressLoadPromise = null;
     this.dressShoesMeshes = [];
 
-    // Equipped state set (defaults to signature Academy outfit with real 3D Bra, Panties & Stockings!)
-    this.equipped = new Set(OUTFIT_PRESETS_3D.academy.items);
-    this.activePreset = "academy";
+    // Default to Аи's authentic Canonical Gothic-Rock outfit (`artwork/source/ai_fullbody_concept.png`)!
+    this.equipped = new Set(OUTFIT_PRESETS_3D.gothic_canon.items);
+    this.activePreset = "gothic_canon";
 
     this._refreshVisibilityAndColliders();
   }
@@ -164,7 +163,9 @@ export class WardrobeManager {
   }
 
   /**
-   * Equip or unequip an individual 3D garment item with smart mutual-exclusion compatibility!
+   * Equip or unequip an individual 3D garment item with smart compatibility:
+   * NOTE: `top` (`M_Ai_CropTop_3D`) and `jacket` (`M_Ai_Jacket_3D` open biker jacket) ARE compatible
+   * and worn together in Аи's canonical Gothic-Rock outfit!
    */
   async setItemEquipped(itemId, enabled) {
     if (!(itemId in GARMENT_CATALOG_3D)) return this.getState();
@@ -172,20 +173,19 @@ export class WardrobeManager {
     if (enabled) {
       if (itemId === "dress") {
         await this.ensureDressModuleLoaded();
-        // Evening dress replaces separate upper/lower bodice pieces (`top`, `skirt`, `jacket`, `sleeves`)
         this.equipped.delete("top");
         this.equipped.delete("skirt");
         this.equipped.delete("jacket");
         this.equipped.delete("sleeves");
       } else if (itemId === "top") {
         this.equipped.delete("dress");
-        this.equipped.delete("jacket");
       } else if (itemId === "jacket") {
         this.equipped.delete("dress");
-        this.equipped.delete("top");
-      } else if (itemId === "skirt") {
-        this.equipped.delete("dress");
+        this.equipped.delete("sleeves");
       } else if (itemId === "sleeves") {
+        this.equipped.delete("dress");
+        this.equipped.delete("jacket");
+      } else if (itemId === "skirt") {
         this.equipped.delete("dress");
       } else if (itemId === "shoes") {
         this.equipped.delete("boots");
@@ -210,20 +210,40 @@ export class WardrobeManager {
     return this.equipped.has(itemId);
   }
 
+  /**
+   * Map a Three.js Mesh / Material name back to a toggleable `itemId` (for direct click-on-model toggling & pin tagging!).
+   */
+  resolveGarmentIdFromMesh(mesh) {
+    const mn = getMeshMaterialName(mesh);
+    if (!mn) return null;
+    if (mn === "M_Ai_BeltChain_3D" || mn.includes("Bottoms")) return "skirt";
+    if (mn === "M_Ai_CropTop_3D") return "top";
+    if (mn === "M_Ai_Jacket_3D") return "jacket";
+    if (mn === "M_Ai_Sleeves_3D") return "sleeves";
+    if (mn === "M_Ai_Choker_3D") return "choker";
+    if (mn === "M_Ai_Boots_3D") return "boots";
+    if (mn.includes("Shoes")) return this.equipped.has("dress") ? "boots" : "shoes";
+    if (mn === "M_Ai_Stockings_3D") return "stockings";
+    if (mn === "M_Ai_Garters_3D") return "garters";
+    if (mn === "M_Ai_Bra_3D") return "bra";
+    if (mn === "M_Ai_Panties_3D") return "panties";
+    if (mn.includes("Onepiece") || mn.includes("Tops_01")) return "dress";
+    return null;
+  }
+
   async applyPreset(presetId) {
-    // Support legacy v10.0 preset aliases cleanly too (`lingerie` -> `lingerie_garter`, `bare` -> `bra_panties`)
     let resolved = presetId;
     if (presetId === "lingerie" || presetId === "crimson_garter" || presetId === "gothic_lace") {
       resolved = "lingerie_garter";
     } else if (presetId === "bare" || presetId === "bare_anatomy" || presetId === "white_lace") {
       resolved = "bra_panties";
     }
-    const preset = OUTFIT_PRESETS_3D[resolved] || OUTFIT_PRESETS_3D.academy;
+    const preset = OUTFIT_PRESETS_3D[resolved] || OUTFIT_PRESETS_3D.gothic_canon;
     if (preset.items.includes("dress")) {
       await this.ensureDressModuleLoaded();
     }
     this.equipped = new Set(preset.items);
-    this.activePreset = resolved in OUTFIT_PRESETS_3D ? resolved : "academy";
+    this.activePreset = resolved in OUTFIT_PRESETS_3D ? resolved : "gothic_canon";
     this._refreshVisibilityAndColliders();
     return this.getState();
   }
@@ -237,11 +257,6 @@ export class WardrobeManager {
     return "custom";
   }
 
-  /**
-   * Apply visibility across all 12 3D garment modules + body occlusion rules so inner layers
-   * never poke through tight outer garments while immediately revealing real 3D underwear when
-   * outer layers are removed!
-   */
   _refreshVisibilityAndColliders() {
     const hasDress = this.equipped.has("dress") && Boolean(this.dressVrm);
     const hasTop = this.equipped.has("top") && !hasDress;
@@ -256,16 +271,10 @@ export class WardrobeManager {
     const hasShoes = this.equipped.has("shoes");
     const hasBoots = this.equipped.has("boots");
 
-    // Smart body/under-layer occlusion:
-    // - `bra` is visible whenever neither opaque `top` nor `dress` covers the entire torso,
-    //   OR under open-front/cropped `jacket`? No: `jacket` is buttoned in front, so occluding `bra`
-    //   when `top` or `jacket` or `dress` is active guarantees zero shoulder-strap poke-through,
-    //   and unequipping `top`/`jacket`/`dress` immediately reveals the full 3D Bra!
-    const showBraMesh = hasBra && !hasTop && !hasJacket && !hasDress;
-    // - `panties` stay visible in 3D under `skirt` (skirt has +2.8mm clearance & lifts dynamically in spins/jumps!),
-    //   occluded only under full-length fitted `dress`.
+    // Off-shoulder crimson crop top (`top`) & off-shoulder `dress` leave shoulders bare, so hide over-shoulder
+    // `bra` straps when `top` or `dress` is worn; when `top` is taken off under open `jacket`, 3D Bra shines right through!
+    const showBraMesh = hasBra && !hasTop && !hasDress;
     const showPantiesMesh = hasPanties && !hasDress;
-    // - `garters` stay visible in lingerie/skirt looks (`Bottoms_01` has +2.8mm clearance!), occluded under `dress`.
     const showGartersMesh = hasGarters && !hasDress;
     const showStockingsMesh = hasStockings;
 
@@ -276,26 +285,25 @@ export class WardrobeManager {
       }
     };
 
+    // Permanently hide legacy generic schoolgirl sweater-vest & ribbon (`Sendagaya_Shino`)!
+    setMatVis("F00_001_01_Tops_01_CLOTH", false);
+    setMatVis("F00_001_01_AccessoryNeck_01_CLOTH", false);
+
+    // Authentic 3D Wardrobe of Аи (`v12.0`)
     setMatVis("M_Ai_Bra_3D", showBraMesh);
     setMatVis("M_Ai_Panties_3D", showPantiesMesh);
     setMatVis("M_Ai_Stockings_3D", showStockingsMesh);
     setMatVis("M_Ai_Garters_3D", showGartersMesh);
-    setMatVis("F00_001_01_Tops_01_CLOTH", hasTop);
+    setMatVis("M_Ai_CropTop_3D", hasTop);
     setMatVis("M_Ai_Jacket_3D", hasJacket);
     setMatVis("M_Ai_Sleeves_3D", hasSleeves);
     setMatVis("F00_001_01_Bottoms_01_CLOTH", hasSkirt);
-    setMatVis("F00_001_01_AccessoryNeck_01_CLOTH", hasChoker);
+    setMatVis("M_Ai_BeltChain_3D", hasSkirt);
+    setMatVis("M_Ai_Choker_3D", hasChoker);
     setMatVis("F00_001_01_Shoes_01_CLOTH", hasShoes && !hasDress);
     setMatVis("M_Ai_Boots_3D", hasBoots && !hasDress);
 
-    // Anatomical skin sub-meshes (`v11.1`):
-    // 1. Mid-arm skin (`M_Ai_Skin_Arms_3D`: `0.180 < |X| < 0.495`) hidden ONLY under opaque long sleeves (`sleeves` or `dress`),
-    //    keeping shoulders (`|X| <= 0.180`), wrists (`|X| >= 0.495`), and hands (`Bodybaked_2`) 100% visible!
-    setMatVis("M_Ai_Skin_Arms_3D", !hasSleeves && !hasDress);
-
-    // 2. Ankles & upper instep (`Bodybaked_1`: `Y >= 0.056m`) NEVER disappear — even in shoes, boots, or barefoot dress!
-    //    Forefoot & toes (`M_Ai_Skin_Toes_3D`: `Y < 0.056m`) tuck cleanly inside shoes, boots, or closed-toe stockings,
-    //    and stay 100% visible whenever barefoot (including barefoot `Вечернее платье`!).
+    // Ankles & upper instep (`Bodybaked_1`) NEVER disappear; only `M_Ai_Skin_Toes_3D` tucks inside closed footwear!
     const hasSplitToes = this.meshesByMat.has("M_Ai_Skin_Toes_3D");
     if (hasSplitToes) {
       if (this.bareFeetMesh) this.bareFeetMesh.visible = true;
@@ -311,7 +319,6 @@ export class WardrobeManager {
       }
     }
 
-    // Sync exact outer garment thickness into the unified CollisionContactSolver!
     if (this.collision) {
       this.collision.setEquippedSlots({
         bra: hasBra,
@@ -330,9 +337,6 @@ export class WardrobeManager {
     }
   }
 
-  /**
-   * Synchronize companion `dressVrm` skeleton + proportion scales + spring physics each frame when active.
-   */
   updateCompanionGarments(dt, proportions) {
     if (!this.dressVrm || !this.dressVrm.scene.visible || !this.vrm?.humanoid) return;
 
@@ -349,7 +353,6 @@ export class WardrobeManager {
       if (s && d) d.quaternion.copy(s.quaternion);
     }
 
-    // Apply identical raw-bone proportion scales as `IkFkSolver._applyProportionsToRawSkeleton`!
     if (proportions) {
       const { bustScale = 1, hipScale = 1, waistScale = 1, legScale = 1 } = proportions;
       const safeHip = Math.max(0.8, hipScale);
@@ -373,7 +376,6 @@ export class WardrobeManager {
 
     this.dressVrm.update(dt);
 
-    // Lock raw `hips` world translation of companion dress 1:1 to Ai's raw `hips` world translation (fixes squat/sit drift!)
     const rawHipsSrc = srcHum.getRawBoneNode("hips");
     const rawHipsDst = dstHum.getRawBoneNode("hips");
     if (rawHipsSrc && rawHipsDst && rawHipsDst.parent) {

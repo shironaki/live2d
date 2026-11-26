@@ -649,3 +649,273 @@ html.widget-mode .mobile-nav,
 html.widget-mode .modal-backdrop {
   display: none !important;
 }
+
+/* =========================================================================
+   v12.0 Interactive 3D/2D Pin & Marker Review Studio (`📌 Пометки`)
+   ========================================================================= */
+.hud-review-btn {
+  cursor: pointer;
+  border: 1px solid rgba(255, 71, 126, 0.65);
+  background: rgba(34, 14, 28, 0.88);
+  color: #ffd6e5;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+.hud-review-btn:hover,
+.hud-review-btn.active {
+  background: linear-gradient(135deg, #e11d48, #be185d);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(225, 29, 72, 0.55);
+}
+
+.review-draw-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.review-pins-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.review-pin-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin-left: -13px;
+  margin-top: -13px;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #fff;
+  background: var(--pin-color, #ff477e);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+.review-pin-badge .rpb-snippet {
+  font-weight: 500;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(12, 8, 20, 0.55);
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.review-studio-bar {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  background: rgba(17, 12, 27, 0.94);
+  border: 1px solid rgba(255, 71, 126, 0.55);
+  border-radius: 12px;
+  padding: 8px 12px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  max-width: calc(100% - 24px);
+}
+.review-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.review-tool-btn,
+.review-mini-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f3e8ff;
+  font-size: 11.5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.review-tool-btn.active,
+.review-mini-btn.accent {
+  background: linear-gradient(135deg, #e11d48, #9d174d);
+  border-color: #fb7185;
+  color: #fff;
+  font-weight: 600;
+}
+.review-mini-btn.close {
+  background: rgba(255, 255, 255, 0.12);
+}
+.review-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.15);
+}
+.review-color-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.review-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+.review-swatch.active {
+  border-color: #fff;
+  transform: scale(1.16);
+}
+.review-bar-hint {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #fbcfe8;
+}
+
+.review-pin-editor {
+  position: absolute;
+  z-index: 28;
+  width: 292px;
+  background: rgba(18, 13, 28, 0.96);
+  border: 1px solid rgba(255, 71, 126, 0.65);
+  border-radius: 12px;
+  padding: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(12px);
+}
+.rpe-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.rpe-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ff8fab;
+}
+.rpe-target {
+  font-size: 10.5px;
+  color: #cbd5e1;
+}
+.rpe-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.rpe-cat {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  cursor: pointer;
+}
+.rpe-cat.active {
+  background: rgba(225, 29, 72, 0.35);
+  border-color: #fb7185;
+  color: #fff;
+}
+.rpe-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(9, 6, 16, 0.85);
+  color: #fff;
+  font-size: 12px;
+  padding: 6px 8px;
+  resize: vertical;
+  margin-bottom: 7px;
+}
+.rpe-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.review-pin-list {
+  position: absolute;
+  right: 12px;
+  top: 112px;
+  z-index: 22;
+  width: 245px;
+  max-height: 290px;
+  overflow-y: auto;
+  background: rgba(16, 11, 25, 0.90);
+  border: 1px solid rgba(255, 71, 126, 0.42);
+  border-radius: 11px;
+  padding: 8px;
+  backdrop-filter: blur(10px);
+}
+.rpl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffd6e5;
+  margin-bottom: 6px;
+}
+.rpl-items {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rpl-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+.rpl-item:hover {
+  background: rgba(255, 71, 126, 0.16);
+}
+.rpl-dot {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  padding: 1px 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.rpl-body {
+  flex: 1;
+  min-width: 0;
+}
+.rpl-part {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fbcfe8;
+}
+.rpl-note {
+  font-size: 11px;
+  color: #e2e8f0;
+  word-break: break-word;
+}
+.rpl-del {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 11px;
+}
+.rpl-del:hover {
+  color: #fb7185;
+}
+

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
-import { readFileSync } from "node:fs";
-import { extname, join, normalize, resolve } from "node:path";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { extname, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PREVIEW_ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const ANNOTATIONS_DIR = resolve(PREVIEW_ROOT, "annotations");
+const ANNOTATIONS_JSON = resolve(ANNOTATIONS_DIR, "review_notes.json");
 const REPO_ROOT = resolve(PREVIEW_ROOT, "..");
 const RUNTIME_ROOT = resolve(REPO_ROOT, "runtime-core");
 const MODEL_ROOT = resolve(REPO_ROOT, "model");
@@ -75,9 +77,27 @@ function safeJoin(baseDir, reqPathname) {
   return full;
 }
 
+function readBody(req, maxBytes = 16 * 1024 * 1024) {
+  return new Promise((resolveBody, rejectBody) => {
+    const chunks = [];
+    let total = 0;
+    req.on("data", (ch) => {
+      total += ch.length;
+      if (total > maxBytes) {
+        rejectBody(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(ch);
+    });
+    req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", rejectBody);
+  });
+}
+
 const server = createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, POST, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
   if (req.method === "OPTIONS") {
@@ -90,6 +110,58 @@ const server = createServer(async (req, res) => {
   const pathname = url.pathname;
 
   try {
+    if (pathname === "/api/annotations") {
+      await mkdir(ANNOTATIONS_DIR, { recursive: true });
+      if (req.method === "GET") {
+        let data = { pins: [], strokes: [], updatedAt: null };
+        if (existsSync(ANNOTATIONS_JSON)) {
+          try {
+            data = JSON.parse(await readFile(ANNOTATIONS_JSON, "utf8"));
+          } catch {
+            // Reset corrupted file gracefully
+          }
+        }
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        res.end(JSON.stringify(data));
+        return;
+      }
+
+      if (req.method === "POST") {
+        const rawBody = await readBody(req);
+        const parsed = JSON.parse(rawBody || "{}");
+        const record = {
+          updatedAt: new Date().toISOString(),
+          pins: Array.isArray(parsed.pins) ? parsed.pins : [],
+          strokes: Array.isArray(parsed.strokes) ? parsed.strokes : [],
+          activeState: parsed.activeState || null,
+        };
+        await writeFile(ANNOTATIONS_JSON, JSON.stringify(record, null, 2), "utf8");
+
+        if (typeof parsed.screenshotDataUrl === "string" && parsed.screenshotDataUrl.startsWith("data:image/png;base64,")) {
+          const b64 = parsed.screenshotDataUrl.slice("data:image/png;base64,".length);
+          await writeFile(resolve(ANNOTATIONS_DIR, "latest_screenshot.png"), Buffer.from(b64, "base64"));
+        }
+
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        res.end(JSON.stringify({ ok: true, savedPins: record.pins.length, savedStrokes: record.strokes.length, path: "preview/annotations/review_notes.json" }));
+        return;
+      }
+
+      if (req.method === "DELETE") {
+        const empty = { updatedAt: new Date().toISOString(), pins: [], strokes: [] };
+        await writeFile(ANNOTATIONS_JSON, JSON.stringify(empty, null, 2), "utf8");
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ ok: true }));
+        return;
+      }
+    }
+
     if (pathname === "/api/model-bundle") {
       const payload = JSON.stringify(buildModelBundle());
       res.writeHead(200, {

@@ -1,24 +1,28 @@
 {
-  "schemaVersion": 4,
-  "version": "11.1.0",
+  "schemaVersion": 5,
+  "version": "12.0.0",
   "character": "Ai",
   "nameRu": "Аи",
   "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
   "anatomicalSkeleton": "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb",
+  "femaleBaseMesh": "./assets/vrm/Ai_Female_Base_Mesh_3D.glb",
   "garmentModules": {
+    "croptop_3d": "./assets/vrm/garments/Ai_CropTop_Crimson_3D.glb",
+    "jacket_3d": "./assets/vrm/garments/Ai_Jacket_Bolero_3D.glb",
+    "belt_chain_3d": "./assets/vrm/garments/Ai_BeltChain_3D.glb",
+    "choker_3d": "./assets/vrm/garments/Ai_Choker_ORing_3D.glb",
     "bra_3d": "./assets/vrm/garments/Ai_Bra_Lace_3D.glb",
     "panties_3d": "./assets/vrm/garments/Ai_Panties_Lace_3D.glb",
     "stockings_3d": "./assets/vrm/garments/Ai_Stockings_Lace_3D.glb",
     "garters_3d": "./assets/vrm/garments/Ai_Garters_3D.glb",
-    "jacket_3d": "./assets/vrm/garments/Ai_Jacket_Bolero_3D.glb",
-    "sleeves_3d": "./assets/vrm/garments/Ai_Sleeves_Gothic_3D.glb",
     "boots_3d": "./assets/vrm/garments/Ai_Boots_Gothic_3D.glb",
+    "sleeves_3d": "./assets/vrm/garments/Ai_Sleeves_Gothic_3D.glb",
     "gothic_dress": "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm"
   },
   "bodySkins": {
     "bare_anatomy": "./assets/vrm/textures/body_bare_anatomy.png"
   },
-  "license": "CC0-1.0 (VRoid Base & Garments) + Procedural 3D Underwear/Garter/Stocking Shells + MIT (VRMA Motion Pack)",
+  "license": "CC0-1.0 (VRoid Base) + PolyOne Female Base Mesh & Human Skeleton + Ai 3D Gothic-Rock Garment Sculptor + MIT (VRMA)",
   "animations": {
     "idle": {
       "file": "./assets/vrm/animations/idle.vrma",

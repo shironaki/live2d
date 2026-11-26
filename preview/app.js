@@ -10,6 +10,7 @@ import {
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
 import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js";
+import { ReviewAnnotator } from "./character3d/review-annotator.js";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -358,7 +359,26 @@ async function init() {
   let holdPoseActive = true;
   let skelGraph = null;
   let vrmViewport = null;
+  let reviewAnnotator = null;
   const isVrm3DActive = () => Boolean(vrmViewport) && activeEngineMode !== "psd2d";
+
+  const viewportStageEl = document.querySelector(".viewport-wrap");
+  if (viewportStageEl) {
+    reviewAnnotator = new ReviewAnnotator(viewportStageEl, {
+      onToast: (title, text) => {
+        if (typeof showReactionToast === "function") showReactionToast(title, text);
+      },
+      onCountChange: (count, active) => {
+        const c1 = document.getElementById("review-count-hud");
+        const c2 = document.getElementById("review-count-left");
+        if (c1) c1.textContent = String(count);
+        if (c2) c2.textContent = String(count);
+        document.getElementById("btn-hud-review")?.classList.toggle("active", Boolean(active));
+        document.getElementById("btn-quick-review")?.classList.toggle("active", Boolean(active));
+        document.getElementById("btn-review-mode-left")?.classList.toggle("active", Boolean(active));
+      },
+    });
+  }
 
   // Boot the True WebGL 3D VRM Engine IMMEDIATELY (parallel with 2D PSD inspector bundle)
   if (char3dHost) {
@@ -370,15 +390,18 @@ async function init() {
         onProgress: (ratio, loaded) => {
           const pct = Math.min(100, Math.round(ratio * 100));
           const mb = (loaded / 1e6).toFixed(1);
-          hudStatus.textContent = `Загрузка 3D VRM Аи v11.0: ${pct}% (${mb} МБ)…`;
+          hudStatus.textContent = `Загрузка 3D VRM Аи v12.0: ${pct}% (${mb} МБ)…`;
         },
         onReady: (diag) => {
-          hudStatus.textContent = `v11.0 · 🌐 Живая 3D VRM Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 12 3D-вещей · 20 VRMA)`;
+          hudStatus.textContent = `v12.0 · 🌐 Живая 3D Аи (Канон Готик-Рок · ${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+        },
+        onWardrobeChanged: () => {
+          syncVrmWardrobeChips();
         },
         onPoseChanged: (info) => {
           const pill = document.getElementById("possession-status-pill");
           if (pill) {
-            pill.textContent = info.labelRu || "Свободно";
+            pill.textContent = info.labelRu || "Живое касание";
             pill.classList.toggle("high", Boolean(info.contactPose || info.handleId));
           }
           for (const b of document.querySelectorAll("#contact-pose-chips button[data-cpose]")) {
@@ -387,29 +410,33 @@ async function init() {
         },
         onHitZone: (hit) => {
           const zoneRuMap = {
-            head_pat: "Голова / Причёска (3D)",
-            head_caress: "Ласка по голове 💕",
-            body_caress: "Нежное касание 💕",
-            face_cheek: "Щёчки (3D)",
-            neck_collarbone: "Шея и ключицы (3D)",
-            chest_bust: "Грудь Soft-Body (3D)",
-            hand_touch: "Ладонь Аи (3D)",
-            shoulders_chest: "Плечи (3D)",
-            waist_stomach: "Талия (щекотно!)",
-            hips_skirt: "Бёдра и юбка (3D)",
-            legs_thighs: "Чулки и ножки (3D)",
-            feet_shoes: "Туфельки / Стопы (3D)",
+            head_hair: "Волосы и макушка Аи 💕",
+            face_cheek: "Щёчка Аи 💕",
+            neck_choker: "Кожаный чокер с кольцом",
+            shoulders: "Открытые плечи Аи",
+            chest_bust: "Бордовый кроп-топ Аи 😳",
+            waist_belly: "Открытый животик Аи (щекотно!)",
+            skirt_front: "Мини-юбка с цепочкой ♡",
+            skirt_back: "Мини-юбка сзади",
+            left_sleeve: "Рукав кожаной косухи",
+            right_sleeve: "Рукав кожаной косухи",
+            left_hand: "Ладонь Аи 🤝",
+            right_hand: "Ладонь Аи 🤝",
+            legs_stockings_l: "Капроновые чулки Аи",
+            legs_stockings_r: "Правый гартер и чулок Аи",
+            boots_l: "Лакированные берцы Аи",
+            boots_r: "Лакированные берцы Аи",
+            garment_toggle: "Гардероб Аи (Alt+Клик)",
             camera_closeup: "Камера вплотную 😳",
-            torso: "Аи (3D)",
           };
           if (typeof showReactionToast === "function") {
-            showReactionToast(zoneRuMap[hit.zone] || "Аи (3D)", hit.line);
+            showReactionToast(hit.zoneLabelRu || zoneRuMap[hit.zone] || "Аи", hit.line);
           }
           if (typeof playVoiceCue === "function") {
             playVoiceCue(
-              hit.zone === "head_pat" || hit.zone === "head_caress" || hit.zone === "waist_stomach"
+              hit.zone === "head_hair" || hit.zone === "waist_belly"
                 ? "laugh"
-                : hit.zone === "hand_touch"
+                : hit.zone === "left_hand" || hit.zone === "right_hand"
                   ? "greeting"
                   : "gasp"
             );
@@ -419,6 +446,7 @@ async function init() {
       vp.init()
         .then(() => {
           vrmViewport = vp;
+          reviewAnnotator?.attachViewport(vp);
           if (analyser && audioCtx) {
             vp.attachAudioAnalyser(analyser, audioCtx.sampleRate);
           }
@@ -1253,6 +1281,35 @@ async function init() {
     showReactionToast("3D-поза Аи", "Фух, размялась! Все суставы и конечности вернулись в естественную стойку~");
   });
 
+  document.getElementById("btn-hud-review")?.addEventListener("click", () => {
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    reviewAnnotator?.toggleActive();
+  });
+  document.getElementById("btn-quick-review")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    reviewAnnotator?.toggleActive();
+  });
+  document.getElementById("btn-review-mode-left")?.addEventListener("click", () => {
+    if (activeEngineMode === "psd2d") applyEngineMode("character");
+    reviewAnnotator?.toggleActive();
+  });
+  window.addEventListener("keydown", (ev) => {
+    const tag = (ev.target?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === "m" || ev.key === "M" || ev.key === "ь" || ev.key === "Ь") {
+      if (activeEngineMode === "psd2d") applyEngineMode("character");
+      reviewAnnotator?.toggleActive();
+    }
+  });
+
+  document.getElementById("btn-butterflies-toggle")?.addEventListener("click", (e) => {
+    if (!vrmViewport) return;
+    const next = vrmViewport.setButterfliesEnabled(!vrmViewport.butterfliesEnabled);
+    e.currentTarget.classList.toggle("active", next);
+    e.currentTarget.textContent = `🦋 Бабочки Аи: ${next ? "ВКЛ" : "ВЫКЛ"}`;
+  });
+
   document.getElementById("vrm-outfit-chips")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-vrmoutfit]");
     if (!btn || !vrmViewport) return;
@@ -1260,15 +1317,19 @@ async function init() {
     await vrmViewport.applyWardrobePreset(btn.dataset.vrmoutfit);
     syncVrmWardrobeChips();
     const labels = {
-      gothic_dress: "Вечернее готическое платье 3D с пышными рукавами и ботильонами~",
-      gothic_jacket: "Укороченный готический жакет с длинными рукавами и ботильонами!",
-      lingerie_garter: "Реальный 3D кружевной бюстгальтер с застёжкой, трусики, пояс и чулки~",
-      bra_panties: "3D кружевной комплект белья (босиком)~",
+      gothic_canon: "Мой настоящий образ! Кожаная косуха, бордовый кроп-топ, чокер с кольцом, гартер и высокие берцы~ 🎸",
+      street_casual: "Сняла косуху — бордовый кроп-топ с открытыми плечами и мини-юбка с цепочкой-сердечком ♡",
+      gothic_jacket: "Расстёгнутая кожаная косуха прямо поверх кружевного белья… смело, да?~",
+      gothic_dress: "Вечернее готическое платье 3D с пышными рукавами и берцами!",
+      lingerie_garter: "Тонкое кружевное 3D-бельё, капроновые чулки и кожаный гартер на правом бедре~",
+      bra_panties: "Только 3D кружевной комплект белья (босиком)… не смотри так пристально! 😳",
     };
     if (labels[btn.dataset.vrmoutfit]) {
       showReactionToast("3D Гардероб Аи", labels[btn.dataset.vrmoutfit]);
       vrmViewport.setEmotion(
-        btn.dataset.vrmoutfit === "gothic_dress" || btn.dataset.vrmoutfit === "gothic_jacket" ? "proud" : "shy_blush"
+        btn.dataset.vrmoutfit === "lingerie_garter" || btn.dataset.vrmoutfit === "bra_panties"
+          ? "shy_blush"
+          : "proud"
       );
     }
   });

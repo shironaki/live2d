@@ -26,6 +26,70 @@ export const EMOTION_PROFILES_3D = {
   playful: { happy: 0.65, angry: 0, sad: 0, relaxed: 0.28, surprised: 0.14 },
 };
 
+const AI_LINES_RU = {
+  caress_hair: [
+    "Мм… продолжай гладить по голове, мне так спокойно рядом с тобой ♡",
+    "Осторожнее с чёлкой~ хотя ладно, у тебя очень тёплая ладонь…",
+    "Хех, причёску растреплешь… но мне нравится ♡",
+  ],
+  caress_cheek: [
+    "Твоя рука такая тёплая… не смотри так пристально, смущаешь ♡",
+    "Мм~ если будешь так нежно гладить по щеке, я совсем растаю…",
+  ],
+  poke_face: [
+    "Эй! Зачем тыкаешь в щёчку? Кусну ведь~",
+    "Моргнула от неожиданности! Ну и шуточки у тебя~",
+  ],
+  poke_shy: [
+    "Э-эй!.. Полегче, там вообще-то чувствительно! 😳",
+    "Ну ты даёшь… сердце аж подпрыгнуло…",
+  ],
+  tickle_belly: [
+    "Ахах, стой-стой, на животике щекотно же!!",
+    "Эй, не щекочи талию — кроп-топ и так короткий~ ♡",
+  ],
+  poke_shoulder: [
+    "М? Хотел позвать или просто любуешься открытыми плечами?~",
+    "Косуха специально спущена с плеч — красиво же, правда? ♡",
+  ],
+  touch_skirt: [
+    "Осторожнее с цепочкой-сердечком и складками юбки~ 😳",
+    "Эй, юбка короткая, не балуйся слишком сильно!",
+  ],
+  touch_choker: [
+    "Нравится мой кожаный чокер с колечком? Моя любимая деталь ♡",
+    "Не тяни за колечко чокера~ а то подойду ещё ближе…",
+  ],
+  touch_sleeve: [
+    "Настоящая плотная кожа — обожаю эту косуху~",
+    "Поправляешь мне рукав? Какая забота ♡",
+  ],
+  touch_legs: [
+    "Гартер на правом бедре держит чулки идеально, правда?~",
+    "Осторожнее с капроном чулок, он тонкий ♡",
+  ],
+  touch_boots: [
+    "Тяжёлые лакированные берцы на платформе — в моём стиле!",
+    "Шесть серебряных пряжек застёгивать долго, зато как смотрятся~",
+  ],
+  touch_hand: [
+    "Хочешь подержаться за руку?.. Держи крепче ♡",
+    "Переплести пальцы с тобой — лучшая идея за сегодня ♡",
+  ],
+  caress_warm: [
+    "Мм… так приятно, когда ты рядом и прикасаешься нежно ♡",
+    "Тёплое прикосновение… не убирай руку~",
+  ],
+};
+
+let _lineCursor = 0;
+function pickLine(key) {
+  const arr = AI_LINES_RU[key] || AI_LINES_RU.caress_warm;
+  const line = arr[_lineCursor % arr.length];
+  _lineCursor += 1;
+  return line;
+}
+
 const AUTONOMOUS_HABITS = ["fix_hair", "fix_choker", "fix_skirt", "hands_on_waist"];
 
 export class ReactionEmotionController {
@@ -123,55 +187,68 @@ export class ReactionEmotionController {
     switch (eventId) {
       case "poke_face":
         this.triggerReactiveEmotion("surprised", 1.8);
-        return { emotion: "surprised", captionRu: "Удивлённо моргнула от прикосновения" };
+        return { emotion: "surprised", captionRu: pickLine("poke_face") };
 
       case "poke_shy":
         this.triggerReactiveEmotion("shy", 2.8);
         this.anim?.crossFadeToClip("shy", { loop: false, fadeSec: 0.24 });
-        return { emotion: "shy", captionRu: "Смутилась и прикрылась" };
+        return { emotion: "shy", captionRu: pickLine("poke_shy") };
+
+      case "tickle_belly":
+        this.triggerReactiveEmotion("playful", 2.5);
+        this.triggerTemporaryContactPose("hands_on_belly", 2.0);
+        return { emotion: "playful", pose: "hands_on_belly", captionRu: pickLine("tickle_belly") };
 
       case "poke_shoulder":
         this.triggerReactiveEmotion("attentive", 1.8);
-        return { emotion: "attentive", captionRu: "Повернула взгляд к плечу" };
+        return { emotion: "attentive", captionRu: pickLine("poke_shoulder") };
 
       case "poke_surprise":
         this.triggerReactiveEmotion("surprised", 2.0);
-        return { emotion: "surprised", captionRu: "Лёгкий испуг / удивление" };
+        return { emotion: "surprised", captionRu: pickLine("poke_face") };
 
       case "touch_skirt":
         this.triggerReactiveEmotion("shy", 2.6);
         this.triggerTemporaryContactPose("fix_skirt", 2.2);
-        return { emotion: "shy", pose: "fix_skirt", captionRu: "Смущённо поправляет юбку" };
+        return { emotion: "shy", pose: "fix_skirt", captionRu: pickLine("touch_skirt") };
 
       case "touch_choker":
         this.triggerReactiveEmotion("playful", 2.2);
         this.triggerTemporaryContactPose("fix_choker", 2.0);
-        return { emotion: "playful", pose: "fix_choker", captionRu: "Поправляет ленту чокера" };
+        return { emotion: "playful", pose: "fix_choker", captionRu: pickLine("touch_choker") };
 
       case "touch_sleeve":
         this.triggerReactiveEmotion("attentive", 2.0);
         this.triggerTemporaryContactPose("fix_sleeve", 2.1);
-        return { emotion: "attentive", pose: "fix_sleeve", captionRu: "Поправляет манжет рукава" };
+        return { emotion: "attentive", pose: "fix_sleeve", captionRu: pickLine("touch_sleeve") };
+
+      case "touch_legs":
+        this.triggerReactiveEmotion("playful", 2.2);
+        return { emotion: "playful", captionRu: pickLine("touch_legs") };
+
+      case "touch_boots":
+        this.triggerReactiveEmotion("playful", 2.0);
+        return { emotion: "playful", captionRu: pickLine("touch_boots") };
 
       case "touch_hand":
       case "hold_hand":
         this.triggerReactiveEmotion("happy", 2.6);
         this.triggerTemporaryContactPose("handshake", 2.4);
-        return { emotion: "happy", pose: "handshake", captionRu: "Протягивает ладонь в ответ" };
+        return { emotion: "happy", pose: "handshake", captionRu: pickLine("touch_hand") };
 
       case "caress_hair_done":
         this.triggerReactiveEmotion("happy", 2.8);
         this.triggerTemporaryContactPose("fix_hair", 1.9);
-        return { emotion: "happy", pose: "fix_hair", captionRu: "Тёплая улыбка и поправление пряди" };
+        return { emotion: "happy", pose: "fix_hair", captionRu: pickLine("caress_hair") };
 
       case "caress_cheek_done":
         this.triggerReactiveEmotion("happy", 2.8);
         this.triggerTemporaryContactPose("touch_cheek", 1.9);
-        return { emotion: "happy", pose: "touch_cheek", captionRu: "Прижимает ладонь к тёплой щеке" };
+        return { emotion: "happy", pose: "touch_cheek", captionRu: pickLine("caress_cheek") };
 
       default:
         this.triggerReactiveEmotion("happy", 2.2);
-        return { emotion: "happy", captionRu: "Тёплый отклик" };
+        return { emotion: "happy", captionRu: pickLine("caress_warm") };
     }
   }
 

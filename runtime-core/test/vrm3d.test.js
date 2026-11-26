@@ -37,6 +37,7 @@ import { ClothPhysicsController } from "../../preview/character3d/cloth-physics.
 import { InteractionController } from "../../preview/character3d/interaction-controller.js";
 import { ReactionEmotionController } from "../../preview/character3d/reaction-emotion-controller.js";
 import { AudioLipsyncController } from "../../preview/character3d/audio-lipsync-controller.js";
+import { ReviewAnnotator, REVIEW_CATEGORIES } from "../../preview/character3d/review-annotator.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -128,15 +129,16 @@ test("Ai_Canonical_3D.vrm v11.0 loads with 54 humanoid bones, 87 spring joints, 
 
   for (const reqMat of [
     "F00_001_01_Body_00_SKIN",
-    "F00_001_01_Tops_01_CLOTH",
     "F00_001_01_Bottoms_01_CLOTH",
-    "F00_001_01_AccessoryNeck_01_CLOTH",
     "F00_001_01_Shoes_01_CLOTH",
+    "M_Ai_CropTop_3D",
+    "M_Ai_Jacket_3D",
+    "M_Ai_BeltChain_3D",
+    "M_Ai_Choker_3D",
     "M_Ai_Bra_3D",
     "M_Ai_Panties_3D",
     "M_Ai_Stockings_3D",
     "M_Ai_Garters_3D",
-    "M_Ai_Jacket_3D",
     "M_Ai_Sleeves_3D",
     "M_Ai_Boots_3D",
   ]) {
@@ -158,11 +160,14 @@ test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + Wardrobe
   const { vrm, loader } = await loadCanonicalVrm();
 
   for (const glbName of [
+    "Ai_CropTop_Crimson_3D.glb",
+    "Ai_Jacket_Bolero_3D.glb",
+    "Ai_BeltChain_3D.glb",
+    "Ai_Choker_ORing_3D.glb",
     "Ai_Bra_Lace_3D.glb",
     "Ai_Panties_Lace_3D.glb",
     "Ai_Stockings_Lace_3D.glb",
     "Ai_Garters_3D.glb",
-    "Ai_Jacket_Bolero_3D.glb",
     "Ai_Sleeves_Gothic_3D.glb",
     "Ai_Boots_Gothic_3D.glb",
   ]) {
@@ -187,27 +192,31 @@ test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + Wardrobe
   const wm = new WardrobeManager(vrm, scene, loader, "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm", collision);
 
   assert.equal(Object.keys(GARMENT_CATALOG_3D).length, 12, "Catalog must define all 12 3D garment slots");
-  // v11.1 anatomical split: ankles (`Bodybaked_1`) NEVER vanish, while forefoot/toes (`M_Ai_Skin_Toes_3D`) tuck inside shoes/stockings!
-  assert.equal(wm.bareFeetMesh.visible, true, "Ankle & instep mesh must stay visible so ankles never disappear");
+  assert.equal(wm.activePreset, "gothic_canon", "Default wardrobe preset must be canonical Gothic-Rock 'gothic_canon'");
+  for (const canonItem of ["top", "jacket", "skirt", "choker", "stockings", "garters", "boots"]) {
+    assert.equal(wm.isEquipped(canonItem), true, `Canonical Gothic-Rock item '${canonItem}' must be equipped by default`);
+  }
   const toesMeshes = wm.meshesByMat.get("M_Ai_Skin_Toes_3D") || [];
-  const armsMeshes = wm.meshesByMat.get("M_Ai_Skin_Arms_3D") || [];
-  assert.ok(toesMeshes.length > 0 && armsMeshes.length > 0, "v11.1 VRM must expose split M_Ai_Skin_Toes_3D & M_Ai_Skin_Arms_3D");
-  assert.equal(toesMeshes[0].visible, false, "Toes sub-mesh must hide when shoes/stockings are worn");
-  assert.equal(armsMeshes[0].visible, true, "Bare mid-arms must be visible in short-sleeve academy preset");
+  assert.ok(toesMeshes.length > 0, "v12.0 VRM must expose seamless split M_Ai_Skin_Toes_3D");
+  assert.equal(toesMeshes[0].visible, false, "Toes sub-mesh must hide inside platform boots/stockings");
 
-  await wm.setItemEquipped("sleeves", true);
-  assert.equal(armsMeshes[0].visible, false, "Mid-arm skin must hide cleanly inside opaque long sleeves");
+  await wm.applyPreset("street_casual");
+  assert.equal(wm.isEquipped("top"), true);
+  assert.equal(wm.isEquipped("jacket"), false);
 
   await wm.applyPreset("bra_panties");
   assert.equal(wm.bareFeetMesh.visible, true, "Ankle mesh must stay visible barefoot");
   assert.equal(toesMeshes[0].visible, true, "Toes sub-mesh must appear in barefoot bra_panties preset");
-  assert.equal(armsMeshes[0].visible, true, "Arms sub-mesh must appear in bare-armed bra_panties preset");
   assert.equal(wm.isEquipped("bra"), true);
   assert.equal(wm.isEquipped("panties"), true);
   assert.equal(wm.isEquipped("top"), false);
   assert.equal(wm.isEquipped("skirt"), false);
 
-  // Verify 3D Anatomical Skeleton (`Free Pack - Human Skeleton` -> `Ai_Anatomical_Skeleton_3D.glb`)
+  // Verify PolyOne Female Base Mesh (`Ai_Female_Base_Mesh_3D.glb`) + 3D Anatomical Skeleton (`Ai_Anatomical_Skeleton_3D.glb`)
+  const baseMeshPath = path.join(REPO_ROOT, "preview/assets/vrm/Ai_Female_Base_Mesh_3D.glb");
+  assert.ok(fs.existsSync(baseMeshPath), "Ai_Female_Base_Mesh_3D.glb must exist");
+  assert.ok(fs.statSync(baseMeshPath).size > 400_000, "Ai_Female_Base_Mesh_3D.glb must contain full PolyOne female sculpt");
+
   const skelPath = path.join(REPO_ROOT, "preview/assets/vrm/Ai_Anatomical_Skeleton_3D.glb");
   assert.ok(fs.existsSync(skelPath), "Ai_Anatomical_Skeleton_3D.glb must exist");
   const skelBuf = fs.readFileSync(skelPath);
@@ -220,6 +229,8 @@ test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + Wardrobe
     if (o.isMesh) skelBoneGroups++;
   });
   assert.equal(skelBoneGroups, 20, "Anatomical 3D skeleton must provide all 20 articulated humanoid bone groups");
+  assert.equal(typeof ReviewAnnotator, "function", "ReviewAnnotator must export cleanly");
+  assert.equal(REVIEW_CATEGORIES.length, 4, "ReviewAnnotator must expose 4 review categories");
 });
 
 test("Analytic IkFkSolver + CollisionContactSolver solve <1cm IK, 55/45 forearm twist & all 12 non-penetrating contact poses", async () => {

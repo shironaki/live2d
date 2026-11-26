@@ -36,6 +36,7 @@ import { AudioLipsyncController } from "./audio-lipsync-controller.js";
 const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm";
 const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
+const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
 
 export { CONTACT_POSES_3D, HAND_GESTURES_3D, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D };
@@ -117,15 +118,15 @@ export const POSE_3D_MAP = {
   catwalk_model: { clip: "catwalk_turn", contact: null },
 };
 
-/** Legacy preset ID aliases mapped cleanly onto True 3D `OUTFIT_PRESETS_3D` (ZERO UV-painted underwear!). */
+/** Preset ID aliases mapped cleanly onto True 3D `OUTFIT_PRESETS_3D` v12.0. */
 export const WARDROBE_3D_PRESETS = {
-  gothic_canon: { label: "Академия (жилет + юбка + 3D чулки)", targetPreset: "academy" },
-  gothic_jacket: { label: "Готический жакет + рукава + ботильоны", targetPreset: "gothic_jacket" },
+  gothic_canon: { label: "Канон Аи — Готик-рок (косуха + кроп-топ + берцы)", targetPreset: "gothic_canon" },
+  gothic_jacket: { label: "Косуха поверх кружевного белья", targetPreset: "gothic_jacket" },
   gothic_ballgown: { label: "Вечернее готическое платье (3D)", targetPreset: "gothic_dress" },
-  street_casual: { label: "Жилет с длинными рукавами", targetPreset: "academy_sleeves" },
-  cozy_home: { label: "Жилет с длинными рукавами", targetPreset: "academy_sleeves" },
-  evening_crimson: { label: "Готический жакет и ботильоны", targetPreset: "gothic_jacket" },
-  base_lingerie: { label: "3D Кружевное бельё, чулки и подвязки", targetPreset: "lingerie_garter" },
+  street_casual: { label: "Кроп-топ и мини-юбка (без косухи)", targetPreset: "street_casual" },
+  cozy_home: { label: "Домашний образ (кроп-топ + чулки)", targetPreset: "cozy_home" },
+  evening_crimson: { label: "Вечернее готическое платье", targetPreset: "evening_crimson" },
+  base_lingerie: { label: "3D Кружевное бельё, чулки и гартер", targetPreset: "lingerie_garter" },
   pure_anatomy: { label: "3D Бюстгальтер и трусики (босиком)", targetPreset: "bra_panties" },
 };
 
@@ -170,6 +171,7 @@ export class VrmCharacterViewport {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
+      preserveDrawingBuffer: true,
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -193,6 +195,10 @@ export class VrmCharacterViewport {
     this.controls.update();
 
     this._buildStageAndLighting();
+    this._buildButterflies3D();
+    this._heartParticles = [];
+    this._anatomyRefGroup = null;
+    this._anatomySavedPreset = null;
 
     this.lookAtTarget = new THREE.Object3D();
     this.lookAtTarget.position.set(0.0, 1.38, 1.85);
@@ -321,6 +327,220 @@ export class VrmCharacterViewport {
     this.stageGroup = stageGroup;
   }
 
+  _buildButterflies3D() {
+    this.butterfliesEnabled = true;
+    const group = new THREE.Group();
+    group.name = "AiCrimsonButterflies3D";
+
+    // Sculpted butterfly wing shape (`upper + lower lobe`)
+    const wingShape = new THREE.Shape();
+    wingShape.moveTo(0, 0);
+    wingShape.bezierCurveTo(0.018, 0.026, 0.044, 0.028, 0.040, 0.004);
+    wingShape.bezierCurveTo(0.036, -0.004, 0.016, -0.002, 0.008, -0.004);
+    wingShape.bezierCurveTo(0.030, -0.010, 0.032, -0.032, 0.010, -0.026);
+    wingShape.bezierCurveTo(0.003, -0.022, 0.001, -0.008, 0, 0);
+    const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+
+    this._butterflies = [];
+    const palette = [0xff2a6d, 0xd81b60, 0xff5c97, 0xe11d48, 0xf43f5e];
+    for (let i = 0; i < 5; i++) {
+      const bf = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        color: palette[i % palette.length],
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+      });
+      const leftWing = new THREE.Mesh(wingGeo, mat);
+      const rightWing = new THREE.Mesh(wingGeo, mat);
+      leftWing.scale.set(-1, 1, 1);
+      const scale = 0.72 + (i % 3) * 0.18;
+      bf.scale.setScalar(scale);
+      bf.add(leftWing, rightWing);
+      group.add(bf);
+      this._butterflies.push({
+        root: bf,
+        leftWing,
+        rightWing,
+        angle: (i / 5) * Math.PI * 2,
+        speed: 0.36 + i * 0.07,
+        radius: 0.34 + (i % 3) * 0.09,
+        baseY: 0.86 + i * 0.145,
+        phase: i * 1.37,
+      });
+    }
+    this.scene.add(group);
+    this._butterflyGroup = group;
+  }
+
+  setButterfliesEnabled(enabled) {
+    this.butterfliesEnabled = Boolean(enabled);
+    if (this._butterflyGroup) this._butterflyGroup.visible = this.butterfliesEnabled;
+    return this.butterfliesEnabled;
+  }
+
+  _spawnHeartParticle(worldPoint) {
+    if (!worldPoint || !this.scene) return;
+    if (!this._heartGeo) {
+      const hs = new THREE.Shape();
+      hs.moveTo(0, -0.008);
+      hs.bezierCurveTo(0.014, 0.002, 0.016, 0.015, 0.007, 0.016);
+      hs.bezierCurveTo(0.002, 0.016, 0, 0.011, 0, 0.009);
+      hs.bezierCurveTo(0, 0.011, -0.002, 0.016, -0.007, 0.016);
+      hs.bezierCurveTo(-0.016, 0.015, -0.014, 0.002, 0, -0.008);
+      this._heartGeo = new THREE.ShapeGeometry(hs, 6);
+    }
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xff3b7f,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthTest: false,
+    });
+    const m = new THREE.Mesh(this._heartGeo, mat);
+    m.renderOrder = 1150;
+    m.position.copy(worldPoint).add(new THREE.Vector3((Math.random() - 0.5) * 0.06, 0.02, 0.04));
+    this.scene.add(m);
+    this._heartParticles.push({ mesh: m, age: 0, life: 1.25, vx: (Math.random() - 0.5) * 0.08 });
+  }
+
+  _updateButterfliesAndHearts(dt) {
+    const t = performance.now() * 0.001;
+    if (this._butterflyGroup?.visible && this._butterflies) {
+      for (const b of this._butterflies) {
+        b.angle += dt * b.speed;
+        const r = b.radius + 0.04 * Math.sin(t * 0.9 + b.phase);
+        b.root.position.set(
+          Math.cos(b.angle) * r,
+          b.baseY + 0.07 * Math.sin(t * 1.4 + b.phase),
+          Math.sin(b.angle) * r
+        );
+        b.root.rotation.y = -b.angle + Math.PI * 0.5;
+        b.root.rotation.x = 0.25;
+        const flap = 0.85 * Math.sin(t * 13.5 + b.phase);
+        b.leftWing.rotation.y = flap;
+        b.rightWing.rotation.y = -flap;
+      }
+    }
+
+    if (this._heartParticles?.length) {
+      for (let i = this._heartParticles.length - 1; i >= 0; i--) {
+        const p = this._heartParticles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          this.scene.remove(p.mesh);
+          p.mesh.material.dispose();
+          this._heartParticles.splice(i, 1);
+          continue;
+        }
+        const k = p.age / p.life;
+        p.mesh.position.y += dt * 0.18;
+        p.mesh.position.x += dt * p.vx;
+        p.mesh.quaternion.copy(this.camera.quaternion);
+        p.mesh.material.opacity = 1.0 - k * k;
+        p.mesh.scale.setScalar(0.85 + 0.45 * Math.sin(k * Math.PI));
+      }
+    }
+  }
+
+  flyCameraTo(posArr, targetArr, fov = 30) {
+    this.autoTurntable = false;
+    this._camGoalPos = new THREE.Vector3().fromArray(posArr);
+    this._camGoalTarget = new THREE.Vector3().fromArray(targetArr);
+    this._camGoalFov = fov;
+  }
+
+  /**
+   * Raycast visible 3D surfaces of Аи (`vrm`, `dressVrm`, `anatomyRefGroup`) for 3D Review Pinning & Direct Garment Click!
+   */
+  raycastCharacterSurface(clientX, clientY) {
+    if (!this.vrm) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
+      -(((clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1)
+    );
+    this._raycaster.setFromCamera(ndc, this.camera);
+
+    const targets = [this.vrm.scene];
+    if (this.wardrobe?.dressVrm?.scene?.visible) targets.push(this.wardrobe.dressVrm.scene);
+    if (this._anatomyRefGroup?.visible) targets.push(this._anatomyRefGroup);
+
+    const hits = this._raycaster.intersectObjects(targets, true);
+    const meshHit = hits.find((h) => {
+      if (!h.object?.isMesh || !h.object.visible) return false;
+      let p = h.object.parent;
+      while (p) {
+        if (!p.visible) return false;
+        p = p.parent;
+      }
+      return true;
+    });
+    if (!meshHit) return null;
+
+    const mesh = meshHit.object;
+    const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    const matName = mat?.name || "";
+    const garmentId = this.wardrobe?.resolveGarmentIdFromMesh(mesh) || null;
+    const garmentDef = garmentId ? GARMENT_CATALOG_3D[garmentId] : null;
+
+    // Nearest humanoid raw bone for 3D bone-anchored pinning!
+    let bestBone = "chest";
+    let bestDist = Infinity;
+    let bestNode = null;
+    const wp = new THREE.Vector3();
+    const boneCandidates = [
+      "head", "neck", "upperChest", "chest", "spine", "hips",
+      "leftShoulder", "leftUpperArm", "leftLowerArm", "leftHand",
+      "rightShoulder", "rightUpperArm", "rightLowerArm", "rightHand",
+      "leftUpperLeg", "leftLowerLeg", "leftFoot",
+      "rightUpperLeg", "rightLowerLeg", "rightFoot",
+    ];
+    for (const bn of boneCandidates) {
+      const rn = this.vrm.humanoid?.getRawBoneNode(bn);
+      if (!rn) continue;
+      rn.getWorldPosition(wp);
+      const d = wp.distanceTo(meshHit.point);
+      if (d < bestDist) {
+        bestDist = d;
+        bestBone = bn;
+        bestNode = rn;
+      }
+    }
+
+    const localVec = meshHit.point.clone();
+    if (bestNode) {
+      bestNode.updateMatrixWorld(true);
+      bestNode.worldToLocal(localVec);
+    }
+
+    let labelRu = garmentDef?.labelRu || "";
+    let partCategory = "appearance";
+    if (!labelRu) {
+      if (matName.includes("Hair")) labelRu = "Волосы Аи";
+      else if (matName.includes("Eye") || matName.includes("Face")) labelRu = "Лицо / Глаза Аи";
+      else if (mesh.name.includes("Girl_Base")) {
+        labelRu = "PolyOne Female Base Mesh";
+        partCategory = "anatomy_pose";
+      } else {
+        labelRu = `Тело Аи (${bestBone})`;
+        partCategory = "anatomy_pose";
+      }
+    }
+
+    return {
+      meshName: mesh.name || "Mesh",
+      matName,
+      garmentId,
+      labelRu,
+      partCategory,
+      boneName: bestBone,
+      localPos: localVec.toArray().map((n) => Number(n.toFixed(4))),
+      worldPos: meshHit.point.toArray().map((n) => Number(n.toFixed(4))),
+      point: meshHit.point.clone(),
+    };
+  }
+
   _ndcFromEvent(ev) {
     const rect = this.renderer.domElement.getBoundingClientRect();
     return new THREE.Vector2(
@@ -398,10 +618,38 @@ export class VrmCharacterViewport {
         }
       }
 
-      // 3. Stateful 3D Anatomical Touch / Caress initiation (`InteractionController`)
+      // 2.5 Alt + Click directly on Аи's clothing toggles that 3D garment piece ON/OFF!
+      if (ev.altKey && this.wardrobe) {
+        const surf = this.raycastCharacterSurface(ev.clientX, ev.clientY);
+        if (surf?.garmentId) {
+          this.toggleWardrobeItem(surf.garmentId).then((st) => {
+            const nowOn = st?.equippedItems?.includes(surf.garmentId);
+            this._spawnHeartParticle(surf.point);
+            if (this.onHitZone) {
+              this.onHitZone({
+                zone: "garment_toggle",
+                emotion: nowOn ? "happy" : "shy",
+                clip: "idle",
+                line: nowOn
+                  ? `Надела: ${surf.labelRu} — ну как, мне идёт? ♡`
+                  : `Сняла: ${surf.labelRu}… только не засматривайся слишком долго~`,
+              });
+            }
+          });
+          ev.stopPropagation();
+          return;
+        }
+      }
+
+      // 3. Direct 3D Anatomical Touch / Caress initiation (`InteractionController`):
+      // Clicking/dragging directly ON Аи strokes/pets her without spinning the room; clicking empty space orbits 360°!
       const hitZone = this.interaction?.onPointerDown(ndc.x, ndc.y);
-      if (hitZone && this.caressMode) {
+      if (hitZone) {
+        this._directBodyTouchActive = true;
         this.controls.enabled = false;
+        if (this.interaction?.activeTouch?.hitPoint) {
+          this._spawnHeartParticle(this.interaction.activeTouch.hitPoint);
+        }
       }
     });
 
@@ -468,14 +716,24 @@ export class VrmCharacterViewport {
         return;
       }
 
-      if (this.caressMode) {
+      if (this.caressMode || this._directBodyTouchActive) {
+        this._directBodyTouchActive = false;
         this.controls.enabled = true;
       }
 
       const result = this.interaction?.onPointerUp();
       if (result && this.onHitZone) {
+        if (result.gesture === "caress" && this.vrm?.humanoid) {
+          const hn = this.vrm.humanoid.getRawBoneNode(result.zone.bone || "head");
+          if (hn) {
+            const hp = new THREE.Vector3();
+            hn.getWorldPosition(hp);
+            this._spawnHeartParticle(hp);
+          }
+        }
         this.onHitZone({
           zone: result.zone.id,
+          zoneLabelRu: result.zone.labelRu,
           emotion: result.reaction?.emotion || "happy",
           clip: this.anim?.currentClipId || "idle",
           line: result.reaction?.captionRu || result.zone.labelRu,
@@ -647,10 +905,70 @@ export class VrmCharacterViewport {
   }
 
   toggleAnatomyMode(force) {
-    const isMinimal = this.wardrobe?.activePreset === "bra_panties";
+    const isMinimal = Boolean(this._anatomyModeActive);
     const next = typeof force === "boolean" ? force : !isMinimal;
-    this.applyWardrobePreset(next ? "bra_panties" : "academy");
+    this._anatomyModeActive = next;
+
+    if (next) {
+      this._anatomySavedPreset = this.wardrobe?.activePreset || "gothic_canon";
+      this.applyWardrobePreset("bra_panties");
+      this._ensureFemaleBaseMeshLoaded();
+      if (this._anatomyRefGroup) this._anatomyRefGroup.visible = true;
+      this.setXrayOverlay(true);
+    } else {
+      if (this._anatomyRefGroup) this._anatomyRefGroup.visible = false;
+      this.setXrayOverlay(false);
+      this.applyWardrobePreset(this._anatomySavedPreset || "gothic_canon");
+    }
     return next;
+  }
+
+  _ensureFemaleBaseMeshLoaded() {
+    if (this._anatomyRefLoaded || this._anatomyRefLoading || !this.loader) return;
+    if (!this._anatomyRefGroup) {
+      this._anatomyRefGroup = new THREE.Group();
+      this._anatomyRefGroup.name = "PolyOneFemaleBaseMeshGroup";
+      this.scene.add(this._anatomyRefGroup);
+    }
+    this._anatomyRefLoading = true;
+    this.loader
+      .loadAsync(FEMALE_BASE_MESH_URL)
+      .then((gltf) => {
+        if (this._disposed || !this._anatomyRefGroup) return;
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const h = Math.max(0.01, box.max.y - box.min.y);
+        const s = 1.60 / h;
+        model.scale.setScalar(s);
+        model.position.set(-0.62, -box.min.y * s, 0.0);
+
+        const clayMat = new THREE.MeshStandardMaterial({
+          color: 0xf7ded8,
+          roughness: 0.48,
+          metalness: 0.05,
+        });
+        const wireMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.18,
+        });
+
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.material = clayMat;
+            obj.castShadow = true;
+            const wf = new THREE.Mesh(obj.geometry, wireMat);
+            obj.add(wf);
+          }
+        });
+        this._anatomyRefGroup.add(model);
+        this._anatomyRefLoaded = true;
+      })
+      .catch(() => {})
+      .finally(() => {
+        this._anatomyRefLoading = false;
+      });
   }
 
   getWardrobeState() {
@@ -1066,6 +1384,7 @@ export class VrmCharacterViewport {
     }
 
     this.controls.update();
+    this._updateButterfliesAndHearts(dt);
     if (this.xrayEnabled) this._updateXrayOverlay();
     this.renderer.render(this.scene, this.camera);
   }

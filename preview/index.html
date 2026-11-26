@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Аи — Живая 3D VRM v11.0 · Аналитическая IK/FK · 12 Контакт-поз · 3D Бельё и Модульный Гардероб</title>
-  <link rel="stylesheet" href="./styles.css?v=11.0" />
+  <title>Аи — Живая 3D VRM v12.0 · Каноничный Готик-Рок · Режим Пометок 3D · Полное Взаимодействие</title>
+  <link rel="stylesheet" href="./styles.css?v=12.0" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -14,74 +14,80 @@
       <div class="brand">
         <div class="brand-title">
           Аи · Живая 3D VRM
-          <span class="badge">v11.0 · Analytic IK · 3D Бельё и Гардероб · 87 физ-костей</span>
+          <span class="badge">v12.0 · Канон Аи · PolyOne Base &amp; Skeleton · 📌 Пометки</span>
         </div>
         <div class="brand-sub">
-          Полноценная трёхмерная модель Аи: аналитическая двухзвенная IK с pole-векторами и защитой от самопересечений, 12 контактных поз, реальные 3D-меши белья (бюстгальтер с застёжкой, трусики, чулки, подвязки), жакет с длинными рукавами, платье и 20 mocap-анимаций
+          Настоящий образ Аи: миндалевидные рубиновые глаза с подводкой, длинные иссиня-чёрные волосы с бордовыми кончиками, кожаный чокер O-ring, бордовый кроп-топ с открытыми плечами, расстёгнутая кожаная косуха, мини-юбка с ремнём и цепочкой-сердечком, полупрозрачные чулки с гартером на правом бедре, высокие лакированные берцы на платформе и режим 3D-пометок
         </div>
       </div>
 
       <section class="section accent-section">
         <div class="section-header">
-          <span>Режим 3D-сцены / Инспектора</span>
+          <span>Режим 3D-сцены / Пометки ревью</span>
           <button class="chip" id="btn-open-gallery" style="padding:2px 7px;font-size:10.5px;">TG-пак (17)</button>
         </div>
         <div class="chip-grid" id="engine-mode-chips">
-          <button class="chip active" data-emode="character">🌐 3D VRM Модель</button>
+          <button class="chip active" data-emode="character">🌐 3D VRM Аи</button>
           <button class="chip" data-emode="skeleton">🦴 3D Скелет X-Ray</button>
-          <button class="chip" data-emode="anatomy">🏛️ 3D Анатомия</button>
+          <button class="chip" data-emode="anatomy" title="Реальный PolyOne Female Base Mesh + 202-костный скелет рядом с Аи">🏛️ 3D Анатомия + Пак</button>
           <button class="chip" data-emode="psd2d">📑 2D PSD (92 слоя)</button>
+        </div>
+        <div class="chip-grid" style="margin-top:5px;">
+          <button class="chip" id="btn-review-mode-left" style="width:100%;font-weight:600;border-color:rgba(255,71,126,0.65);color:#ffd6e5;">
+            📌 Режим пометок на модели (<span id="review-count-left">0</span>)
+          </button>
         </div>
       </section>
 
-      <!-- NEW v10.0: Full 3D Body Possession & Caress Section -->
+      <!-- Full 3D Body Possession & Direct Touch Section -->
       <section class="section accent-section">
         <div class="section-header">
-          <span>Полное 3D-обладание телом (IK / FK)</span>
-          <span id="possession-status-pill" class="tension-pill">Свободно</span>
+          <span>Живое касание и 3D-обладание (IK / FK)</span>
+          <span id="possession-status-pill" class="tension-pill">Живое касание</span>
         </div>
         <div class="chip-grid">
           <button class="chip" id="btn-possession-toggle" title="Показать 16 интерактивных 3D-узлов на руках, ногах, талии, голове и груди Аи">🕹️ Обладание 3D: ВЫКЛ</button>
-          <button class="chip" id="btn-caress-toggle" title="Зажмите ЛКМ и гладьте Аи по голове, щекам и телу — она тянется навстречу руке!">💕 Гладить Аи: ВЫКЛ</button>
+          <button class="chip" id="btn-caress-toggle" title="Гладьте Аи мышкой прямо по голове, щекам, плечам и животику (работает сразу по клику на модель!)">💕 Режим ласки: АВТО</button>
         </div>
         <div class="chip-grid" style="margin-top:4px;">
           <button class="chip active" id="btn-hold-pose" title="Фиксировать поставленную вами 3D-позу или плавно возвращать как живую пружину">📌 Фиксация позы: ВКЛ</button>
           <button class="chip" id="btn-reset-pose">↺ Сбросить 3D-позу</button>
         </div>
         <div class="chip-grid" style="margin-top:4px;">
-          <button class="chip active" id="btn-pointer-track">👁 Живой взгляд + саккады: ВКЛ</button>
+          <button class="chip active" id="btn-pointer-track">👁 Живой взгляд: ВКЛ</button>
+          <button class="chip active" id="btn-butterflies-toggle">🦋 Бабочки Аи: ВКЛ</button>
         </div>
       </section>
 
-      <!-- v11.0: True 3D Modular Wardrobe & Real 3D Underwear -->
+      <!-- v12.0: Canonical Gothic-Rock 3D Wardrobe of Аи -->
       <section class="section">
         <div class="section-header">
-          <span>Модульный 3D Гардероб и реальное 3D Бельё</span>
+          <span>3D Гардероб Аи (Alt+Клик по вещи = снять/надеть)</span>
         </div>
         <div class="chip-grid" id="vrm-outfit-chips">
-          <button class="chip active" data-vrmoutfit="academy">🎓 Академия</button>
-          <button class="chip" data-vrmoutfit="gothic_jacket">🧥 Готический жакет 3D</button>
-          <button class="chip" data-vrmoutfit="academy_sleeves">👚 Жилет + длинные рукава</button>
+          <button class="chip active" data-vrmoutfit="gothic_canon">🎸 Канон Аи (Готик-рок)</button>
+          <button class="chip" data-vrmoutfit="street_casual">❤️ Кроп-топ + мини-юбка</button>
+          <button class="chip" data-vrmoutfit="gothic_jacket">🧥 Косуха поверх белья</button>
           <button class="chip" data-vrmoutfit="gothic_dress">👗 Вечернее платье 3D</button>
-          <button class="chip" data-vrmoutfit="lingerie_garter">🖤 3D Бельё + подвязки</button>
+          <button class="chip" data-vrmoutfit="lingerie_garter">🖤 3D Бельё + чулки + гартер</button>
           <button class="chip" data-vrmoutfit="bra_panties">✨ 3D Бюстгальтер + трусики</button>
         </div>
         <div class="section-header" style="margin-top:6px;">
-          <span>12 отдельных 3D-вещей (снять / надеть)</span>
+          <span>12 водонепроницаемых 3D-вещей Аи</span>
         </div>
         <div class="chip-grid" id="vrm-slot-toggles">
+          <button class="chip active" data-vslot="top">Бордовый кроп-топ</button>
+          <button class="chip active" data-vslot="jacket">Кожаная косуха</button>
+          <button class="chip active" data-vslot="skirt">Мини-юбка + цепь ♡</button>
+          <button class="chip active" data-vslot="choker">Чокер O-ring</button>
+          <button class="chip active" data-vslot="stockings">Капроновые чулки</button>
+          <button class="chip active" data-vslot="garters">Гартер (прав.)</button>
+          <button class="chip active" data-vslot="boots">Высокие берцы</button>
+          <button class="chip" data-vslot="shoes">Лоферы</button>
+          <button class="chip" data-vslot="sleeves">Рукава 3D</button>
+          <button class="chip" data-vslot="dress">Платье 3D</button>
           <button class="chip active" data-vslot="bra">3D Бюстгальтер</button>
           <button class="chip active" data-vslot="panties">3D Трусики</button>
-          <button class="chip active" data-vslot="stockings">3D Чулки</button>
-          <button class="chip" data-vslot="garters">3D Подвязки</button>
-          <button class="chip active" data-vslot="top">Жилет</button>
-          <button class="chip" data-vslot="jacket">Жакет 3D</button>
-          <button class="chip" data-vslot="sleeves">Рукава 3D</button>
-          <button class="chip active" data-vslot="skirt">Юбка</button>
-          <button class="chip" data-vslot="dress">Платье 3D</button>
-          <button class="chip active" data-vslot="choker">Чокер</button>
-          <button class="chip active" data-vslot="shoes">Туфли</button>
-          <button class="chip" data-vslot="boots">Ботильоны 3D</button>
         </div>
       </section>
 
@@ -220,12 +226,15 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка живой 3D VRM Аи v11.0 (54 кости · 87 физ-костей · 12 3D-вещей · 20 VRMA)…</span>
+          <span id="hud-status">Загрузка живой 3D VRM Аи v12.0 (Канон Готик-рок · PolyOne Base · 20 VRMA)…</span>
         </div>
+        <button class="hud-pill hud-review-btn" id="btn-hud-review" title="Поставить 3D-метки или обвести маркером на модели (клавиша M)">
+          📌 Пометки (<span id="review-count-hud">0</span>)
+        </button>
         <div class="hud-pill" id="hud-expr">Эмоция: Спокойствие · Поза: Живая стойка</div>
       </div>
 
-      <!-- Floating Quick 360° & Body Possession Bar on Stage -->
+      <!-- Floating Quick 360°, Direct Interaction & Review Bar on Stage -->
       <div class="floating-angle-bar" id="floating-angle-bar">
         <button class="angle-pill active" data-qcam="front">Спереди</button>
         <button class="angle-pill" data-qcam="three_quarter">3/4</button>
@@ -234,7 +243,7 @@
         <button class="angle-pill" data-qcam="back">Сзади</button>
         <button class="angle-pill" data-qcam="face">Вблизи</button>
         <button class="angle-pill" id="btn-quick-possession">🕹️ Обладание 3D</button>
-        <button class="angle-pill" id="btn-quick-caress">💕 Гладить</button>
+        <button class="angle-pill" id="btn-quick-review" style="border-color:rgba(255,71,126,0.6);color:#ffd0e2;">📌 Пометить</button>
         <button class="angle-pill" data-qcam="skeleton_toggle" id="btn-quick-skeleton">🦴 Скелет</button>
         <button class="angle-pill" data-qcam="turntable" id="btn-quick-turntable">🔄 360°</button>
       </div>
@@ -246,7 +255,7 @@
       </div>
 
       <div class="stage-hint" id="stage-hint">
-        ЛКМ — 360° камера · Shift+ЛКМ или «🕹️ Обладание 3D» — двигать руки, ноги, таз, голову и грудь Аи · Клик по телу — 9 зон реакций!
+        Гладьте и касайтесь Аи прямо мышкой · Alt+Клик по одежде — снять/надеть вещь · «📌 Пометки» — указать что к чему прямо на 3D-модели!
       </div>
 
       <div id="character-3d-host" class="character-3d-host"></div>
@@ -399,6 +408,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=10.0"></script>
+  <script type="module" src="./app.js?v=12.0"></script>
 </body>
 </html>

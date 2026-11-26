@@ -31,7 +31,9 @@ const ZONE_DEFS_3D = [
   { id: "hand_r", bone: "rightHand", offset: [-0.03, 0, 0], radius: 0.068, labelRu: "Ладонь (прав.)" },
   { id: "skirt_cloth", bone: "hips", offset: [0, -0.065, 0.055], radius: 0.145, labelRu: "Юбка / бёдра" },
   { id: "legs_stockings_l", bone: "leftLowerLeg", offset: [0, 0.08, 0.02], radius: 0.095, labelRu: "Чулки / ножка (лев.)" },
-  { id: "legs_stockings_r", bone: "rightLowerLeg", offset: [0, 0.08, 0.02], radius: 0.095, labelRu: "Чулки / ножка (прав.)" },
+  { id: "legs_stockings_r", bone: "rightLowerLeg", offset: [0, 0.08, 0.02], radius: 0.095, labelRu: "Чулки / гартер (прав.)" },
+  { id: "boots_l", bone: "leftFoot", offset: [0, 0.05, 0.04], radius: 0.085, labelRu: "Берцы / стопа (лев.)" },
+  { id: "boots_r", bone: "rightFoot", offset: [0, 0.05, 0.04], radius: 0.085, labelRu: "Берцы / стопа (прав.)" },
 ];
 
 export class InteractionController {
@@ -192,6 +194,13 @@ export class InteractionController {
         reactionSummary = this.reactions?.triggerTactileEvent("touch_choker", { zoneId: zid });
       } else if (zid.startsWith("sleeve_arm") && (equipped.has("sleeves") || equipped.has("jacket"))) {
         reactionSummary = this.reactions?.triggerTactileEvent("touch_sleeve", { zoneId: zid });
+      } else if (zid === "waist_belly") {
+        this.ikSolver?.applyTouchRecoil("chest", new THREE.Vector3(0, 0.08, -0.45), 0.65);
+        reactionSummary = this.reactions?.triggerTactileEvent("tickle_belly", { zoneId: zid });
+      } else if (zid.startsWith("legs_stockings")) {
+        reactionSummary = this.reactions?.triggerTactileEvent("touch_legs", { zoneId: zid });
+      } else if (zid.startsWith("boots")) {
+        reactionSummary = this.reactions?.triggerTactileEvent("touch_boots", { zoneId: zid });
       } else if (zid.startsWith("shoulder")) {
         this.ikSolver?.applyTouchRecoil("chest", new THREE.Vector3(-sideSign * 0.4, -0.1, -0.35), 0.55);
         reactionSummary = this.reactions?.triggerTactileEvent("poke_shoulder", { zoneId: zid });
