@@ -623,6 +623,67 @@ html.widget-mode .reaction-toast {
   .mobile-nav {
     display: flex;
   }
+  .hud-bar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+  .hud-pill {
+    padding: 4px 10px;
+    font-size: 10.5px;
+    min-width: 0;
+  }
+  #hud-status {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 56vw;
+  }
+  #hud-expr {
+    display: none;
+  }
+  .hud-review-btn {
+    flex-shrink: 0;
+  }
+  .floating-angle-bar {
+    top: 44px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    border-radius: 14px;
+    padding: 4px 8px;
+    scrollbar-width: none;
+  }
+  .floating-angle-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .angle-pill {
+    flex-shrink: 0;
+  }
+  .review-studio-bar {
+    top: 44px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: none;
+    padding: 7px 9px;
+  }
+  .review-pin-editor {
+    width: min(292px, calc(100vw - 20px));
+    left: 10px !important;
+  }
+  .review-pin-list {
+    right: 8px;
+    top: auto;
+    bottom: 42px;
+    width: min(230px, calc(100vw - 16px));
+    max-height: 170px;
+  }
 }
 
 /* Transparent Desktop Mascot / Widget mode (?widget=1) */

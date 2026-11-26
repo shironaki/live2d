@@ -231,6 +231,37 @@ test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + Wardrobe
   assert.equal(skelBoneGroups, 20, "Anatomical 3D skeleton must provide all 20 articulated humanoid bone groups");
   assert.equal(typeof ReviewAnnotator, "function", "ReviewAnnotator must export cleanly");
   assert.equal(REVIEW_CATEGORIES.length, 4, "ReviewAnnotator must expose 4 review categories");
+
+  // Regression guard: ensure `new ReviewAnnotator(domElement, { onToast, onCountChange })` + `attachViewport` + `toggleActive` never throws!
+  const appended = [];
+  const makeStubEl = () => ({
+    style: { setProperty() {} },
+    classList: { toggle() {}, add() {}, remove() {} },
+    appendChild(c) { appended.push(c); return c; },
+    addEventListener() {},
+    querySelector: () => makeStubEl(),
+    querySelectorAll: () => [],
+    getContext: () => ({ clearRect() {}, save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {} }),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 844 }),
+    clientWidth: 390,
+    clientHeight: 844,
+  });
+  const origDocCreate = globalThis.document.createElement;
+  globalThis.document.createElement = () => makeStubEl();
+  try {
+    let countSeen = -1;
+    const ra = new ReviewAnnotator(makeStubEl(), {
+      onCountChange: (c) => { countSeen = c; },
+      onToast: () => {},
+    });
+    assert.equal(appended.length, 5, "ReviewAnnotator must append all 5 overlay elements onto viewportWrap");
+    ra.attachViewport({ vrm, scene, camera: new THREE.PerspectiveCamera(), renderer: { domElement: makeStubEl() } });
+    assert.equal(ra.toggleActive(), true, "toggleActive() must enter pin3d mode");
+    assert.equal(countSeen, 0);
+    assert.equal(ra.toggleActive(), false, "second toggleActive() must exit review mode");
+  } finally {
+    globalThis.document.createElement = origDocCreate;
+  }
 });
 
 test("Analytic IkFkSolver + CollisionContactSolver solve <1cm IK, 55/45 forearm twist & all 12 non-penetrating contact poses", async () => {

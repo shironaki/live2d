@@ -567,8 +567,20 @@ export class VrmCharacterViewport {
 
   _bindPointerInteraction() {
     const dom = this.renderer.domElement;
+    this._activePointers = new Set();
 
     dom.addEventListener("pointerdown", (ev) => {
+      this._activePointers.add(ev.pointerId);
+      // Multi-touch pinch-to-zoom / 2-finger pan on mobile phones: immediately hand back to OrbitControls!
+      if (this._activePointers.size >= 2) {
+        if (this._directBodyTouchActive) {
+          this._directBodyTouchActive = false;
+          this.interaction?.onPointerUp();
+        }
+        this.controls.enabled = true;
+        return;
+      }
+
       if (!this.vrm || ev.button !== 0) return;
       this.audioLipsync?.notifyUserPresence();
       const ndc = this._ndcFromEvent(ev);
@@ -703,7 +715,10 @@ export class VrmCharacterViewport {
       }
     });
 
-    const finishPointer = () => {
+    const finishPointer = (ev) => {
+      if (ev?.pointerId !== undefined) {
+        this._activePointers.delete(ev.pointerId);
+      }
       if (this._activeHandleDrag) {
         const def = this._activeHandleDrag.entry.def;
         if (def.kind === "soft_bust") {

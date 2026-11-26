@@ -17,13 +17,20 @@ export const REVIEW_CATEGORIES = [
 ];
 
 export class ReviewAnnotator {
-  constructor({ viewportWrap, getVrmViewport, onCountChanged, onToast }) {
-    this.viewportWrap = viewportWrap;
-    this.getVp = getVrmViewport;
-    this.onCountChanged = onCountChanged || null;
-    this.onToast = onToast || null;
+  constructor(arg1, arg2 = {}) {
+    const isElementArg =
+      arg1 && typeof arg1 === "object" && typeof arg1.appendChild === "function";
+    const opts = isElementArg ? arg2 || {} : arg1 || {};
 
-    this.mode = "off"; // 'off' | 'pin3d' | 'draw2d'
+    this.viewportWrap = isElementArg ? arg1 : opts.viewportWrap || null;
+    this._attachedVp = opts.viewport || null;
+    this._getVpFn = typeof opts.getVrmViewport === "function" ? opts.getVrmViewport : null;
+    this.getVp = () => this._attachedVp || (this._getVpFn ? this._getVpFn() : null);
+
+    this.onCountChanged = opts.onCountChanged || opts.onCountChange || null;
+    this.onToast = opts.onToast || null;
+
+    this.mode = "off"; // 'off' | 'pin3d' | 'draw2d' | 'orbit'
     this.pinsVisible = true;
     this.brushColor = "#ff3870";
     this.pins = [];     // { id, num, category, text, meshName, matName, garmentRu, boneName, localPos:[x,y,z], worldPos:[x,y,z], camera:{pos,target,fov}, outfit, pose, createdAt }
@@ -34,10 +41,19 @@ export class ReviewAnnotator {
     this._pinDomEls = new Map(); // id -> HTMLElement
     this._raf = 0;
 
+    if (!this.viewportWrap || typeof document === "undefined") return;
+
     this._buildDomOverlays();
     this._bindEvents();
     this._loadSavedFromServer();
     this._startProjectionLoop();
+  }
+
+  attachViewport(vp) {
+    this._attachedVp = vp || null;
+    if (vp?.vrm && this.pins.length > 0) {
+      for (const p of this.pins) this._attachPinVisuals(p);
+    }
   }
 
   _buildDomOverlays() {
@@ -115,8 +131,10 @@ export class ReviewAnnotator {
     this.listCard.hidden = true;
     this.viewportWrap.appendChild(this.listCard);
 
-    this._ro = new ResizeObserver(() => this._resizeDrawCanvas());
-    this._ro.observe(this.viewportWrap);
+    if (typeof ResizeObserver !== "undefined") {
+      this._ro = new ResizeObserver(() => this._resizeDrawCanvas());
+      this._ro.observe(this.viewportWrap);
+    }
     this._resizeDrawCanvas();
   }
 
@@ -166,12 +184,17 @@ export class ReviewAnnotator {
   }
 
   toggleReviewStudio() {
+    if (!this.viewportWrap) return false;
     if (this.mode === "off") {
       this.setMode("pin3d");
       return true;
     }
     this.setMode("off");
     return false;
+  }
+
+  toggleActive() {
+    return this.toggleReviewStudio();
   }
 
   _bindEvents() {
@@ -272,7 +295,8 @@ export class ReviewAnnotator {
         if (this.mode !== "pin3d" || !downXY || ev.button !== 0) return;
         const moved = Math.hypot(ev.clientX - downXY[0], ev.clientY - downXY[1]);
         downXY = null;
-        if (moved > 7) return; // Was a camera drag, not a pin click!
+        const maxSlop = ev.pointerType === "touch" ? 18 : 8;
+        if (moved > maxSlop) return; // Was a camera drag, not a pin click/tap!
 
         const vp = this.getVp();
         if (!vp) return;
@@ -583,6 +607,7 @@ export class ReviewAnnotator {
   }
 
   _startProjectionLoop() {
+    if (typeof requestAnimationFrame === "undefined") return;
     const tmpWorld = new THREE.Vector3();
     const step = () => {
       this._raf = requestAnimationFrame(step);

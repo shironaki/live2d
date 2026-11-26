@@ -364,20 +364,25 @@ async function init() {
 
   const viewportStageEl = document.querySelector(".viewport-wrap");
   if (viewportStageEl) {
-    reviewAnnotator = new ReviewAnnotator(viewportStageEl, {
-      onToast: (title, text) => {
-        if (typeof showReactionToast === "function") showReactionToast(title, text);
-      },
-      onCountChange: (count, active) => {
-        const c1 = document.getElementById("review-count-hud");
-        const c2 = document.getElementById("review-count-left");
-        if (c1) c1.textContent = String(count);
-        if (c2) c2.textContent = String(count);
-        document.getElementById("btn-hud-review")?.classList.toggle("active", Boolean(active));
-        document.getElementById("btn-quick-review")?.classList.toggle("active", Boolean(active));
-        document.getElementById("btn-review-mode-left")?.classList.toggle("active", Boolean(active));
-      },
-    });
+    try {
+      reviewAnnotator = new ReviewAnnotator(viewportStageEl, {
+        onToast: (title, text) => {
+          if (typeof showReactionToast === "function") showReactionToast(title, text);
+        },
+        onCountChange: (count, active) => {
+          const c1 = document.getElementById("review-count-hud");
+          const c2 = document.getElementById("review-count-left");
+          if (c1) c1.textContent = String(count);
+          if (c2) c2.textContent = String(count);
+          document.getElementById("btn-hud-review")?.classList.toggle("active", Boolean(active));
+          document.getElementById("btn-quick-review")?.classList.toggle("active", Boolean(active));
+          document.getElementById("btn-review-mode-left")?.classList.toggle("active", Boolean(active));
+        },
+      });
+    } catch (errAnnot) {
+      console.warn("ReviewAnnotator init skipped:", errAnnot);
+      reviewAnnotator = null;
+    }
   }
 
   // Boot the True WebGL 3D VRM Engine IMMEDIATELY (parallel with 2D PSD inspector bundle)
