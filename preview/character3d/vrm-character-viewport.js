@@ -35,6 +35,8 @@ import { AudioLipsyncController } from "./audio-lipsync-controller.js";
 
 const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm";
 const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm";
+const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
+const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
 
 export { CONTACT_POSES_3D, HAND_GESTURES_3D, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D };
 
@@ -808,11 +810,56 @@ export class VrmCharacterViewport {
   setXrayOverlay(enabled) {
     this.xrayEnabled = Boolean(enabled);
     if (this._xrayGroup) this._xrayGroup.visible = this.xrayEnabled;
+    if (this.xrayEnabled) {
+      this._ensureAnatomicalSkeletonLoaded();
+    }
     return this.xrayEnabled;
   }
 
   setXrayEnabled(enabled) {
     return this.setXrayOverlay(enabled);
+  }
+
+  _ensureAnatomicalSkeletonLoaded() {
+    if (this._anatSkelLoaded || this._anatSkelLoading || !this._xrayGroup || !this.loader) return;
+    this._anatSkelLoading = true;
+    this.loader
+      .loadAsync(ANATOMICAL_SKELETON_URL)
+      .then((gltf) => {
+        if (this._disposed || !this._xrayGroup) return;
+        const boneMat = new THREE.MeshStandardMaterial({
+          color: 0xe6f4fa,
+          emissive: 0x155e75,
+          emissiveIntensity: 0.45,
+          roughness: 0.42,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 0.76,
+          depthTest: false,
+        });
+        this._anatBoneMeshes = [];
+        gltf.scene.traverse((obj) => {
+          if (obj.isMesh && obj.name) {
+            // Node name is humanoid bone id (e.g. `head`, `chest`, `hips`, `leftUpperLeg`)
+            const boneName = obj.parent?.name && obj.parent.name !== "Ai_Anatomical_Skeleton_Root"
+              ? obj.parent.name
+              : obj.name.replace(/^Skel_/, "");
+            const clone = new THREE.Mesh(obj.geometry, boneMat);
+            clone.renderOrder = 998;
+            clone.frustumCulled = false;
+            clone.userData.boneName = boneName;
+            this._xrayGroup.add(clone);
+            this._anatBoneMeshes.push(clone);
+          }
+        });
+        this._anatSkelLoaded = true;
+      })
+      .catch(() => {
+        // Fallback line+joint X-Ray remains active if skeleton GLB fails in offline mock tests
+      })
+      .finally(() => {
+        this._anatSkelLoading = false;
+      });
   }
 
   _buildXraySkeletonOverlay() {
@@ -826,13 +873,13 @@ export class VrmCharacterViewport {
     lineGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     const lines = new THREE.LineSegments(
       lineGeo,
-      new THREE.LineBasicMaterial({ color: 0x38ef7d, depthTest: false, transparent: true, opacity: 0.85 })
+      new THREE.LineBasicMaterial({ color: 0x38ef7d, depthTest: false, transparent: true, opacity: 0.55 })
     );
     lines.renderOrder = 999;
     group.add(lines);
 
-    const sphereGeo = new THREE.SphereGeometry(0.011, 10, 10);
-    const sphereMat = new THREE.MeshBasicMaterial({ color: 0xff4d8d, depthTest: false });
+    const sphereGeo = new THREE.SphereGeometry(0.0085, 10, 10);
+    const sphereMat = new THREE.MeshBasicMaterial({ color: 0xff4d8d, depthTest: false, transparent: true, opacity: 0.85 });
     const uniqueBones = Array.from(new Set(XRAY_BONE_PAIRS.flat()));
     this._xrayJointMeshes = uniqueBones.map((boneName) => {
       const m = new THREE.Mesh(sphereGeo, sphereMat);
@@ -846,6 +893,7 @@ export class VrmCharacterViewport {
     this._xrayGroup = group;
     this._xrayPositions = positions;
     this._xrayLines = lines;
+    this._anatBoneMeshes = [];
   }
 
   _updateXrayOverlay() {
@@ -871,6 +919,19 @@ export class VrmCharacterViewport {
     for (const jm of this._xrayJointMeshes) {
       const n = this.vrm.humanoid.getRawBoneNode(jm.userData.boneName);
       if (n) n.getWorldPosition(jm.position);
+    }
+    if (this._anatBoneMeshes?.length) {
+      const qNorm = new THREE.Quaternion();
+      for (const bm of this._anatBoneMeshes) {
+        const bName = bm.userData.boneName;
+        const rawN = this.vrm.humanoid.getRawBoneNode(bName);
+        const normN = this.vrm.humanoid.getNormalizedBoneNode(bName);
+        if (rawN && normN) {
+          rawN.getWorldPosition(bm.position);
+          normN.getWorldQuaternion(qNorm);
+          bm.quaternion.copy(qNorm).multiply(Q_TPOSE_WORLD_INV);
+        }
+      }
     }
   }
 

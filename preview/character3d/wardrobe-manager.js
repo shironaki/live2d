@@ -288,9 +288,20 @@ export class WardrobeManager {
     setMatVis("F00_001_01_Shoes_01_CLOTH", hasShoes && !hasDress);
     setMatVis("M_Ai_Boots_3D", hasBoots && !hasDress);
 
-    // Bare feet (`Bodybaked_1`) visible ONLY when no shoes, boots, dress-heels, or full-foot stockings cover toes!
-    if (this.bareFeetMesh) {
-      this.bareFeetMesh.visible = !hasShoes && !hasBoots && !hasStockings && !hasDress;
+    // Anatomical skin sub-meshes (`v11.1`):
+    // 1. Mid-arm skin (`M_Ai_Skin_Arms_3D`: `0.180 < |X| < 0.495`) hidden ONLY under opaque long sleeves (`sleeves` or `dress`),
+    //    keeping shoulders (`|X| <= 0.180`), wrists (`|X| >= 0.495`), and hands (`Bodybaked_2`) 100% visible!
+    setMatVis("M_Ai_Skin_Arms_3D", !hasSleeves && !hasDress);
+
+    // 2. Ankles & upper instep (`Bodybaked_1`: `Y >= 0.056m`) NEVER disappear — even in shoes, boots, or barefoot dress!
+    //    Forefoot & toes (`M_Ai_Skin_Toes_3D`: `Y < 0.056m`) tuck cleanly inside shoes, boots, or closed-toe stockings,
+    //    and stay 100% visible whenever barefoot (including barefoot `Вечернее платье`!).
+    const hasSplitToes = this.meshesByMat.has("M_Ai_Skin_Toes_3D");
+    if (hasSplitToes) {
+      if (this.bareFeetMesh) this.bareFeetMesh.visible = true;
+      setMatVis("M_Ai_Skin_Toes_3D", !hasShoes && !hasBoots && !hasStockings);
+    } else if (this.bareFeetMesh) {
+      this.bareFeetMesh.visible = !hasShoes && !hasBoots && !hasStockings;
     }
 
     if (this.dressVrm) {
@@ -312,6 +323,7 @@ export class WardrobeManager {
         dress: hasDress,
         stockings: hasStockings,
         garters: hasGarters,
+        choker: hasChoker,
         shoes: hasShoes,
         heels: hasBoots || (hasDress && (hasShoes || hasBoots)),
       });
@@ -337,29 +349,40 @@ export class WardrobeManager {
       if (s && d) d.quaternion.copy(s.quaternion);
     }
 
-    // Apply proportion scales cleanly to companion dress raw bones
+    // Apply identical raw-bone proportion scales as `IkFkSolver._applyProportionsToRawSkeleton`!
     if (proportions) {
       const { bustScale = 1, hipScale = 1, waistScale = 1, legScale = 1 } = proportions;
+      const safeHip = Math.max(0.8, hipScale);
+      const safeWaist = Math.max(0.8, waistScale);
       const setRawScale = (bName, sx, sy, sz) => {
         const rb = dstHum.getRawBoneNode(bName);
         if (rb) rb.scale.set(sx, sy, sz);
       };
-      setRawScale("hips", hipScale, 1.0, hipScale);
-      setRawScale("leftUpperLeg", 1 / hipScale, legScale, 1 / hipScale);
-      setRawScale("rightUpperLeg", 1 / hipScale, legScale, 1 / hipScale);
-      setRawScale("leftFoot", 1.0, 1 / legScale, 1.0);
-      setRawScale("rightFoot", 1.0, 1 / legScale, 1.0);
-      setRawScale("spine", waistScale / hipScale, 1.0, waistScale / hipScale);
-      setRawScale("chest", 1 / waistScale, 1.0, 1 / waistScale);
+      setRawScale("hips", safeHip, legScale, safeHip);
+      setRawScale("spine", safeWaist / safeHip, 1.0 / Math.max(0.85, legScale), safeWaist / safeHip);
+      setRawScale("chest", 1.0 / safeWaist, 1.0, 1.0 / safeWaist);
+      setRawScale("leftUpperLeg", 1.0 / safeHip, 1.0, 1.0 / safeHip);
+      setRawScale("rightUpperLeg", 1.0 / safeHip, 1.0, 1.0 / safeHip);
 
       this.dressVrm.scene.traverse((o) => {
         if (o.name === "J_Sec_L_Bust1" || o.name === "J_Sec_R_Bust1") {
-          o.scale.set(bustScale, bustScale, bustScale * 1.06);
+          o.scale.setScalar(bustScale);
         }
       });
     }
 
     this.dressVrm.update(dt);
+
+    // Lock raw `hips` world translation of companion dress 1:1 to Ai's raw `hips` world translation (fixes squat/sit drift!)
+    const rawHipsSrc = srcHum.getRawBoneNode("hips");
+    const rawHipsDst = dstHum.getRawBoneNode("hips");
+    if (rawHipsSrc && rawHipsDst && rawHipsDst.parent) {
+      const targetWorld = new THREE.Vector3();
+      rawHipsSrc.getWorldPosition(targetWorld);
+      rawHipsDst.parent.worldToLocal(targetWorld);
+      rawHipsDst.position.copy(targetWorld);
+      rawHipsDst.updateMatrixWorld(true);
+    }
   }
 
   getState() {

@@ -187,14 +187,39 @@ test("7 standalone 3D garment GLBs + companion Ai_Gothic_Dress_3D.vrm + Wardrobe
   const wm = new WardrobeManager(vrm, scene, loader, "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm", collision);
 
   assert.equal(Object.keys(GARMENT_CATALOG_3D).length, 12, "Catalog must define all 12 3D garment slots");
-  assert.equal(wm.bareFeetMesh.visible, false, "Bare feet mesh must hide when shoes/stockings are worn");
+  // v11.1 anatomical split: ankles (`Bodybaked_1`) NEVER vanish, while forefoot/toes (`M_Ai_Skin_Toes_3D`) tuck inside shoes/stockings!
+  assert.equal(wm.bareFeetMesh.visible, true, "Ankle & instep mesh must stay visible so ankles never disappear");
+  const toesMeshes = wm.meshesByMat.get("M_Ai_Skin_Toes_3D") || [];
+  const armsMeshes = wm.meshesByMat.get("M_Ai_Skin_Arms_3D") || [];
+  assert.ok(toesMeshes.length > 0 && armsMeshes.length > 0, "v11.1 VRM must expose split M_Ai_Skin_Toes_3D & M_Ai_Skin_Arms_3D");
+  assert.equal(toesMeshes[0].visible, false, "Toes sub-mesh must hide when shoes/stockings are worn");
+  assert.equal(armsMeshes[0].visible, true, "Bare mid-arms must be visible in short-sleeve academy preset");
+
+  await wm.setItemEquipped("sleeves", true);
+  assert.equal(armsMeshes[0].visible, false, "Mid-arm skin must hide cleanly inside opaque long sleeves");
 
   await wm.applyPreset("bra_panties");
-  assert.equal(wm.bareFeetMesh.visible, true, "Bare feet mesh must appear in barefoot bra_panties preset");
+  assert.equal(wm.bareFeetMesh.visible, true, "Ankle mesh must stay visible barefoot");
+  assert.equal(toesMeshes[0].visible, true, "Toes sub-mesh must appear in barefoot bra_panties preset");
+  assert.equal(armsMeshes[0].visible, true, "Arms sub-mesh must appear in bare-armed bra_panties preset");
   assert.equal(wm.isEquipped("bra"), true);
   assert.equal(wm.isEquipped("panties"), true);
   assert.equal(wm.isEquipped("top"), false);
   assert.equal(wm.isEquipped("skirt"), false);
+
+  // Verify 3D Anatomical Skeleton (`Free Pack - Human Skeleton` -> `Ai_Anatomical_Skeleton_3D.glb`)
+  const skelPath = path.join(REPO_ROOT, "preview/assets/vrm/Ai_Anatomical_Skeleton_3D.glb");
+  assert.ok(fs.existsSync(skelPath), "Ai_Anatomical_Skeleton_3D.glb must exist");
+  const skelBuf = fs.readFileSync(skelPath);
+  const skelGltf = await loader.parseAsync(
+    skelBuf.buffer.slice(skelBuf.byteOffset, skelBuf.byteOffset + skelBuf.byteLength),
+    ""
+  );
+  let skelBoneGroups = 0;
+  skelGltf.scene.traverse((o) => {
+    if (o.isMesh) skelBoneGroups++;
+  });
+  assert.equal(skelBoneGroups, 20, "Anatomical 3D skeleton must provide all 20 articulated humanoid bone groups");
 });
 
 test("Analytic IkFkSolver + CollisionContactSolver solve <1cm IK, 55/45 forearm twist & all 12 non-penetrating contact poses", async () => {
@@ -270,7 +295,37 @@ test("Analytic IkFkSolver + CollisionContactSolver solve <1cm IK, 55/45 forearm 
         }
       }
     }
+
+    if (poseId === "hands_on_belly") {
+      const lh = new THREE.Vector3();
+      vrm.humanoid.getRawBoneNode("leftHand").getWorldPosition(lh);
+      assert.ok(lh.z > 0.11 && lh.z < 0.185, `hands_on_belly must sit flush on front abdomen, got z=${lh.z.toFixed(3)}`);
+    } else if (poseId === "fix_sleeve") {
+      const lh = new THREE.Vector3();
+      const rh = new THREE.Vector3();
+      vrm.humanoid.getRawBoneNode("leftHand").getWorldPosition(lh);
+      vrm.humanoid.getRawBoneNode("rightHand").getWorldPosition(rh);
+      assert.ok(rh.distanceTo(lh) < 0.085, `fix_sleeve right hand must clasp left wrist cuff, dist=${rh.distanceTo(lh).toFixed(3)}`);
+    }
   }
+
+  // 3. Verify twist-free 3D Squat (`addHipsDelta(0, -0.22, 0)` bends knees forward +Z with zero 180° femur flip!)
+  ctrl.resetPose();
+  ctrl.addHipsDelta(new THREE.Vector3(0, -0.22, 0));
+  for (let step = 0; step < 20; step++) {
+    vrm.humanoid.resetNormalizedPose();
+    ctrl.updateNormalizedBeforeVrm(0.025, true);
+    vrm.update(0.025);
+    ctrl.updateAfterVrm(0.025, null);
+  }
+  vrm.scene.updateMatrixWorld(true);
+  const kneeL = new THREE.Vector3();
+  const qThighL = new THREE.Quaternion();
+  vrm.humanoid.getRawBoneNode("leftLowerLeg").getWorldPosition(kneeL);
+  vrm.humanoid.getNormalizedBoneNode("leftUpperLeg").getWorldQuaternion(qThighL);
+  const thighRightAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(qThighL.clone().multiply(new THREE.Quaternion(0, -1, 0, 0)));
+  assert.ok(kneeL.z > 0.08, `Squat must bend knees forward (+Z), got kneeL.z=${kneeL.z.toFixed(3)}`);
+  assert.ok(thighRightAxis.x > 0.7, `Squat femur must NOT flip 180° axially, got thighRightAxis.x=${thighRightAxis.x.toFixed(3)}`);
 });
 
 test("Dedicated HairPhysicsController, ClothPhysicsController, Interaction, Emotion & AudioLipsync subsystems operate cleanly", async () => {

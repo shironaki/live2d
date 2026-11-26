@@ -16,6 +16,15 @@
 
 import * as THREE from "../vendor/three.module.min.js";
 
+/** Inverse of VRM0 rotated-180Y rest world quaternion `(0, 1, 0, 0)` -> converts raw bone world quat to world-space delta quat! */
+const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
+
+function getWorldDeltaQuat(node, out = new THREE.Quaternion()) {
+  if (!node) return out.identity();
+  node.getWorldQuaternion(out);
+  return out.multiply(Q_TPOSE_WORLD_INV);
+}
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
@@ -83,13 +92,14 @@ export class CollisionContactSolver {
       legScale: 1.0,
     };
     this.garmentMargins = {
-      torso: 0.008,   // +8mm default top margin
-      bust: 0.008,
-      waist: 0.008,
-      pelvis: 0.012,  // skirt margin
+      torso: 0.011,
+      bust: 0.011,
+      waist: 0.016,
+      belly: 0.026,
+      pelvis: 0.028,
       arm: 0.004,
       leg: 0.002,
-      neck: 0.004,
+      neck: 0.006,
       footSole: 0.012,
     };
 
@@ -115,54 +125,63 @@ export class CollisionContactSolver {
 
   /** Update extra surface thickness margins from currently equipped 3D wardrobe items. */
   setEquippedSlots(slots = {}) {
-    let torsoM = 0.002;
-    let bustM = 0.002;
-    let waistM = 0.002;
-    let pelvisM = 0.002;
+    let torsoM = 0.001;
+    let bustM = 0.001;
+    let waistM = 0.001;
+    let bellyM = 0.001;
+    let pelvisM = 0.001;
     let armM = 0.001;
     let legM = 0.001;
 
     if (slots.bra) {
-      bustM = Math.max(bustM, 0.004);
-      torsoM = Math.max(torsoM, 0.003);
+      bustM = Math.max(bustM, 0.0025);
+      torsoM = Math.max(torsoM, 0.002);
     }
     if (slots.panties) {
-      pelvisM = Math.max(pelvisM, 0.004);
+      pelvisM = Math.max(pelvisM, 0.002);
     }
     if (slots.stockings || slots.garters) {
-      legM = Math.max(legM, 0.003);
+      legM = Math.max(legM, 0.0025);
     }
     if (slots.top) {
-      torsoM = Math.max(torsoM, 0.010);
-      bustM = Math.max(bustM, 0.010);
-      waistM = Math.max(waistM, 0.009);
-      armM = Math.max(armM, 0.005);
+      torsoM = Math.max(torsoM, 0.011);
+      bustM = Math.max(bustM, 0.011);
+      waistM = Math.max(waistM, 0.017);
+      bellyM = Math.max(bellyM, 0.028); // exact measured loose vest front offset (+28mm over skin belly Z=0.110 -> 0.138)
+      armM = Math.max(armM, 0.004);
     }
     if (slots.dress) {
       torsoM = Math.max(torsoM, 0.011);
       bustM = Math.max(bustM, 0.011);
-      waistM = Math.max(waistM, 0.012);
-      pelvisM = Math.max(pelvisM, 0.022);
-      armM = Math.max(armM, 0.012);
+      waistM = Math.max(waistM, 0.015);
+      bellyM = Math.max(bellyM, 0.022);
+      pelvisM = Math.max(pelvisM, 0.028);
+      armM = Math.max(armM, 0.018);
     }
     if (slots.jacket) {
       torsoM = Math.max(torsoM, 0.016);
       bustM = Math.max(bustM, 0.015);
-      waistM = Math.max(waistM, 0.014);
-      armM = Math.max(armM, 0.014);
+      waistM = Math.max(waistM, 0.016);
+      bellyM = Math.max(bellyM, 0.018);
+      armM = Math.max(armM, 0.013);
+    }
+    if (slots.sleeves) {
+      armM = Math.max(armM, 0.012);
     }
     if (slots.skirt) {
-      pelvisM = Math.max(pelvisM, 0.020);
-      waistM = Math.max(waistM, 0.010);
+      pelvisM = Math.max(pelvisM, 0.032);
+      bellyM = Math.max(bellyM, 0.021);
+      waistM = Math.max(waistM, 0.014);
     }
 
     this.garmentMargins.torso = torsoM;
     this.garmentMargins.bust = bustM;
     this.garmentMargins.waist = waistM;
+    this.garmentMargins.belly = bellyM;
     this.garmentMargins.pelvis = pelvisM;
     this.garmentMargins.arm = armM;
     this.garmentMargins.leg = legM;
-    this.garmentMargins.neck = slots.choker ? 0.007 : 0.002;
+    this.garmentMargins.neck = slots.choker ? 0.006 : 0.0015;
     this.garmentMargins.footSole = slots.heels ? 0.016 : slots.shoes ? 0.012 : 0.002;
   }
 
@@ -190,98 +209,97 @@ export class CollisionContactSolver {
     const { bustScale, waistScale, hipScale } = this.proportions;
     const gm = this.garmentMargins;
 
-    // World orientation basis of torso & head so tilted/bent spine rotates ellipsoids accurately!
     const headNode = this.vrm.humanoid.getRawBoneNode("head");
     const chestNode = this.vrm.humanoid.getRawBoneNode("chest");
     const spineNode = this.vrm.humanoid.getRawBoneNode("spine");
     const hipsNode = this.vrm.humanoid.getRawBoneNode("hips");
 
-    const qHead = new THREE.Quaternion();
-    const qChest = new THREE.Quaternion();
-    const qSpine = new THREE.Quaternion();
-    const qHips = new THREE.Quaternion();
-    headNode?.getWorldQuaternion(qHead);
-    chestNode?.getWorldQuaternion(qChest);
-    spineNode?.getWorldQuaternion(qSpine);
-    hipsNode?.getWorldQuaternion(qHips);
+    const qHead = getWorldDeltaQuat(headNode);
+    const qChest = getWorldDeltaQuat(chestNode);
+    const qSpine = getWorldDeltaQuat(spineNode);
+    const qHips = getWorldDeltaQuat(hipsNode);
 
     this.ellipsoids = [];
 
-    // 1. Head / Cranium & Face ellipsoid (prevents hands/fingers & hair from entering face/skull!)
+    // 1. Head / Cranium & Face ellipsoid (`head` bone at Y=1.4165, Z=-0.007; face front Z=+0.088)
     if (bp.head) {
-      const headCenter = bp.head.clone().add(new THREE.Vector3(0, 0.082, 0.008).applyQuaternion(qHead));
+      const headCenter = bp.head.clone().add(new THREE.Vector3(0, 0.076, -0.004).applyQuaternion(qHead));
       this.ellipsoids.push({
         id: "head",
         center: headCenter,
         quat: qHead,
-        radii: new THREE.Vector3(0.098, 0.116, 0.108),
+        radii: new THREE.Vector3(0.086, 0.106, 0.094),
       });
     }
 
-    // 2. Upper Ribcage / Chest ellipsoid (calibrated to measured halfWidthX=0.123, frontZ=0.123, backZ=-0.072)
+    // 2. Upper Ribcage / Chest ellipsoid (`chest` Z=+0.031, `upperChest` Z=+0.017 -> skin front Z=+0.104, back Z=-0.068)
     if (bp.chest && bp.upperChest) {
-      const cCenter = bp.chest.clone().lerp(bp.upperChest, 0.45).add(new THREE.Vector3(0, 0, -0.012).applyQuaternion(qChest));
+      const cCenter = bp.chest
+        .clone()
+        .lerp(bp.upperChest, 0.45)
+        .add(new THREE.Vector3(0, 0, -0.008).applyQuaternion(qChest));
       this.ellipsoids.push({
         id: "ribcage",
         center: cCenter,
         quat: qChest,
-        radii: new THREE.Vector3(0.124 + gm.torso, 0.118, 0.096 + gm.torso),
+        radii: new THREE.Vector3(0.114 + gm.torso, 0.108, 0.084 + gm.torso),
       });
     }
 
-    // 3. Dual Soft-Body Bust ellipsoids (`J_Sec_L_Bust1` / `J_Sec_R_Bust1`)
-    const bRad = 0.066 * bustScale + gm.bust;
+    // 3. Dual Soft-Body Bust ellipsoids (`bust_apex` skin front Z=+0.126 at |X|=0.052, Y=1.188)
+    const bRad = 0.052 * bustScale + gm.bust;
     if (this._rawBustL) {
       const pL = new THREE.Vector3();
       this._rawBustL.getWorldPosition(pL);
-      pL.z += 0.038 * bustScale;
-      pL.y -= 0.012;
+      pL.z += 0.024 * bustScale;
+      pL.y -= 0.008;
       this.ellipsoids.push({
         id: "bustL",
         center: pL,
         quat: qChest,
-        radii: new THREE.Vector3(bRad * 0.95, bRad * 0.92, bRad * 1.05),
+        radii: new THREE.Vector3(bRad * 0.96, bRad * 0.88, bRad * 1.02),
       });
     }
     if (this._rawBustR) {
       const pR = new THREE.Vector3();
       this._rawBustR.getWorldPosition(pR);
-      pR.z += 0.038 * bustScale;
-      pR.y -= 0.012;
+      pR.z += 0.024 * bustScale;
+      pR.y -= 0.008;
       this.ellipsoids.push({
         id: "bustR",
         center: pR,
         quat: qChest,
-        radii: new THREE.Vector3(bRad * 0.95, bRad * 0.92, bRad * 1.05),
+        radii: new THREE.Vector3(bRad * 0.96, bRad * 0.88, bRad * 1.02),
       });
     }
 
-    // 4. Waist / Abdomen ellipsoid (`y ~ 0.98..1.08m`, measured halfWidthX=0.123..0.143, frontZ=0.133)
+    // 4. Waist / Abdomen ellipsoid (`spine` Y=0.988, Z=+0.0166; skin front Z=+0.110..0.115, back Z=-0.072, |X|=0.105..0.129)
+    //    Center Z = spine.z + 0.004 (~+0.021) + rz_skin 0.089 = +0.110 bare skin (+0.138 with +28mm vest!)
     if (bp.spine) {
-      const wCenter = bp.spine.clone().add(new THREE.Vector3(0, 0.025, 0.008).applyQuaternion(qSpine));
+      const wCenter = bp.spine.clone().add(new THREE.Vector3(0, 0.020, 0.004).applyQuaternion(qSpine));
       this.ellipsoids.push({
         id: "waist",
         center: wCenter,
         quat: qSpine,
         radii: new THREE.Vector3(
-          0.122 * waistScale + gm.waist,
-          0.098,
-          0.096 * waistScale + gm.waist
+          0.112 * waistScale + gm.waist,
+          0.092,
+          0.089 * waistScale + gm.belly
         ),
       });
     }
 
-    // 5. Pelvis / Hips / Glutes ellipsoid (`y ~ 0.84..0.95m`, measured halfWidthX=0.171, frontZ=0.136, backZ=-0.131)
+    // 5. Pelvis / Hips / Glutes ellipsoid (`hips` Y=0.935, Z=+0.0068; skin front Z=+0.087, back Z=-0.095, |X|=0.149)
     if (bp.hips) {
-      const hCenter = bp.hips.clone().add(new THREE.Vector3(0, -0.035, -0.005).applyQuaternion(qHips));
+      const hCenter = bp.hips.clone().add(new THREE.Vector3(0, -0.032, -0.010).applyQuaternion(qHips));
       this.ellipsoids.push({
         id: "pelvis",
         center: hCenter,
         quat: qHips,
         radii: new THREE.Vector3(
-          0.158 * hipScale + gm.pelvis * 0.65,
-          0.118,
-          0.116 * hipScale + gm.pelvis * 0.65
+          0.148 * hipScale + gm.pelvis * 0.55,
+          0.108,
+          0.094 * hipScale + gm.pelvis * 0.75
         ),
       });
     }
@@ -464,7 +482,7 @@ export class CollisionContactSolver {
 
   /**
    * Compute an exact anatomical surface contact point & outward palm normal for named contact zones.
-   * Adapts automatically to spine rotation, breathing, body-proportion sculpt, and clothing thickness!
+   * Calibrated to `±2 mm` against `Ai_Canonical_3D.vrm` world skin + cloth cross-sections (zero double-offset!).
    */
   getSurfaceAnchor(anchorId, side = "left") {
     const s = side === "left" ? 1 : -1;
@@ -472,62 +490,78 @@ export class CollisionContactSolver {
     const { bustScale, waistScale, hipScale } = this.proportions;
     const gm = this.garmentMargins;
 
+    const headNode = this.vrm?.humanoid?.getRawBoneNode("head");
+    const chestNode = this.vrm?.humanoid?.getRawBoneNode("chest");
+    const spineNode = this.vrm?.humanoid?.getRawBoneNode("spine");
+    const qHead = getWorldDeltaQuat(headNode);
+    const qChest = getWorldDeltaQuat(chestNode);
+    const qSpine = getWorldDeltaQuat(spineNode);
+
     const outPoint = new THREE.Vector3();
     const outNormal = new THREE.Vector3(0, 0, 1);
 
-    if (anchorId === "waist_side" && bp.spine && bp.hips) {
-      // Lateral iliac crest / narrow waist curve — palm outside body, fingers wrapping forward!
-      const base = bp.hips.clone().lerp(bp.spine, 0.62);
-      const rx = 0.126 * waistScale + gm.waist + 0.026;
-      outPoint.set(base.x + s * rx, base.y + 0.01, base.z + 0.018);
-      outNormal.set(s * 0.94, 0.12, 0.30).normalize();
-    } else if (anchorId === "belly_front" && bp.spine && bp.hips) {
-      const base = bp.hips.clone().lerp(bp.spine, 0.52);
-      const rz = 0.118 * waistScale + gm.waist + 0.030;
-      outPoint.set(base.x + s * 0.048, base.y - 0.005, base.z + rz);
-      outNormal.set(s * 0.18, 0.08, 0.98).normalize();
+    if (anchorId === "waist_side" && bp.spine) {
+      // Measured waist half-width: bare skin |X|=0.105m (+gm.waist -> 0.123m with vest) at Y ~ 1.03m
+      const rx = 0.106 * waistScale + gm.waist + 0.014; // +14mm palm thickness
+      const localOff = new THREE.Vector3(s * rx, 0.042, 0.006).applyQuaternion(qSpine);
+      outPoint.copy(bp.spine).add(localOff);
+      outNormal.set(s * 0.94, 0.14, 0.30).normalize().applyQuaternion(qSpine);
+    } else if (anchorId === "belly_front" && bp.spine) {
+      // Measured belly front: spine.z=+0.0166, bare skin front Z=+0.110 (relZ=+0.0934) + gm.belly + 14mm palm!
+      const relZ = 0.093 * waistScale + gm.belly + 0.014;
+      const localOff = new THREE.Vector3(s * 0.064, 0.008, relZ).applyQuaternion(qSpine);
+      outPoint.copy(bp.spine).add(localOff);
+      outNormal.set(s * 0.24, 0.08, 0.96).normalize().applyQuaternion(qSpine);
     } else if (anchorId === "crossed_chest" && bp.chest) {
-      const rz = 0.128 * bustScale + gm.bust + (side === "right" ? 0.064 : 0.030);
-      outPoint.set(bp.chest.x - s * 0.118, bp.chest.y + (side === "right" ? 0.024 : -0.006), bp.chest.z + rz);
-      outNormal.set(-s * 0.32, 0.18, 0.93).normalize();
+      // Underbust/ribcage front: chest.z=+0.0308, bare front Z=+0.116 (relZ=+0.085) + gm.bust
+      const layerExtra = side === "right" ? 0.038 : 0.016;
+      const relZ = 0.086 * bustScale + gm.bust + layerExtra;
+      const localOff = new THREE.Vector3(-s * 0.116, side === "right" ? 0.014 : -0.016, relZ).applyQuaternion(qChest);
+      outPoint.copy(bp.chest).add(localOff);
+      outNormal.set(-s * 0.38, 0.16, 0.91).normalize().applyQuaternion(qChest);
     } else if (anchorId === "self_hug_ribs" && bp.chest) {
-      const rx = 0.122 * waistScale + gm.torso + 0.024;
-      const rz = 0.126 * bustScale + gm.bust + (side === "right" ? 0.056 : 0.024);
-      outPoint.set(bp.chest.x - s * rx, bp.chest.y + (side === "right" ? 0.032 : -0.014), bp.chest.z + rz);
-      outNormal.set(-s * 0.62, 0.14, 0.77).normalize();
+      const rx = 0.108 * waistScale + gm.torso + 0.014;
+      const relZ = 0.072 * bustScale + gm.bust + (side === "right" ? 0.028 : 0.012);
+      const localOff = new THREE.Vector3(-s * rx, side === "right" ? 0.038 : 0.004, relZ).applyQuaternion(qChest);
+      outPoint.copy(bp.chest).add(localOff);
+      outNormal.set(-s * 0.68, 0.12, 0.72).normalize().applyQuaternion(qChest);
     } else if (anchorId === "opposite_shoulder") {
       const opp = side === "left" ? bp.rightUpperArm : bp.leftUpperArm;
       if (opp) {
-        outPoint.set(opp.x + s * 0.012, opp.y + 0.026, opp.z + 0.095 + gm.torso);
-        outNormal.set(-s * 0.28, 0.35, 0.89).normalize();
+        outPoint.set(opp.x + s * 0.022, opp.y + 0.024, opp.z + 0.048 + gm.torso);
+        outNormal.set(-s * 0.25, 0.42, 0.87).normalize();
       }
     } else if (anchorId === "cheek" && bp.head) {
-      outPoint.set(bp.head.x + s * 0.086, bp.head.y + 0.035, bp.head.z + 0.078);
-      outNormal.set(s * 0.78, -0.12, 0.61).normalize();
+      // Measured cheek surface relative to `head` (`Y=1.4165, Z=-0.007`): cheek skin at |X|=0.064, Y=+0.038, Z=+0.068
+      const localOff = new THREE.Vector3(s * 0.074, 0.036, 0.074).applyQuaternion(qHead);
+      outPoint.copy(bp.head).add(localOff);
+      outNormal.set(s * 0.78, -0.14, 0.61).normalize().applyQuaternion(qHead);
     } else if (anchorId === "hair_ear" && bp.head) {
-      outPoint.set(bp.head.x + s * 0.118, bp.head.y + 0.088, bp.head.z + 0.022);
-      outNormal.set(s * 0.92, 0.15, 0.36).normalize();
+      const localOff = new THREE.Vector3(s * 0.098, 0.076, 0.020).applyQuaternion(qHead);
+      outPoint.copy(bp.head).add(localOff);
+      outNormal.set(s * 0.92, 0.14, 0.36).normalize().applyQuaternion(qHead);
     } else if (anchorId === "choker_front" && bp.neck) {
-      outPoint.set(bp.neck.x + s * 0.032, bp.neck.y - 0.015, bp.neck.z + 0.078 + gm.neck);
-      outNormal.set(s * 0.25, 0.05, 0.96).normalize();
+      // Measured neck front: neck.z=-0.0165, skin front Z=+0.042 (+gm.neck + 14mm palm -> Z ~ +0.062)
+      outPoint.set(bp.neck.x + s * 0.026, bp.neck.y - 0.014, bp.neck.z + 0.068 + gm.neck);
+      outNormal.set(s * 0.26, 0.06, 0.96).normalize();
     } else if (anchorId === "opposite_sleeve") {
       const oppFore = side === "left" ? bp.rightLowerArm : bp.leftLowerArm;
       const oppHand = side === "left" ? bp.rightHand : bp.leftHand;
       if (oppFore && oppHand) {
-        outPoint.copy(oppFore).lerp(oppHand, 0.55);
-        outPoint.z += 0.052 + gm.arm;
-        outPoint.y += 0.022;
-        outNormal.set(0, 0.35, 0.94).normalize();
+        outPoint.copy(oppFore).lerp(oppHand, 0.78);
+        outPoint.z += 0.024 + gm.arm;
+        outPoint.y += 0.012;
+        outNormal.set(0, 0.38, 0.92).normalize();
       }
     } else if (anchorId === "skirt_hem" && bp.hips) {
-      const rx = 0.148 * hipScale + gm.pelvis;
-      const rz = 0.118 * hipScale + gm.pelvis;
-      outPoint.set(bp.hips.x + s * rx * 0.78, bp.hips.y - 0.135, bp.hips.z + rz);
-      outNormal.set(s * 0.55, 0.18, 0.81).normalize();
+      const rx = 0.132 * hipScale + gm.pelvis * 0.65;
+      const rz = 0.088 * hipScale + gm.pelvis + 0.014;
+      outPoint.set(bp.hips.x + s * rx * 0.76, bp.hips.y - 0.115, bp.hips.z + rz);
+      outNormal.set(s * 0.52, 0.18, 0.83).normalize();
     }
 
-    // Final safety guarantee: push anchor outside all body colliders!
-    const safe = this.resolveSphereVsBody(outPoint, 0.024);
+    // Use palm-pad radius (12mm) so anchors sit flush ON the outer surface instead of 4cm in empty air!
+    const safe = this.resolveSphereVsBody(outPoint, 0.012);
     return {
       point: safe.point,
       normal: safe.collided ? safe.normal : outNormal,

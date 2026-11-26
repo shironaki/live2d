@@ -1,9 +1,10 @@
 {
-  "schemaVersion": 3,
-  "version": "11.0.0",
+  "schemaVersion": 4,
+  "version": "11.1.0",
   "character": "Ai",
   "nameRu": "Аи",
   "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
+  "anatomicalSkeleton": "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb",
   "garmentModules": {
     "bra_3d": "./assets/vrm/garments/Ai_Bra_Lace_3D.glb",
     "panties_3d": "./assets/vrm/garments/Ai_Panties_Lace_3D.glb",

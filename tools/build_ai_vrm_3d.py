@@ -310,7 +310,7 @@ def configure_distinct_physics_and_colliders(gltf: dict) -> None:
     ]
     sleeve_cgs = [
         idx for nm, idx in cg_by_bone.items()
-        if any(k in nm for k in ("UpperArm", "LowerArm", "Hand", "Chest", "UpperChest"))
+        if any(k in nm for k in ("Chest", "UpperChest", "Spine", "Hips"))
     ]
     bust_cgs = [
         idx for nm, idx in cg_by_bone.items()
@@ -323,9 +323,9 @@ def configure_distinct_physics_and_colliders(gltf: dict) -> None:
         if "bust" in comment or any("Bust" in x for x in bnames):
             # Soft-tissue + supportive 3D lace bra: high elastic return, controlled damping, subtle gravity
             bg["comment"] = "Bust_And_3D_Bra"
-            bg["stiffiness"] = 0.68
-            bg["dragForce"] = 0.26
-            bg["gravityPower"] = 0.035
+            bg["stiffiness"] = 0.72
+            bg["dragForce"] = 0.28
+            bg["gravityPower"] = 0.030
             bg["hitRadius"] = 0.026
             bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + bust_cgs))
         elif "skirt" in comment or any("Skirt" in x for x in bnames):
@@ -337,13 +337,14 @@ def configure_distinct_physics_and_colliders(gltf: dict) -> None:
             bg["hitRadius"] = 0.030
             bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + skirt_cgs))
         elif "sleeve" in comment or any("Sleeve" in x for x in bnames):
-            # Tailored heavy gabardine gothic cuffs/sleeves: heavier mass/gravity, higher damping, wrist colliders!
+            # Coaxial tailored gothic sleeves: NEVER collide against inner arm bones (prevents radial expulsion!),
+            # high stiffness keeps cuff centered around wrist in all animations & IK poses!
             bg["comment"] = "Gothic_Jacket_Sleeves"
-            bg["stiffiness"] = 0.76
-            bg["dragForce"] = 0.42
-            bg["gravityPower"] = 0.14
-            bg["hitRadius"] = 0.024
-            bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + sleeve_cgs))
+            bg["stiffiness"] = 0.88
+            bg["dragForce"] = 0.48
+            bg["gravityPower"] = 0.025
+            bg["hitRadius"] = 0.020
+            bg["colliderGroups"] = sorted(set(sleeve_cgs))
         else:
             # Silky multi-strand hair: light airy inertia, smooth follow-through lag, head/shoulder/back colliders!
             bg["comment"] = "Silky_Hair_Strands"
@@ -419,12 +420,12 @@ def import_sleeve_spring_bones(gltf: dict) -> tuple[dict[str, int], list[np.ndar
 
     gltf["extensions"]["VRM"]["secondaryAnimation"]["boneGroups"].append({
         "comment": "Gothic_Jacket_Sleeves",
-        "stiffiness": 0.76,
-        "gravityPower": 0.14,
+        "stiffiness": 0.88,
+        "gravityPower": 0.025,
         "gravityDir": {"x": 0.0, "y": -1.0, "z": 0.0},
-        "dragForce": 0.42,
+        "dragForce": 0.48,
         "center": -1,
-        "hitRadius": 0.024,
+        "hitRadius": 0.020,
         "bones": spring_bone_nodes,
         "colliderGroups": [],
     })
@@ -496,13 +497,15 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
     ]
     configure_distinct_physics_and_colliders(gltf)
 
-    # Expand dress mesh +2.8mm outward so it clears 3D Bra, 3D Panties & 3D Stockings cleanly!
+    # Expand dress mesh +2.8mm outward & align shoulder/arm Y (-6.8mm above ankles) to match Ai's skeleton to 0.1mm!
     pos_acc_i = body_mesh["primitives"][0]["attributes"]["POSITION"]
     d_pos = read_accessor(gltf, bin_data, pos_acc_i)
     d_t0 = read_accessor(gltf, bin_data, body_mesh["primitives"][0]["indices"]).reshape(-1, 3)
     uv_d = np.unique(d_t0)
     n_d = merge_topological_seams_and_normals(d_pos[uv_d], np.searchsorted(uv_d, d_t0))
+    y_align_w = np.clip((d_pos[uv_d, 1] - 0.18) / 0.65, 0.0, 1.0)
     d_pos[uv_d] = d_pos[uv_d] + n_d * 0.0028
+    d_pos[uv_d, 1] -= 0.0068 * y_align_w
     gltf["accessors"][pos_acc_i]["min"] = d_pos.min(axis=0).tolist()
     gltf["accessors"][pos_acc_i]["max"] = d_pos.max(axis=0).tolist()
     pos_bv_idx = gltf["accessors"][pos_acc_i]["bufferView"]
@@ -706,9 +709,29 @@ def main() -> None:
             replacements[idx] = png_bytes(recolor_gothic_shoes(get_img(gltf, bin_data, idx)))
 
     # Build initial binary blob with replaced base images + updated `cleared_pos_all` & `full_ibms`
+    # AND split `p0_tris` into Core-Body vs Mid-Arms (`M_Ai_Skin_Arms_3D`) + `p1_tris` into Ankles vs Toes (`M_Ai_Skin_Toes_3D`)!
+    tc0 = cleared_pos_all[p0_tris].mean(axis=1)
+    arms_mask = (tc0[:, 1] > 1.145) & (np.abs(tc0[:, 0]) > 0.180) & (np.abs(tc0[:, 0]) < 0.495)
+    p0_core_tris = p0_tris[~arms_mask].astype(np.uint32)
+    p0_arms_tris = p0_tris[arms_mask].astype(np.uint32)
+
+    p1_vmax_y = cleared_pos_all[p1_tris][:, :, 1].max(axis=1)
+    toes_mask = p1_vmax_y < 0.056
+    p1_ankles_tris = p1_tris[~toes_mask].astype(np.uint32)
+    p1_toes_tris = p1_tris[toes_mask].astype(np.uint32)
+
+    p0_idx_acc = body_mesh["primitives"][0]["indices"]
+    p1_idx_acc = body_mesh["primitives"][1]["indices"]
+    gltf["accessors"][p0_idx_acc]["count"] = int(p0_core_tris.size)
+    gltf["accessors"][p1_idx_acc]["count"] = int(p1_ankles_tris.size)
+    p0_idx_bv = gltf["accessors"][p0_idx_acc]["bufferView"]
+    p1_idx_bv = gltf["accessors"][p1_idx_acc]["bufferView"]
+
     bv_overrides = {gltf["images"][img_i]["bufferView"]: data for img_i, data in replacements.items()}
     bv_overrides[pos_bv_idx] = cleared_pos_all.astype(np.float32).tobytes()
     bv_overrides[ibm_bv_idx] = full_ibms.astype(np.float32).tobytes()
+    bv_overrides[p0_idx_bv] = p0_core_tris.reshape(-1).tobytes()
+    bv_overrides[p1_idx_bv] = p1_ankles_tris.reshape(-1).tobytes()
 
     new_bin = bytearray()
     for bv_idx, bv in enumerate(gltf["bufferViews"]):
@@ -818,11 +841,30 @@ def main() -> None:
             "mode": 4,
         })
 
+    # Append seamless shared-vertex skin primitives (`M_Ai_Skin_Arms_3D` & `M_Ai_Skin_Toes_3D`)
+    # cloned 1:1 from `Body_00_SKIN` so bare arms & bare feet have ZERO seam, while long sleeves / shoes occlude cleanly!
+    skin_mat_idx = body_mesh["primitives"][0]["material"]
+    for skin_sub_name, sub_tris in [("M_Ai_Skin_Arms_3D", p0_arms_tris), ("M_Ai_Skin_Toes_3D", p1_toes_tris)]:
+        sm = copy.deepcopy(gltf["materials"][skin_mat_idx])
+        sm["name"] = skin_sub_name
+        smp = copy.deepcopy(gltf["extensions"]["VRM"]["materialProperties"][skin_mat_idx])
+        smp["name"] = skin_sub_name
+        gltf["materials"].append(sm)
+        gltf["extensions"]["VRM"]["materialProperties"].append(smp)
+        s_mat_i = len(gltf["materials"]) - 1
+        s_idx_acc = append_acc(sub_tris.reshape(-1).astype(np.uint32), 5125, "SCALAR", 34963)
+        body_mesh["primitives"].append({
+            "attributes": copy.deepcopy(p0_attrs),
+            "indices": s_idx_acc,
+            "material": s_mat_i,
+            "mode": 4,
+        })
+
     # Configure distinct Hair / Bust+Bra / Skirt / Jacket-Sleeve physics & anatomical colliders!
     configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — 3D Living Character v11.0"
+    vrm_meta["title"] = "Аи (Ai) — 3D Living Character v11.1"
     vrm_meta["author"] = "Pixiv VRoid CC0 Base (Shino + Victoria Rubin + Darkness Shibu) + Ai Studio 3D Garment Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
@@ -857,11 +899,12 @@ def main() -> None:
         existing_anims = json.loads(manifest_path.read_text(encoding="utf-8")).get("animations", {})
 
     manifest = {
-        "schemaVersion": 3,
-        "version": "11.0.0",
+        "schemaVersion": 4,
+        "version": "11.1.0",
         "character": "Ai",
         "nameRu": "Аи",
         "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",
+        "anatomicalSkeleton": "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb",
         "garmentModules": {
             "bra_3d": "./assets/vrm/garments/Ai_Bra_Lace_3D.glb",
             "panties_3d": "./assets/vrm/garments/Ai_Panties_Lace_3D.glb",
