@@ -509,3 +509,112 @@ test("3D viewport presets match canonical model/poses.json, expressions.json, an
     assert.ok(camKey in CAMERA_PRESETS_3D, `Missing 3D camera preset '${camKey}'`);
   }
 });
+
+test("v12.3 anatomical skin-zone occlusion, singularity-free limb motion & locomotion physics stay active", async () => {
+  const { vrm, scene, loader } = await loadCanonicalVrm();
+  loader.register((p) => new VRMAnimationLoaderPlugin(p));
+  const collision = new CollisionContactSolver(vrm);
+  const ik = new IkFkSolver(vrm, scene, collision);
+  const anim = new AnimationController(vrm, loader, VRMA_CLIPS);
+  const wm = new WardrobeManager(vrm, scene, loader, "", collision);
+  const dbuf = fs.readFileSync(path.join(REPO_ROOT, "preview/assets/vrm/garments/Ai_Gothic_Dress_3D.vrm"));
+  const dgltf = await loader.parseAsync(dbuf.buffer.slice(dbuf.byteOffset, dbuf.byteOffset + dbuf.byteLength), "");
+  wm.dressVrm = dgltf.userData.vrm;
+  const hair = new HairPhysicsController(vrm);
+  const cloth = new ClothPhysicsController(vrm);
+
+  const skinVis = (matName) => {
+    let found = null;
+    vrm.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      if (mats.some((m) => m?.name === matName)) found = o.visible;
+    });
+    return found;
+  };
+
+  await wm.applyPreset("bra_panties");
+  for (const z of [
+    "M_Ai_Skin_Shoulders_3D",
+    "M_Ai_Skin_Forearms_3D",
+    "M_Ai_Skin_BustTorso_3D",
+    "M_Ai_Skin_Midriff_3D",
+    "M_Ai_Skin_Legs_3D",
+    "M_Ai_Skin_Shins_3D",
+    "M_Ai_Skin_Toes_3D",
+  ]) {
+    assert.equal(skinVis(z), true, `Bare skin zone '${z}' must be visible in bra_panties`);
+  }
+
+  await wm.applyPreset("gothic_canon");
+  assert.equal(skinVis("M_Ai_Skin_Legs_3D"), false, "Legs skin zone must occlude under stockings");
+  assert.equal(skinVis("M_Ai_Skin_Shins_3D"), false, "Shins skin zone must occlude under boots/stockings");
+  assert.equal(skinVis("M_Ai_Skin_Forearms_3D"), false, "Forearms skin zone must occlude under biker jacket");
+
+  await wm.applyPreset("gothic_dress");
+  assert.equal(skinVis("M_Ai_Skin_Shoulders_3D"), false, "Shoulders skin zone must occlude under evening dress");
+  assert.equal(skinVis("M_Ai_Skin_Midriff_3D"), false, "Midriff skin zone must occlude under evening dress");
+
+  // Verify zero limb-pole flips (< 40°/step @ 30fps) & active locomotion physics on walk & spin_dance
+  await wm.applyPreset("gothic_canon");
+  for (const clipId of ["walk", "spin_dance"]) {
+    const abuf = fs.readFileSync(path.join(REPO_ROOT, "preview/assets/vrm/animations", `${clipId}.vrma`));
+    const agltf = await loader.parseAsync(
+      abuf.buffer.slice(abuf.byteOffset, abuf.byteOffset + abuf.byteLength),
+      ""
+    );
+    anim.registerLoadedClip(clipId, agltf.userData.vrmAnimations[0]);
+    await anim.crossFadeToClip(clipId, { loop: true, fadeSec: 0 });
+
+    const tracked = ["leftUpperArm", "leftLowerArm", "rightUpperArm", "rightLowerArm", "leftUpperLeg", "rightUpperLeg"];
+    let prevQ = null;
+    let maxStepDeg = 0;
+    let hairTravel = 0;
+    let skirtTravel = 0;
+    let prevHair = null;
+    let prevSkirt = null;
+    const hNode = hair.hairJoints[Math.floor(hair.hairJoints.length / 2)].joint.bone;
+    const sNode = cloth.skirtJoints[0].joint.bone;
+
+    for (let f = 0; f < 36; f++) {
+      const dt = 1 / 30;
+      anim.updateMixer(dt);
+      anim.sanitizeAnimatedPose(ik, collision, dt);
+      ik.updateNormalizedBeforeVrm(dt, false, anim.currentClipHasFingerTracks());
+      hair.updateBeforeVrm(dt, collision.garmentMargins, { locomotionMode: clipId });
+      cloth.updateBeforeVrm(dt, { proportions: ik.proportions, equippedItems: wm.equipped, locomotionMode: clipId });
+      vrm.update(dt / 2);
+      vrm.springBoneManager.update(dt / 2);
+      ik.updateAfterVrm(dt, null, null, { equippedItems: wm.equipped, locomotionMode: clipId });
+      vrm.scene.updateMatrixWorld(true);
+
+      const curQ = {};
+      for (const b of tracked) {
+        const q = new THREE.Quaternion();
+        vrm.humanoid.getRawBoneNode(b).getWorldQuaternion(q);
+        curQ[b] = q;
+        if (prevQ && f > 1) {
+          const deg = THREE.MathUtils.radToDeg(2 * Math.acos(Math.min(1, Math.abs(prevQ[b].dot(q)))));
+          maxStepDeg = Math.max(maxStepDeg, deg);
+        }
+      }
+      prevQ = curQ;
+
+      const hp = new THREE.Vector3();
+      const sp = new THREE.Vector3();
+      hNode.getWorldPosition(hp);
+      sNode.getWorldPosition(sp);
+      if (prevHair) {
+        hairTravel += hp.distanceTo(prevHair);
+        skirtTravel += sp.distanceTo(prevSkirt);
+      }
+      prevHair = hp;
+      prevSkirt = sp;
+    }
+
+    assert.ok(maxStepDeg < 40, `Clip '${clipId}' limb angular step must stay < 40° (zero IK flips), got ${maxStepDeg.toFixed(1)}°`);
+    assert.ok(hairTravel > 0.35, `Clip '${clipId}' hair physics must stay active (>0.35m travel), got ${hairTravel.toFixed(2)}m`);
+    assert.ok(skirtTravel > 0.35, `Clip '${clipId}' skirt physics must stay active (>0.35m travel), got ${skirtTravel.toFixed(2)}m`);
+  }
+});
+

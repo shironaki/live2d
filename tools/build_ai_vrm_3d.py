@@ -52,6 +52,7 @@ from garment_3d_sculptor import (  # noqa: E402
     build_3d_panties,
     build_3d_skirt_belt_and_chain,
     build_3d_stockings,
+    enforce_positive_skin_clearance,
     export_standalone_garment_glb,
     generate_black_leather_hardware_texture,
     generate_crimson_croptop_texture,
@@ -117,7 +118,12 @@ def pack_glb(gltf: dict, bin_data: bytes) -> bytes:
     return bytes(out)
 
 
-def png_bytes(im: Image.Image) -> bytes:
+def png_bytes(im: Image.Image, max_dim: int = 1024) -> bytes:
+    if im.width > max_dim or im.height > max_dim:
+        scale = max_dim / float(max(im.width, im.height))
+        nw = max(1, int(round(im.width * scale)))
+        nh = max(1, int(round(im.height * scale)))
+        im = im.resize((nw, nh), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
     im.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
@@ -142,53 +148,43 @@ def sculpt_ai_face_and_hair(gltf: dict, bin_data: bytes) -> dict[int, bytes]:
     f_pos = read_accessor(gltf, bin_data, f_pos_acc)
 
     targets = fmesh["primitives"][0]["targets"]
-    d_angry = read_accessor(gltf, bin_data, targets[0]["POSITION"])
-    d_fun = read_accessor(gltf, bin_data, targets[1]["POSITION"])
-    d_blink = read_accessor(gltf, bin_data, targets[12]["POSITION"])
-    d_blink_r = read_accessor(gltf, bin_data, targets[13]["POSITION"])
-    d_blink_l = read_accessor(gltf, bin_data, targets[14]["POSITION"])
 
-    # Bake subtle sultry half-lid (`0.18 * Blink`), sharp brow (`0.22 * Angry`), and slight smirk (`0.22 * Fun`)
-    f_new = f_pos + 0.18 * d_blink + 0.22 * d_angry + 0.22 * d_fun
+    # Keep `Sendagaya_Shino` neutral mouth & eyelid topology 100% morph-clean (NEVER bake `d_fun`/`d_angry`/`d_blink`
+    # into rest vertices, so all 41 `MTH_*` & `EYE_*` blendshapes animate cleanly without distortion!).
+    f_new = f_pos.copy()
 
     fx, fy, fz = f_new[:, 0], f_new[:, 1], f_new[:, 2]
     afx = np.abs(fx)
 
-    # Almond `tsurime` cat-eye sculpt around eye center (`y_c = 1.4745, |x| in [0.018..0.095], z < -0.045`):
+    # Subtle morph-safe `tsurime` outer cat-eye corner lift (`+2.2mm` at outer canthus, zero vertical crush!)
     eye_zone = (
-        np.exp(-(((fy - 1.475) / 0.026) ** 2))
-        * np.clip((afx - 0.014) / 0.016, 0.0, 1.0)
-        * np.clip((0.100 - afx) / 0.016, 0.0, 1.0)
+        np.exp(-(((fy - 1.475) / 0.024) ** 2))
+        * np.clip((afx - 0.032) / 0.018, 0.0, 1.0)
+        * np.clip((0.098 - afx) / 0.016, 0.0, 1.0)
         * np.clip((-fz - 0.042) / 0.025, 0.0, 1.0)
     )
-    # Narrow vertical eye opening by 24% & slant outer corner upward (`+4.4mm` wing lift!)
-    wing_slant = 0.0044 * np.clip((afx - 0.036) / 0.044, -0.45, 1.0)
-    f_new[:, 1] = fy - 0.24 * (fy - 1.4735) * eye_zone + wing_slant * eye_zone
+    wing_slant = 0.0022 * np.clip((afx - 0.040) / 0.040, 0.0, 1.0)
+    f_new[:, 1] = fy + wing_slant * eye_zone
 
-    # Mature delicate V-jawline & chin sculpt (`y in [1.383..1.448], z < -0.01`)
-    jaw_w = np.clip((1.450 - fy) / 0.062, 0.0, 1.0) * np.clip((-fz + 0.01) / 0.05, 0.0, 1.0)
-    f_new[:, 0] *= 1.0 - 0.095 * jaw_w
-    f_new[:, 1] += 0.0022 * np.exp(-((fx / 0.018) ** 2)) * np.clip((1.402 - fy) / 0.018, 0.0, 1.0)
+    # Delicate anime V-jawline & chin taper (`y in [1.383..1.438], z < -0.01`, strictly below mouth morph zone!)
+    jaw_w = np.clip((1.410 - fy) / 0.030, 0.0, 1.0) * np.clip((-fz + 0.01) / 0.05, 0.0, 1.0)
+    f_new[:, 0] *= 1.0 - 0.065 * jaw_w
 
     gltf["accessors"][f_pos_acc]["min"] = f_new.min(axis=0).tolist()
     gltf["accessors"][f_pos_acc]["max"] = f_new.max(axis=0).tolist()
     bv_updates[gltf["accessors"][f_pos_acc]["bufferView"]] = f_new.astype(np.float32).tobytes()
 
-    # Scale Blink morph deltas by `0.78 * 0.82 = 0.64` so 100% Blink closes cleanly without eyelids crossing!
+    # Keep Blink morph deltas clean (`0.96` prevents lower-lash crossing at 100% blink while closing fully)
     for t_idx in (12, 13, 14):
         d_acc = targets[t_idx]["POSITION"]
         d_orig = read_accessor(gltf, bin_data, d_acc)
-        d_scaled = (d_orig * 0.64).astype(np.float32)
+        d_scaled = (d_orig * 0.96).astype(np.float32)
         gltf["accessors"][d_acc]["min"] = d_scaled.min(axis=0).tolist()
         gltf["accessors"][d_acc]["max"] = d_scaled.max(axis=0).tolist()
         bv_updates[gltf["accessors"][d_acc]["bufferView"]] = d_scaled.tobytes()
 
     # --- 2. Sculpt Long Hip-Length Jet-Black Hair (`Hair001.baked`, `mesh 2`) ---
     hmesh = gltf["meshes"][2]
-    # Classify primitives BEFORE removing `prim 46, 47` (`HAIR_02` Shino hairpin):
-    #   prim 0..11  = Straight Forehead Bangs (keep 100% pristine!)
-    #   prim 12..18 = Cheek/Collarbone Sidelocks (elongate gently to Y ~ 1.19m)
-    #   prim 19..45 = Back & Side Long Hair (elongate smoothly down to hip level Y ~ 0.65m behind back!)
     sidelock_verts = np.unique(np.concatenate([
         read_accessor(gltf, bin_data, hmesh["primitives"][pi]["indices"]) for pi in range(12, 19)
     ]))
@@ -209,13 +205,13 @@ def sculpt_ai_face_and_hair(gltf: dict, bin_data: bytes) -> dict[int, bytes]:
     h_pos = read_accessor(gltf, bin_data, h_pos_acc)
     h_new = h_pos.copy()
 
-    # Elongate back hair (`prim 19..45`, `Y < 1.40`) down to waist/hip level (`Y ~ 0.82m`, matching `ai_fullbody_concept.png`!)
+    # Elongate back hair (`prim 19..45`, `Y < 1.40`) down to waist/hip level (`Y ~ 0.82m`) with clean +52mm jacket clearance!
     by = h_pos[backhair_only, 1]
     bm = by < 1.40
     b_idx = backhair_only[bm]
     t_back = np.clip((1.40 - h_pos[b_idx, 1]) / (1.40 - 1.075), 0.0, 1.0)
     h_new[b_idx, 1] = 1.40 - (1.40 - h_pos[b_idx, 1]) * (1.0 + 0.80 * (t_back ** 0.88))
-    h_new[b_idx, 2] += 0.042 * np.sin(t_back * 0.85 * np.pi)
+    h_new[b_idx, 2] += 0.052 * np.sin(t_back * 0.85 * np.pi)
     h_new[b_idx, 0] *= 1.0 + 0.10 * (t_back ** 1.1)
 
     # Elongate front collarbone sidelocks (`prim 12..18`, `Y < 1.40`) down to `Y = 1.19m` framing her neck/choker
@@ -224,7 +220,7 @@ def sculpt_ai_face_and_hair(gltf: dict, bin_data: bytes) -> dict[int, bytes]:
     s_idx = sidelock_only[sm_l]
     t_side = np.clip((1.40 - h_pos[s_idx, 1]) / 0.14, 0.0, 1.0)
     h_new[s_idx, 1] = 1.40 - (1.40 - h_pos[s_idx, 1]) * (1.0 + 0.58 * t_side)
-    h_new[s_idx, 2] -= 0.008 * t_side
+    h_new[s_idx, 2] -= 0.012 * t_side
 
     all_h_tris = np.vstack([
         read_accessor(gltf, bin_data, pr["indices"]).reshape(-1, 3) for pr in hmesh["primitives"]
@@ -240,7 +236,11 @@ def sculpt_ai_face_and_hair(gltf: dict, bin_data: bytes) -> dict[int, bytes]:
 
 
 def refine_ai_face_skin(im: Image.Image) -> Image.Image:
-    """Porcelain face skin with soft seductive rose cheek blush, eyeshadow contour, and glossy berry-rose lips."""
+    """Clean porcelain anime face skin with delicate lip gloss & cheek blush at exact measured `Face.baked` UVs:
+      - Mouth rim measured UV: `(U = 0.500, V = 0.756)` -> soft lower-lip tint at `(0.500, 0.761)`
+      - Cheekbone measured UV: `(U = 0.369 / 0.631, V = 0.650)`
+      - Upper eyelid measured UV: `(U = 0.355 / 0.645, V = 0.495)`
+    """
     arr = np.asarray(im.convert("RGBA"), dtype=np.float32)
     h, w, _ = arr.shape
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32) / np.array([h, w], dtype=np.float32)[:, None, None]
@@ -248,25 +248,25 @@ def refine_ai_face_skin(im: Image.Image) -> Image.Image:
 
     # Cool-warm pale porcelain tone
     rgb[:, :, 0] = np.clip(rgb[:, :, 0] * 1.008, 0, 255)
-    rgb[:, :, 1] = np.clip(rgb[:, :, 1] * 0.986, 0, 255)
+    rgb[:, :, 1] = np.clip(rgb[:, :, 1] * 0.988, 0, 255)
     rgb[:, :, 2] = np.clip(rgb[:, :, 2] * 0.992, 0, 255)
 
-    # Subtle rose-berry lip tint around VRoid mouth UV (`xx ~ 0.50, yy ~ 0.725`)
-    lip_w = np.exp(-(((xx - 0.50) / 0.048) ** 2) - (((yy - 0.728) / 0.018) ** 2))[:, :, None]
-    lip_col = np.array([216.0, 118.0, 138.0], dtype=np.float32)[None, None, :]
-    rgb = rgb * (1.0 - 0.48 * lip_w) + lip_col * (0.48 * lip_w)
+    # Delicate natural anime rose lower-lip sheen strictly at `U=0.50 ± 0.019, V=0.760 ± 0.006` (zero philtrum smudge!)
+    lip_w = np.exp(-(((xx - 0.50) / 0.019) ** 2) - (((yy - 0.760) / 0.0065) ** 2))[:, :, None]
+    lip_col = np.array([224.0, 134.0, 150.0], dtype=np.float32)[None, None, :]
+    rgb = rgb * (1.0 - 0.18 * lip_w) + lip_col * (0.18 * lip_w)
 
-    # Soft warm rose blush on cheeks (`xx ~ 0.34 / 0.66, yy ~ 0.60`)
-    blush_l = np.exp(-(((xx - 0.34) / 0.075) ** 2) - (((yy - 0.605) / 0.045) ** 2))
-    blush_r = np.exp(-(((xx - 0.66) / 0.075) ** 2) - (((yy - 0.605) / 0.045) ** 2))
-    blush_w = np.clip(blush_l + blush_r, 0.0, 1.0)[:, :, None] * 0.22
-    rgb = rgb * (1.0 - blush_w) + np.array([242.0, 152.0, 168.0])[None, None, :] * blush_w
+    # Soft warm rose blush strictly on actual cheek UVs (`xx ~ 0.369 / 0.631, yy ~ 0.652`)
+    blush_l = np.exp(-(((xx - 0.369) / 0.056) ** 2) - (((yy - 0.652) / 0.034) ** 2))
+    blush_r = np.exp(-(((xx - 0.631) / 0.056) ** 2) - (((yy - 0.652) / 0.034) ** 2))
+    blush_w = np.clip(blush_l + blush_r, 0.0, 1.0)[:, :, None] * 0.15
+    rgb = rgb * (1.0 - blush_w) + np.array([242.0, 158.0, 172.0])[None, None, :] * blush_w
 
-    # Smoky plum-rose upper eyelid makeup shadow (`xx ~ 0.34 / 0.66, yy ~ 0.48`)
-    lid_l = np.exp(-(((xx - 0.345) / 0.068) ** 2) - (((yy - 0.485) / 0.028) ** 2))
-    lid_r = np.exp(-(((xx - 0.655) / 0.068) ** 2) - (((yy - 0.485) / 0.028) ** 2))
-    lid_w = np.clip(lid_l + lid_r, 0.0, 1.0)[:, :, None] * 0.24
-    rgb = rgb * (1.0 - lid_w) + np.array([156.0, 78.0, 106.0])[None, None, :] * lid_w
+    # Subtle plum-rose upper eyelid contour (`xx ~ 0.355 / 0.645, yy ~ 0.495`)
+    lid_l = np.exp(-(((xx - 0.355) / 0.052) ** 2) - (((yy - 0.495) / 0.022) ** 2))
+    lid_r = np.exp(-(((xx - 0.645) / 0.052) ** 2) - (((yy - 0.495) / 0.022) ** 2))
+    lid_w = np.clip(lid_l + lid_r, 0.0, 1.0)[:, :, None] * 0.14
+    rgb = rgb * (1.0 - lid_w) + np.array([164.0, 88.0, 114.0])[None, None, :] * lid_w
 
     arr[:, :, :3] = np.clip(np.round(rgb), 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGBA")
@@ -517,10 +517,10 @@ def configure_distinct_physics_and_colliders(gltf: dict) -> None:
             bg["colliderGroups"] = sorted(set(bg.get("colliderGroups", []) + skirt_cgs))
         elif "sleeve" in comment or any("Sleeve" in x for x in bnames):
             bg["comment"] = "Gothic_Jacket_Sleeves"
-            bg["stiffiness"] = 0.88
-            bg["dragForce"] = 0.48
-            bg["gravityPower"] = 0.025
-            bg["hitRadius"] = 0.020
+            bg["stiffiness"] = 0.62
+            bg["dragForce"] = 0.28
+            bg["gravityPower"] = 0.085
+            bg["hitRadius"] = 0.022
             bg["colliderGroups"] = sorted(set(sleeve_cgs))
         else:
             bg["comment"] = "Silky_Hair_Strands"
@@ -636,7 +636,11 @@ def apply_body_and_skirt_sculpt(gltf: dict, bin_data: bytes) -> tuple[np.ndarray
     return pos, nrm
 
 
-def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
+def build_stripped_dress_module(
+    darkness_raw: bytes,
+    canon_skin_pos: np.ndarray,
+    canon_skin_nrm: np.ndarray,
+) -> bytes:
     gltf, bin_data = parse_glb(darkness_raw)
 
     def get_img(idx: int) -> Image.Image:
@@ -668,17 +672,30 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
     configure_distinct_physics_and_colliders(gltf)
 
     pos_acc_i = body_mesh["primitives"][0]["attributes"]["POSITION"]
+    nrm_acc_i = body_mesh["primitives"][0]["attributes"]["NORMAL"]
     d_pos = read_accessor(gltf, bin_data, pos_acc_i)
+    d_nrm = read_accessor(gltf, bin_data, nrm_acc_i)
     d_t0 = read_accessor(gltf, bin_data, body_mesh["primitives"][0]["indices"]).reshape(-1, 3)
     uv_d = np.unique(d_t0)
     d_pos = sculpt_body_to_female_base_mesh(d_pos, uv_d)
     n_d = merge_topological_seams_and_normals(d_pos[uv_d], np.searchsorted(uv_d, d_t0))
-    y_align_w = np.clip((d_pos[uv_d, 1] - 0.18) / 0.65, 0.0, 1.0)
-    d_pos[uv_d] = d_pos[uv_d] + n_d * 0.0045
-    d_pos[uv_d, 1] -= 0.0068 * y_align_w
+
+    # Align Dress rest-space with Canonical Hips (`Y_dress = 0.944` vs `Y_ai = 0.935` -> `-0.009m` when synced at Hips!)
+    # Enforce >= +6.2mm outward clearance in aligned Canonical body space so shoulders & arms NEVER poke through!
+    hips_delta = np.array([0.0, 0.9350 - 0.9440, -0.0068 - (-0.0058)], dtype=np.float32)
+    pts_in_canon = d_pos[uv_d] + hips_delta + n_d * 0.0062
+    upper_mask = pts_in_canon[:, 1] >= 0.68
+    if np.any(upper_mask):
+        pts_in_canon[upper_mask] = enforce_positive_skin_clearance(
+            pts_in_canon[upper_mask], canon_skin_pos, canon_skin_nrm, 0.0062, max_search_dist=0.075
+        )
+    d_pos[uv_d] = pts_in_canon - hips_delta
+    d_nrm[uv_d] = merge_topological_seams_and_normals(d_pos[uv_d], np.searchsorted(uv_d, d_t0))
+
     gltf["accessors"][pos_acc_i]["min"] = d_pos.min(axis=0).tolist()
     gltf["accessors"][pos_acc_i]["max"] = d_pos.max(axis=0).tolist()
     pos_bv_idx = gltf["accessors"][pos_acc_i]["bufferView"]
+    nrm_bv_idx = gltf["accessors"][nrm_acc_i]["bufferView"]
 
     tiny_png = png_bytes(Image.new("RGBA", (2, 2), (0, 0, 0, 0)))
     keep_img_names = {"F00_002_Onepiece_01", "F00_002_Shoes_01", "Matcap_Rim", "Shader_NoneNormal", "Shader_NoneBlack"}
@@ -709,6 +726,7 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
 
     img_bv_map = {gltf["images"][img_i]["bufferView"]: data for img_i, data in replacements.items()}
     img_bv_map[pos_bv_idx] = d_pos.astype(np.float32).tobytes()
+    img_bv_map[nrm_bv_idx] = d_nrm.astype(np.float32).tobytes()
 
     new_bin = bytearray()
     for bv_idx, bv in enumerate(gltf["bufferViews"]):
@@ -727,15 +745,20 @@ def build_stripped_dress_module(darkness_raw: bytes) -> bytes:
 
     for mat in gltf.get("materials", []):
         mat["doubleSided"] = True
+        if any(k in mat.get("name", "") for k in ("Tops", "Onepiece", "Shoes")):
+            mat["alphaMode"] = "OPAQUE"
+            mat.pop("alphaCutoff", None)
     for mp in gltf["extensions"]["VRM"].get("materialProperties", []):
         mp.setdefault("floatProperties", {})["_CullMode"] = 0
         vec = mp.get("vectorProperties", {})
-        if "Tops" in mp.get("name", "") or "Shoes" in mp.get("name", ""):
+        if any(k in mp.get("name", "") for k in ("Tops", "Onepiece", "Shoes")):
+            mp["floatProperties"]["_BlendMode"] = 0
+            mp.get("keywordMap", {}).pop("_ALPHATEST_ON", None)
             vec["_Color"] = [1.0, 0.96, 0.98, 1.0]
             vec["_ShadeColor"] = [0.46, 0.24, 0.34, 1.0]
 
     vrm_meta = gltf["extensions"]["VRM"]["meta"]
-    vrm_meta["title"] = "Аи — Вечернее готическое платье и каблуки (3D Module v12.0)"
+    vrm_meta["title"] = "Аи — Вечернее готическое платье и каблуки (3D Module v12.3)"
     vrm_meta["licenseName"] = "CC0"
     gltf["buffers"][0]["byteLength"] = len(new_bin)
     return pack_glb(gltf, bytes(new_bin))
@@ -778,6 +801,8 @@ def main() -> None:
         off = bv.get("byteOffset", 0)
         return Image.open(io.BytesIO(b[off : off + bv["byteLength"]])).convert("RGBA")
 
+    # Downsize any untouched >1024px embedded textures right inside `replacements` before packing `new_bin`!
+
     print("2. Sculpting Аи's `tsurime` cat-eye face, hip-length black hair & `Female Base Mesh` hourglass body...")
     face_hair_bv_updates = sculpt_ai_face_and_hair(gltf, bin_data)
     sculpted_pos_all, sculpted_nrm_all = apply_body_and_skirt_sculpt(gltf, bin_data)
@@ -813,7 +838,7 @@ def main() -> None:
     stockings_geom = build_3d_stockings(sculpted_pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_names)
     garters_geom = build_3d_garters(sculpted_pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names)
     boots_and_sleeves = build_3d_combat_boots_and_sleeves(
-        vivi_gltf, vivi_bin, sculpted_pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names
+        vivi_gltf, vivi_bin, sculpted_pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_names
     )
     boots_geom = boots_and_sleeves["boots"]
     sleeves_geom = boots_and_sleeves["sleeves"]
@@ -888,16 +913,79 @@ def main() -> None:
             replacements[idx] = png_bytes(recolor_jet_black_pleated_skirt(get_img(gltf, bin_data, idx)))
         elif nm == "F00_001_Shoes_01":
             replacements[idx] = png_bytes(recolor_gothic_shoes(get_img(gltf, bin_data, idx)))
+        else:
+            try:
+                im_raw = get_img(gltf, bin_data, idx)
+                if im_raw.width > 1024 or im_raw.height > 1024:
+                    replacements[idx] = png_bytes(im_raw, 1024)
+            except Exception:
+                pass
 
-    # Keep 100% of `p0_tris` (upper body, shoulders, arms) intact — ZERO missing shoulder/arm triangles!
-    # Split ONLY `p1_tris` (`Y < 0.085m`) into `M_Ai_Skin_Toes_3D` so bare feet work AND closed boots never poke toes!
-    p1_vmax_y = sculpted_pos_all[p1_tris][:, :, 1].max(axis=1)
-    toes_mask = p1_vmax_y < 0.082
-    p1_ankles_tris = p1_tris[~toes_mask].astype(np.uint32)
-    p1_toes_tris = p1_tris[toes_mask].astype(np.uint32)
+    # Partition `p0_tris` + `p1_tris` into 100% lossless, shared-vertex (`p0_attrs`) anatomical occlusion zones!
+    # Every single original skin triangle belongs to EXACTLY ONE zone -> zero seam when bare, zero poke-through when clothed!
+    all_skin_tris = np.vstack([p0_tris, p1_tris]).astype(np.uint32)
+    tri_pts = sculpted_pos_all[all_skin_tris]
+    tri_cent = tri_pts.mean(axis=1)
+    tri_ymin = tri_pts[:, :, 1].min(axis=1)
+    tri_ymax = tri_pts[:, :, 1].max(axis=1)
+    tc_ax = np.abs(tri_cent[:, 0])
+    tc_y = tri_cent[:, 1]
+
+    z_toes = tri_ymax < 0.082
+    z_shins = (~z_toes) & (tri_ymax < 0.236)
+    z_legs = (~z_toes) & (~z_shins) & (tri_ymax < 0.640)
+    z_forearms = (~z_toes) & (~z_shins) & (~z_legs) & (tc_y > 1.08) & (tc_ax >= 0.235) & (tc_ax < 0.478)
+    z_shoulders = (
+        (~z_toes)
+        & (~z_shins)
+        & (~z_legs)
+        & (~z_forearms)
+        & (
+            ((tc_y >= 1.14) & (tc_y <= 1.345) & (tc_ax >= 0.068) & (tc_ax < 0.235))
+            | ((tc_y >= 1.224) & (tc_y <= 1.335) & (tc_ax < 0.068))
+        )
+    )
+    z_bust_torso = (
+        (~z_toes)
+        & (~z_shins)
+        & (~z_legs)
+        & (~z_forearms)
+        & (~z_shoulders)
+        & (tri_ymin >= 1.104)
+        & (tri_ymax <= 1.224)
+        & (tc_ax < 0.165)
+    )
+    z_midriff = (
+        (~z_toes)
+        & (~z_shins)
+        & (~z_legs)
+        & (~z_forearms)
+        & (~z_shoulders)
+        & (~z_bust_torso)
+        & (tc_y >= 0.855)
+        & (tc_y < 1.140)
+        & (tc_ax < 0.185)
+    )
+    z_core = ~(z_toes | z_shins | z_legs | z_forearms | z_shoulders | z_bust_torso | z_midriff)
+
+    core_skin_tris = all_skin_tris[z_core]
+    shins_skin_tris = all_skin_tris[z_shins]
+    extra_skin_zones = [
+        ("M_Ai_Skin_Shoulders_3D", all_skin_tris[z_shoulders]),
+        ("M_Ai_Skin_Forearms_3D", all_skin_tris[z_forearms]),
+        ("M_Ai_Skin_BustTorso_3D", all_skin_tris[z_bust_torso]),
+        ("M_Ai_Skin_Midriff_3D", all_skin_tris[z_midriff]),
+        ("M_Ai_Skin_Legs_3D", all_skin_tris[z_legs]),
+        ("M_Ai_Skin_Toes_3D", all_skin_tris[z_toes]),
+    ]
+    assert len(core_skin_tris) + len(shins_skin_tris) + sum(len(t) for _, t in extra_skin_zones) == len(all_skin_tris)
+
+    p0_idx_acc = body_mesh["primitives"][0]["indices"]
+    gltf["accessors"][p0_idx_acc]["count"] = int(core_skin_tris.size)
+    p0_idx_bv = gltf["accessors"][p0_idx_acc]["bufferView"]
 
     p1_idx_acc = body_mesh["primitives"][1]["indices"]
-    gltf["accessors"][p1_idx_acc]["count"] = int(p1_ankles_tris.size)
+    gltf["accessors"][p1_idx_acc]["count"] = int(shins_skin_tris.size)
     p1_idx_bv = gltf["accessors"][p1_idx_acc]["bufferView"]
 
     bv_overrides = {gltf["images"][img_i]["bufferView"]: data for img_i, data in replacements.items()}
@@ -905,7 +993,8 @@ def main() -> None:
     bv_overrides[pos_bv_idx] = sculpted_pos_all.astype(np.float32).tobytes()
     bv_overrides[nrm_bv_idx] = sculpted_nrm_all.astype(np.float32).tobytes()
     bv_overrides[ibm_bv_idx] = full_ibms.astype(np.float32).tobytes()
-    bv_overrides[p1_idx_bv] = p1_ankles_tris.reshape(-1).tobytes()
+    bv_overrides[p0_idx_bv] = core_skin_tris.reshape(-1).tobytes()
+    bv_overrides[p1_idx_bv] = shins_skin_tris.reshape(-1).tobytes()
 
     new_bin = bytearray()
     for bv_idx, bv in enumerate(gltf["bufferViews"]):
@@ -1026,27 +1115,35 @@ def main() -> None:
             "mode": 4,
         })
 
-    # Append seamless `M_Ai_Skin_Toes_3D` (`Y < 0.082m`) so bare feet have zero seam & closed boots never poke toes!
+    # Assign `M_Ai_Skin_Shins_3D` to `prim 1` and append the remaining seamless shared-vertex skin occlusion zones!
     skin_mat_idx = body_mesh["primitives"][0]["material"]
-    sm = copy.deepcopy(gltf["materials"][skin_mat_idx])
-    sm["name"] = "M_Ai_Skin_Toes_3D"
-    smp = copy.deepcopy(gltf["extensions"]["VRM"]["materialProperties"][skin_mat_idx])
-    smp["name"] = "M_Ai_Skin_Toes_3D"
-    gltf["materials"].append(sm)
-    gltf["extensions"]["VRM"]["materialProperties"].append(smp)
-    s_mat_i = len(gltf["materials"]) - 1
-    s_idx_acc = append_acc(p1_toes_tris.reshape(-1).astype(np.uint32), 5125, "SCALAR", 34963)
-    body_mesh["primitives"].append({
-        "attributes": copy.deepcopy(p0_attrs),
-        "indices": s_idx_acc,
-        "material": s_mat_i,
-        "mode": 4,
-    })
+
+    def clone_skin_material(zone_mat_name: str) -> int:
+        sm = copy.deepcopy(gltf["materials"][skin_mat_idx])
+        sm["name"] = zone_mat_name
+        smp = copy.deepcopy(gltf["extensions"]["VRM"]["materialProperties"][skin_mat_idx])
+        smp["name"] = zone_mat_name
+        gltf["materials"].append(sm)
+        gltf["extensions"]["VRM"]["materialProperties"].append(smp)
+        return len(gltf["materials"]) - 1
+
+    body_mesh["primitives"][1]["material"] = clone_skin_material("M_Ai_Skin_Shins_3D")
+    for zone_name, zone_tris in extra_skin_zones:
+        if len(zone_tris) == 0:
+            continue
+        z_mat_i = clone_skin_material(zone_name)
+        z_idx_acc = append_acc(zone_tris.reshape(-1).astype(np.uint32), 5125, "SCALAR", 34963)
+        body_mesh["primitives"].append({
+            "attributes": copy.deepcopy(p0_attrs),
+            "indices": z_idx_acc,
+            "material": z_mat_i,
+            "mode": 4,
+        })
 
     configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v12.0"
+    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v12.3"
     vrm_meta["author"] = "PolyOne Female Base Mesh + Human Skeleton + VRoid CC0 + Ai 3D Studio Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
@@ -1064,10 +1161,13 @@ def main() -> None:
     out_vrm = VRM_DIR / "Ai_Canonical_3D.vrm"
     out_bytes = pack_glb(gltf, bytes(new_bin))
     out_vrm.write_bytes(out_bytes)
-    print(f"4. Wrote {out_vrm.name} v12.0 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
+    print(f"4. Wrote {out_vrm.name} v12.3 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
 
+    skin_v_used = np.unique(all_skin_tris)
     dress_vrm_path = GARMENT_DIR / "Ai_Gothic_Dress_3D.vrm"
-    dress_bytes = build_stripped_dress_module(darkness_raw)
+    dress_bytes = build_stripped_dress_module(
+        darkness_raw, sculpted_pos_all[skin_v_used], sculpted_nrm_all[skin_v_used]
+    )
     dress_vrm_path.write_bytes(dress_bytes)
     print(f"5. Wrote companion 3D garment module {dress_vrm_path.name} ({len(dress_bytes) / 1e6:.2f} MB)")
 

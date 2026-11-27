@@ -355,13 +355,54 @@ def slice_and_snap_isosurface(
     return c_pos, c_nrm, c_uv, c_j0, c_w0, c_tris
 
 
-def solidify_3d_shell(pos, nrm, uv, j0, w0, tris, d_inner, d_outer, rim_uv=(0.12, 0.10)):
+def enforce_positive_skin_clearance(
+    pts: np.ndarray,
+    skin_pos: np.ndarray,
+    skin_nrm: np.ndarray,
+    min_clearance: float,
+    max_search_dist: float = 0.055,
+) -> np.ndarray:
+    """Ensure every garment vertex stays at least `min_clearance` meters outside the nearest skin surface."""
+    tree = cKDTree(skin_pos)
+    dists, idx = tree.query(pts)
+    near_sp = skin_pos[idx]
+    near_sn = skin_nrm[idx]
+    signed = np.sum((pts - near_sp) * near_sn, axis=1)
+    need_push = (dists < max_search_dist) & (signed < min_clearance)
+    if not np.any(need_push):
+        return pts
+    out = pts.copy()
+    delta = (min_clearance - signed[need_push])[:, None]
+    out[need_push] = out[need_push] + near_sn[need_push] * delta
+    return out
+
+
+def solidify_3d_shell(
+    pos,
+    nrm,
+    uv,
+    j0,
+    w0,
+    tris,
+    d_inner,
+    d_outer,
+    rim_uv=(0.12, 0.10),
+    skin_guard: tuple[np.ndarray, np.ndarray, float] | None = None,
+):
     n = len(pos)
     d_in_arr = np.full((n, 1), d_inner, dtype=np.float32) if np.ndim(d_inner) == 0 else np.asarray(d_inner, dtype=np.float32).reshape(n, 1)
     d_out_arr = np.full((n, 1), d_outer, dtype=np.float32) if np.ndim(d_outer) == 0 else np.asarray(d_outer, dtype=np.float32).reshape(n, 1)
 
-    p_out = pos + nrm * d_out_arr
+    # Never allow negative inner shell penetration into underlying body/garment layers!
+    d_in_arr = np.maximum(d_in_arr, 0.0012)
+    d_out_arr = np.maximum(d_out_arr, d_in_arr + 0.0012)
+
     p_in = pos + nrm * d_in_arr
+    p_out = pos + nrm * d_out_arr
+    if skin_guard is not None:
+        sg_pos, sg_nrm, sg_min = skin_guard
+        p_in = enforce_positive_skin_clearance(p_in, sg_pos, sg_nrm, sg_min)
+        p_out = enforce_positive_skin_clearance(p_out, sg_pos, sg_nrm, sg_min + 0.0014)
     n_out = merge_topological_seams_and_normals(p_out, tris)
     tris_in = tris[:, [0, 2, 1]].copy() + n
     n_in = -n_out
@@ -668,9 +709,21 @@ def build_3d_crop_top(
     is_hem = (cy > 1.220) | (cy < 1.106)
     new_uv[is_hem, 1] = 0.08
 
-    # Clears `M_Ai_Bra_3D` (`d_outer = 0.0017`) cleanly (`d_inner = 0.0022`, `d_outer = 0.0046`)!
-    d_out = np.where(is_hem, 0.0052, 0.0045).astype(np.float32)
-    return solidify_3d_shell(cp, cn, new_uv, cj, cw, ct, d_inner=0.0022, d_outer=d_out, rim_uv=(0.12, 0.08))
+    # Clears `M_Ai_Bra_3D` (`d_outer = 0.0026`) cleanly (`d_inner = 0.0034`, `d_outer = 0.0056`)!
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    d_out = np.where(is_hem, 0.0060, 0.0054).astype(np.float32)
+    return solidify_3d_shell(
+        cp,
+        cn,
+        new_uv,
+        cj,
+        cw,
+        ct,
+        d_inner=0.0034,
+        d_outer=d_out,
+        rim_uv=(0.12, 0.08),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0032),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -761,7 +814,19 @@ def build_3d_open_biker_jacket(
     new_uv[is_zip_edge, 0] = 0.90
     new_uv[is_zip_edge, 1] = 0.90
 
-    shell = solidify_3d_shell(jp_lofted, jn_lofted, new_uv, jj, jw, jt, d_inner=-0.0018, d_outer=0.0022, rim_uv=(0.25, 0.35))
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    shell = solidify_3d_shell(
+        jp_lofted,
+        jn_lofted,
+        new_uv,
+        jj,
+        jw,
+        jt,
+        d_inner=0.0018,
+        d_outer=0.0042,
+        rim_uv=(0.25, 0.35),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0062),
+    )
 
     # Add 3D silver lapel studs & cuff zipper pulls weighted to nearest skin!
     chest_idx = joint_names.index("J_Bip_C_UpperChest")
@@ -914,7 +979,19 @@ def build_3d_o_ring_choker(
         p, n, u, j, w, t, choker_field, skin_ref=skin_ref, fair_passes=5
     )
     new_uv = np.full((len(cp), 2), 0.45, dtype=np.float32)
-    band = solidify_3d_shell(cp, cn, new_uv, cj, cw, ct, d_inner=0.0005, d_outer=0.0024, rim_uv=(0.35, 0.45))
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    band = solidify_3d_shell(
+        cp,
+        cn,
+        new_uv,
+        cj,
+        cw,
+        ct,
+        d_inner=0.0014,
+        d_outer=0.0032,
+        rim_uv=(0.35, 0.45),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0014),
+    )
 
     neck_idx = joint_names.index("J_Bip_C_Neck")
     f_pts = cp[(np.abs(cp[:, 0]) < 0.012) & (cp[:, 2] < -0.02)]
@@ -994,10 +1071,22 @@ def build_3d_bra(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
     new_uv[is_back_clasp, 0] = 0.90
     new_uv[is_back_clasp, 1] = 0.90
 
-    d_out = np.full(len(bp), 0.0014, dtype=np.float32)
-    d_out[satin_mask] = 0.0019
-    d_out[is_back_clasp] = 0.0025
-    shell = solidify_3d_shell(bp, bn, new_uv, bj, bw, bt, d_inner=0.00025, d_outer=d_out, rim_uv=(0.12, 0.10))
+    d_out = np.full(len(bp), 0.0024, dtype=np.float32)
+    d_out[satin_mask] = 0.0028
+    d_out[is_back_clasp] = 0.0034
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    shell = solidify_3d_shell(
+        bp,
+        bn,
+        new_uv,
+        bj,
+        bw,
+        bt,
+        d_inner=0.0013,
+        d_outer=d_out,
+        rim_uv=(0.12, 0.10),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0013),
+    )
 
     chest_idx = joint_names.index("J_Bip_C_UpperChest")
     gore_pts = bp[(np.abs(bx) < 0.012) & (bz < -0.04) & (by > 1.160) & (by < 1.177)]
@@ -1073,8 +1162,20 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
 
     trim_mask = (py > (y_top_v - 0.008)) | (py < (y_bot_v + 0.0055))
     new_uv[trim_mask, 1] = 0.10
-    d_out = np.where(trim_mask, 0.0019, 0.0014).astype(np.float32)
-    shell = solidify_3d_shell(pp, pn, new_uv, pj, pw, pt, d_inner=0.00025, d_outer=d_out, rim_uv=(0.12, 0.10))
+    d_out = np.where(trim_mask, 0.0028, 0.0024).astype(np.float32)
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    shell = solidify_3d_shell(
+        pp,
+        pn,
+        new_uv,
+        pj,
+        pw,
+        pt,
+        d_inner=0.0013,
+        d_outer=d_out,
+        rim_uv=(0.12, 0.10),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0013),
+    )
 
     hips_idx = joint_names.index("J_Bip_C_Hips")
     front_pts = pp[(np.abs(px) < 0.014) & (pz < -0.04) & (py > 0.885)]
@@ -1102,13 +1203,12 @@ def build_3d_stockings(pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_
 
     p, n, u, j, w, t = weld_coincident_vertices(p, np.zeros_like(p), u, j, w, t)
     tc = p[t].mean(axis=1)
-    hi_mask = tc[:, 1] > 0.54
+    # Keep 100% exact `Body.baked` triangulation & bone weights across knees, shins, ankles & feet (`Y <= 0.615m`)!
+    hi_mask = tc[:, 1] > 0.615
     p_lo, n_lo, u_lo, j_lo, w_lo, t_lo = compact_submesh(p, n, u, j, w, t[~hi_mask])
     p_hi, n_hi, u_hi, j_hi, w_hi, t_hi = compact_submesh(p, n, u, j, w, t[hi_mask])
-    p_hi, n_hi, u_hi, j_hi, w_hi, t_hi = subdivide_skinned_once(p_hi, n_hi, u_hi, j_hi, w_hi, t_hi)
-
     p_hi, n_hi, u_hi, j_hi, w_hi, t_hi = slice_and_snap_isosurface(
-        p_hi, n_hi, u_hi, j_hi, w_hi, t_hi, lambda pts: 0.660 - pts[:, 1], skin_ref=skin_ref, fair_passes=5
+        p_hi, n_hi, u_hi, j_hi, w_hi, t_hi, lambda pts: 0.660 - pts[:, 1], skin_ref=skin_ref, fair_passes=3
     )
 
     sp, sn, su, sj, sw, st = concat_skinned_parts([
@@ -1118,8 +1218,7 @@ def build_3d_stockings(pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_
     sp, sn, su, sj, sw, st = weld_coincident_vertices(sp, sn, su, sj, sw, st)
 
     sy = sp[:, 1]
-    # Local leg X relative to leg centerline (`+-0.082m`) so `front_ness = |n_z|` creates realistic sheer nylon Fresnel!
-    front_ness = np.abs(sn[:, 2])  # 1.0 on front/back shin highlight, 0.0 on silhouette edges!
+    front_ness = np.abs(sn[:, 2])
     new_uv = np.zeros((len(sp), 2), dtype=np.float32)
     new_uv[:, 0] = np.clip(0.50 - 0.38 * (1.0 - front_ness), 0.08, 0.50)
     is_welt = sy >= 0.632
@@ -1127,8 +1226,20 @@ def build_3d_stockings(pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_
     new_uv[is_welt, 1] = 0.86  # Solid opaque black top band!
 
     knee_zone = (sy >= 0.40) & (sy <= 0.55)
-    d_out = np.where(is_welt, 0.0034, np.where(knee_zone, 0.0038, 0.0025)).astype(np.float32)
-    return solidify_3d_shell(sp, sn, new_uv, sj, sw, st, d_inner=0.0006, d_outer=d_out, rim_uv=(0.12, 0.86))
+    d_out = np.where(is_welt, 0.0038, np.where(knee_zone, 0.0040, 0.0030)).astype(np.float32)
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    return solidify_3d_shell(
+        sp,
+        sn,
+        new_uv,
+        sj,
+        sw,
+        st,
+        d_inner=0.0016,
+        d_outer=d_out,
+        rim_uv=(0.12, 0.86),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0016),
+    )
 
 
 def build_3d_garters(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
@@ -1159,7 +1270,19 @@ def build_3d_garters(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         p, n, u, j, w, t, garter_field, skin_ref=skin_ref, fair_passes=5
     )
     new_uv = np.full((len(gp), 2), 0.45, dtype=np.float32)  # Glossy black leather band!
-    shell = solidify_3d_shell(gp, gn, new_uv, gj, gw, gt, d_inner=0.0014, d_outer=0.0038, rim_uv=(0.30, 0.45))
+    skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
+    shell = solidify_3d_shell(
+        gp,
+        gn,
+        new_uv,
+        gj,
+        gw,
+        gt,
+        d_inner=0.0040,
+        d_outer=0.0062,
+        rim_uv=(0.30, 0.45),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0040),
+    )
 
     r_leg_idx = joint_names.index("J_Bip_R_UpperLeg")
     buckles = []
@@ -1189,6 +1312,7 @@ def build_3d_combat_boots_and_sleeves(
     j0_all: np.ndarray,
     w0_all: np.ndarray,
     p0_tris: np.ndarray,
+    p1_tris: np.ndarray,
     canon_skin_joints: list[str],
 ) -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
     """Build:
@@ -1230,13 +1354,21 @@ def build_3d_combat_boots_and_sleeves(
             cj5[i, k] = ji
             cw5[i, k] = wt / s
 
-    # Inflate closed-toe boot vamp & thicken chunky platform sole (`Y = 0.00..0.145m`)!
+    # Inflate closed-toe boot vamp & thicken chunky platform sole (`Y = 0.00..0.145m`) cleanly outside stockings & feet!
+    lower_leg_tris = np.vstack([
+        p0_tris[pos_all[p0_tris].mean(axis=1)[:, 1] <= 0.285],
+        p1_tris,
+    ])
+    ll_p, _, _, _, _, ll_t = compact_submesh(pos_all, np.zeros_like(pos_all), uv_all, j0_all, w0_all, lower_leg_tris)
+    ll_n = merge_topological_seams_and_normals(ll_p, ll_t)
+
     bn_s = merge_topological_seams_and_normals(bp, bt5)
     sole_w = np.clip((0.038 - bp[:, 1]) / 0.038, 0.0, 1.0)
     bp_chunky = bp.copy()
-    bp_chunky[:, 0] += bn_s[:, 0] * (0.0045 + 0.0040 * sole_w)
-    bp_chunky[:, 2] += bn_s[:, 2] * (0.0045 + 0.0045 * sole_w)
-    bp_chunky[:, 1] = np.where(bp[:, 1] < 0.012, 0.0, bp[:, 1] + 0.003)
+    bp_chunky[:, 0] += bn_s[:, 0] * (0.0062 + 0.0045 * sole_w)
+    bp_chunky[:, 2] += bn_s[:, 2] * (0.0062 + 0.0050 * sole_w)
+    bp_chunky[:, 1] = np.where(bp[:, 1] < 0.012, 0.0, bp[:, 1] + 0.0035)
+    bp_chunky = enforce_positive_skin_clearance(bp_chunky, ll_p, ll_n, 0.0052)
     bn_chunky = merge_topological_seams_and_normals(bp_chunky, bt5)
     bu_vamp = np.full((len(bp_chunky), 2), 0.45, dtype=np.float32)
     bu_vamp[bp_chunky[:, 1] < 0.026, 1] = 0.12  # Chunky platform sole dark crimson-piped welt!
@@ -1258,7 +1390,19 @@ def build_3d_combat_boots_and_sleeves(
     is_lace_front = (np.abs(sp[:, 0] - leg_cx) < 0.013) & (sp[:, 2] < -0.015)
     shaft_uv[is_lace_front, 0] = 0.90
     shaft_uv[is_lace_front, 1] = 0.90
-    shaft_shell = solidify_3d_shell(sp, sn, shaft_uv, sj, sw, st, d_inner=0.0022, d_outer=0.0068, rim_uv=(0.30, 0.45))
+    shin_n_ref = merge_topological_seams_and_normals(shin_ref[0], shin_ref[3])
+    shaft_shell = solidify_3d_shell(
+        sp,
+        sn,
+        shaft_uv,
+        sj,
+        sw,
+        st,
+        d_inner=0.0052,
+        d_outer=0.0085,
+        rim_uv=(0.30, 0.45),
+        skin_guard=(shin_ref[0], shin_n_ref, 0.0052),
+    )
 
     # Add 3 horizontal buckle straps + 6 metallic silver buckles on outer sides (`ai_fullbody_concept.png`!)
     boot_buckles = []
@@ -1296,7 +1440,19 @@ def build_3d_combat_boots_and_sleeves(
     au_f = np.zeros((len(ap_f), 2), dtype=np.float32)
     au_f[:, 0] = 0.45
     au_f[:, 1] = np.where((a_t < 0.08) | (a_t > 0.88), 0.10, 0.45)
-    sleeves_full = solidify_3d_shell(ap_f, an_f, au_f, aj, aw, at, d_inner=-0.0010, d_outer=0.0018, rim_uv=(0.12, 0.10))
+    arm_n_ref = merge_topological_seams_and_normals(arm_ref[0], arm_ref[3])
+    sleeves_full = solidify_3d_shell(
+        ap_f,
+        an_f,
+        au_f,
+        aj,
+        aw,
+        at,
+        d_inner=0.0022,
+        d_outer=0.0046,
+        rim_uv=(0.12, 0.10),
+        skin_guard=(arm_ref[0], arm_n_ref, 0.0036),
+    )
 
     return {"boots": boots_full, "sleeves": sleeves_full}
 

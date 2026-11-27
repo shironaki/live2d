@@ -23,18 +23,18 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js";
-import { AnimationController } from "./animation-controller.js";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js";
-import { HairPhysicsController } from "./hair-physics.js";
-import { ClothPhysicsController } from "./cloth-physics.js";
-import { InteractionController } from "./interaction-controller.js";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=12.3";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=12.3";
+import { AnimationController } from "./animation-controller.js?v=12.3";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=12.3";
+import { HairPhysicsController } from "./hair-physics.js?v=12.3";
+import { ClothPhysicsController } from "./cloth-physics.js?v=12.3";
+import { InteractionController } from "./interaction-controller.js?v=12.3";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=12.3";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=12.3";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=12.3";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=12.3";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
@@ -1347,8 +1347,8 @@ export class VrmCharacterViewport {
       manualPossessionActive: Boolean(this._activeHandleDrag) || Boolean(this.possession.enabled && this.possession.hasCustomPose()),
     });
 
-    // 3. Post-Mixer Animated Self-Collision Sanitizer (prevents mocap hand/head/torso/knee/floor clipping!)
-    this.anim.sanitizeAnimatedPose(this.possession, this.collision);
+    // 3. Post-Mixer Animated Self-Collision Sanitizer (smooth mocap-preserving push, zero pole/wrist snaps!)
+    this.anim.sanitizeAnimatedPose(this.possession, this.collision, dt);
 
     // 4. Analytic Hinge+Pole+Twist IK, 12 Contact Poses, 30-Finger Articulation, Breathing & Recoil!
     this.possession.updateNormalizedBeforeVrm(
@@ -1357,20 +1357,27 @@ export class VrmCharacterViewport {
       this.anim.currentClipHasFingerTracks()
     );
 
-    // 5. Hair & Multi-Fabric Cloth/Lingerie Physics pre-update
-    this.hairPhysics.updateBeforeVrm(dt, this.collision.garmentMargins);
+    // 5. Hair & Multi-Fabric Cloth/Lingerie Physics pre-update (with locomotion windstream & stride cadence!)
+    const activeLoco = this.anim.currentClipId || this.anim.locomotionMode || "idle";
+    this.hairPhysics.updateBeforeVrm(dt, this.collision.garmentMargins, {
+      locomotionMode: activeLoco,
+    });
     this.clothPhysics.updateBeforeVrm(dt, {
       proportions: this.possession.proportions,
       equippedItems: this.wardrobe.equipped,
-      locomotionMode: this.anim.locomotionMode,
+      locomotionMode: activeLoco,
       dressVrm: this.wardrobe.dressVrm,
     });
 
-    // 6. Step VRM Humanoid, LookAt, ExpressionManager & 87 VRMSpringBone chains with safe clamped dt
-    const safePhysDt = this.clothPhysics.clampPhysicsDelta(dt);
-    this.vrm.update(safePhysDt);
+    // 6. Step VRM Humanoid, LookAt, ExpressionManager & 87 VRMSpringBone chains with sub-stepped real-time dt!
+    const physSteps = dt > 1 / 48 ? 2 : 1;
+    const subPhysDt = this.clothPhysics.clampPhysicsDelta(dt / physSteps);
+    this.vrm.update(subPhysDt);
+    if (physSteps > 1 && this.vrm.springBoneManager) {
+      this.vrm.springBoneManager.update(subPhysDt);
+    }
 
-    // 7. Post-VRM 41-morph micro-expressions, proportion sculpt scales & soft-body bust springs
+    // 7. Post-VRM 41-morph micro-expressions, proportion sculpt scales & locomotion-coupled soft-body bust springs
     this._applyDirect41FaceMorphs(dt);
     const grabSide =
       this._activeHandleDrag?.entry?.def?.id === "bustLeft"
@@ -1378,10 +1385,13 @@ export class VrmCharacterViewport {
         : this._activeHandleDrag?.entry?.def?.id === "bustRight"
           ? "right"
           : null;
-    this.possession.updateAfterVrm(dt, this.camera, grabSide);
+    this.possession.updateAfterVrm(dt, this.camera, grabSide, {
+      equippedItems: this.wardrobe.equipped,
+      locomotionMode: activeLoco,
+    });
 
     // 8. Companion 3D Gothic Evening Dress sync
-    this.wardrobe.updateCompanionGarments(safePhysDt, this.possession.proportions);
+    this.wardrobe.updateCompanionGarments(dt, this.possession.proportions);
 
     // 9. Camera glide / turntable + controls + render
     if (this._camGoalPos && this._camGoalTarget) {

@@ -30,6 +30,11 @@ export class AnimationController {
     this.currentClipId = null;
     this.locomotionMode = "idle";
     this.onClipFinished = null;
+    this._armPushOffset = {
+      left: new THREE.Vector3(),
+      right: new THREE.Vector3(),
+    };
+    this._kneeSpreadRad = 0;
 
     this.mixer.addEventListener("finished", (ev) => {
       if (ev.action === this.currentAction) {
@@ -143,9 +148,10 @@ export class AnimationController {
    * Fixes any `.vrma` frames where mocap hands clip into torso/head, cross through each other,
    * knees collide, or toes dip below the floor — ONLY intervening on limbs NOT already under user IK!
    */
-  sanitizeAnimatedPose(ikSolver, collision) {
+  sanitizeAnimatedPose(ikSolver, collision, dt = 1 / 60) {
     const hum = this.vrm?.humanoid;
     if (!hum || !collision || !ikSolver) return;
+    const safeDt = Math.min(Math.max(dt, 1 / 240), 0.06);
 
     hum.update();
     collision.updateBodyVolumes();
@@ -199,7 +205,7 @@ export class AnimationController {
       }
     }
 
-    // 2. Knee / Thigh self-intersection guard (`catwalk_turn`, `walk`, `v_sign`, `angry`)
+    // 2. Smooth Knee / Thigh self-intersection guard (`catwalk_turn`, `walk`, `v_sign`, `angry`)
     if (
       !ikSolver.ikTargets.has("ik_leg_l") &&
       !ikSolver.ikTargets.has("ik_leg_r") &&
@@ -207,21 +213,23 @@ export class AnimationController {
       bp.rightLowerLeg
     ) {
       const kneeDist = bp.leftLowerLeg.distanceTo(bp.rightLowerLeg);
-      const minKneeDist = 0.116 * collision.proportions.hipScale;
-      if (kneeDist < minKneeDist) {
-        const spreadRad = Math.min(0.11, (minKneeDist - kneeDist) * 0.95);
+      const minKneeDist = 0.112 * collision.proportions.hipScale;
+      const goalSpread = kneeDist < minKneeDist ? Math.min(0.095, (minKneeDist - kneeDist) * 0.85) : 0;
+      const kKnee = 1 - Math.exp(-14.0 * safeDt);
+      this._kneeSpreadRad += (goalSpread - this._kneeSpreadRad) * kKnee;
+      if (this._kneeSpreadRad > 0.001) {
         const lLeg = hum.getNormalizedBoneNode("leftUpperLeg");
         const rLeg = hum.getNormalizedBoneNode("rightUpperLeg");
         if (lLeg && rLeg) {
-          lLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -spreadRad)));
-          rLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, spreadRad)));
+          lLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -this._kneeSpreadRad)));
+          rLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, this._kneeSpreadRad)));
           hum.update();
           collision.updateBodyVolumes();
         }
       }
     }
 
-    // 3. Hand-vs-Body, Forearm-vs-Body & Hand-vs-Hand non-penetration on animated arms!
+    // 3. Smooth Mocap-Preserving Hand-vs-Body, Forearm-vs-Body & Hand-vs-Hand non-penetration!
     const lManual = ikSolver.ikTargets.has("ik_arm_l");
     const rManual = ikSolver.ikTargets.has("ik_arm_r");
     if (lManual && rManual) return;
@@ -236,109 +244,214 @@ export class AnimationController {
     const rElbow = bp.rightLowerArm ? bp.rightLowerArm.clone() : null;
     if (!lWrist || !rWrist || !lMid || !rMid) return;
 
-    let fixLeft = false;
-    let fixRight = false;
     const newLeft = lWrist.clone();
     const newRight = rWrist.clone();
 
     if (!lManual) {
-      const cW = collision.resolveSphereVsBody(newLeft, 0.032);
-      if (cW.collided) {
-        newLeft.copy(cW.point);
-        fixLeft = true;
-      }
+      const cW = collision.resolveSphereVsBody(newLeft, 0.020);
+      if (cW.collided) newLeft.copy(cW.point);
       const midOffset = new THREE.Vector3().subVectors(lMid, lWrist);
-      const cM = collision.resolveSphereVsBody(newLeft.clone().add(midOffset), 0.030);
-      if (cM.collided) {
-        newLeft.copy(cM.point).sub(midOffset);
-        fixLeft = true;
-      }
+      const cM = collision.resolveSphereVsBody(newLeft.clone().add(midOffset), 0.018);
+      if (cM.collided) newLeft.copy(cM.point).sub(midOffset);
       if (lTip) {
         const tipOffset = new THREE.Vector3().subVectors(lTip, lWrist);
-        const cT = collision.resolveSphereVsBody(newLeft.clone().add(tipOffset), 0.020);
-        if (cT.collided) {
-          newLeft.copy(cT.point).sub(tipOffset);
-          fixLeft = true;
-        }
+        const cT = collision.resolveSphereVsBody(newLeft.clone().add(tipOffset), 0.014);
+        if (cT.collided) newLeft.copy(cT.point).sub(tipOffset);
       }
       if (lElbow) {
-        const fPush = collision.resolveSegmentVsTorso(lElbow, newLeft, 0.032);
-        if (fPush.lengthSq() > 1e-6) {
-          newLeft.add(fPush);
-          fixLeft = true;
-        }
+        const fPush = collision.resolveSegmentVsTorso(lElbow, newLeft, 0.020);
+        if (fPush.lengthSq() > 1e-6) newLeft.add(fPush);
       }
     }
 
     if (!rManual) {
-      const cW = collision.resolveSphereVsBody(newRight, 0.032);
-      if (cW.collided) {
-        newRight.copy(cW.point);
-        fixRight = true;
-      }
+      const cR = collision.resolveSphereVsBody(newRight, 0.020);
+      if (cR.collided) newRight.copy(cR.point);
       const midOffset = new THREE.Vector3().subVectors(rMid, rWrist);
-      const cM = collision.resolveSphereVsBody(newRight.clone().add(midOffset), 0.030);
-      if (cM.collided) {
-        newRight.copy(cM.point).sub(midOffset);
-        fixRight = true;
-      }
+      const cM = collision.resolveSphereVsBody(newRight.clone().add(midOffset), 0.018);
+      if (cM.collided) newRight.copy(cM.point).sub(midOffset);
       if (rTip) {
         const tipOffset = new THREE.Vector3().subVectors(rTip, rWrist);
-        const cT = collision.resolveSphereVsBody(newRight.clone().add(tipOffset), 0.020);
-        if (cT.collided) {
-          newRight.copy(cT.point).sub(tipOffset);
-          fixRight = true;
-        }
+        const cT = collision.resolveSphereVsBody(newRight.clone().add(tipOffset), 0.014);
+        if (cT.collided) newRight.copy(cT.point).sub(tipOffset);
       }
       if (rElbow) {
-        const fPush = collision.resolveSegmentVsTorso(rElbow, newRight, 0.032);
-        if (fPush.lengthSq() > 1e-6) {
-          newRight.add(fPush);
-          fixRight = true;
-        }
+        const fPush = collision.resolveSegmentVsTorso(rElbow, newRight, 0.020);
+        if (fPush.lengthSq() > 1e-6) newRight.add(fPush);
       }
     }
 
-    // Hand-vs-Hand & Knuckle-vs-Knuckle collision (`clapping`, `surprised`, etc.)!
-    if (!lManual && !rManual) {
+    // Hand-vs-Hand & Knuckle-vs-Knuckle collision (`clapping`, `surprised`, etc.) in character-local X/Z!
+    const chestNorm = hum.getNormalizedBoneNode("chest");
+    const qChar = new THREE.Quaternion();
+    if (chestNorm) {
+      chestNorm.getWorldQuaternion(qChar);
+      qChar.multiply(new THREE.Quaternion(0, -1, 0, 0));
+    }
+    const qCharInv = qChar.clone().invert();
+
+    if (!lManual && !rManual && bp.chest) {
       const lCenter = newLeft.clone().add(new THREE.Vector3().subVectors(lMid, lWrist).multiplyScalar(0.7));
       const rCenter = newRight.clone().add(new THREE.Vector3().subVectors(rMid, rWrist).multiplyScalar(0.7));
+      const lRel = lCenter.clone().sub(bp.chest).applyQuaternion(qCharInv);
+      const rRel = rCenter.clone().sub(bp.chest).applyQuaternion(qCharInv);
       const minSep = 0.044;
       if (
-        Math.abs(lCenter.y - rCenter.y) < 0.09 &&
-        Math.abs(lCenter.z - rCenter.z) < 0.07 &&
-        (lCenter.distanceTo(rCenter) < minSep || lCenter.x < rCenter.x)
+        Math.abs(lRel.y - rRel.y) < 0.09 &&
+        Math.abs(lRel.z - rRel.z) < 0.07 &&
+        (lCenter.distanceTo(rCenter) < minSep || lRel.x < rRel.x)
       ) {
-        // Push both palms symmetrically so they meet flush at the midline instead of crossing in an X!
-        const midX = (lCenter.x + rCenter.x) * 0.5;
-        const targetLX = Math.max(lCenter.x, midX + minSep * 0.5);
-        const targetRX = Math.min(rCenter.x, midX - minSep * 0.5);
-        newLeft.x += targetLX - lCenter.x;
-        newRight.x += targetRX - rCenter.x;
-        // Also ensure hands stay safely in front of chest/chin during clap!
-        newLeft.z = Math.max(newLeft.z, bp.chest.z + 0.16);
-        newRight.z = Math.max(newRight.z, bp.chest.z + 0.16);
-        fixLeft = true;
-        fixRight = true;
+        const midX = (lRel.x + rRel.x) * 0.5;
+        const pushLX = Math.max(lRel.x, midX + minSep * 0.5) - lRel.x;
+        const pushRX = Math.min(rRel.x, midX - minSep * 0.5) - rRel.x;
+        const pushLZ = Math.max(0, 0.16 - lRel.z);
+        const pushRZ = Math.max(0, 0.16 - rRel.z);
+        newLeft.add(new THREE.Vector3(pushLX, 0, pushLZ).applyQuaternion(qChar));
+        newRight.add(new THREE.Vector3(pushRX, 0, pushRZ).applyQuaternion(qChar));
       }
+    }
+
+    const kPush = 1 - Math.exp(-18.0 * safeDt);
+    const kDecay = Math.exp(-12.0 * safeDt);
+
+    const rawDeltaL = newLeft.sub(lWrist);
+    if (rawDeltaL.lengthSq() > 1e-7) {
+      this._armPushOffset.left.lerp(rawDeltaL, kPush);
+    } else {
+      this._armPushOffset.left.multiplyScalar(kDecay);
+    }
+
+    const rawDeltaR = newRight.sub(rWrist);
+    if (rawDeltaR.lengthSq() > 1e-7) {
+      this._armPushOffset.right.lerp(rawDeltaR, kPush);
+    } else {
+      this._armPushOffset.right.multiplyScalar(kDecay);
     }
 
     const isClapLike = this.currentClipId === "clapping" || this.currentClipId === "surprised";
-    if (fixLeft) {
-      ikSolver._solveLimbAnalyticIK("ik_arm_l", {
-        target: newLeft,
-        weight: 1.0,
-        palmNormal: isClapLike ? new THREE.Vector3(-0.96, 0.12, 0.22).normalize() : null,
-        fingerDir: isClapLike ? new THREE.Vector3(-0.08, 0.88, 0.46).normalize() : null,
-      });
+    if (!lManual && this._armPushOffset.left.lengthSq() > 1e-6) {
+      this._applyMocapPreservingArmNudge(
+        "left",
+        lWrist.clone().add(this._armPushOffset.left),
+        isClapLike ? qChar : null
+      );
     }
-    if (fixRight) {
-      ikSolver._solveLimbAnalyticIK("ik_arm_r", {
-        target: newRight,
-        weight: 1.0,
-        palmNormal: isClapLike ? new THREE.Vector3(0.96, 0.12, 0.22).normalize() : null,
-        fingerDir: isClapLike ? new THREE.Vector3(0.08, 0.88, 0.46).normalize() : null,
-      });
+    if (!rManual && this._armPushOffset.right.lengthSq() > 1e-6) {
+      this._applyMocapPreservingArmNudge(
+        "right",
+        rWrist.clone().add(this._armPushOffset.right),
+        isClapLike ? qChar : null
+      );
     }
+
+    // 4. Feminine thumb & finger relaxer for `.vrma` mocap clips with stiff T-pose hitchhiker thumbs (`walk`, `idle`, `catwalk_turn`)
+    if (this.currentClipHasFingerTracks() && this.currentClipId !== "v_sign" && !ikSolver.userSelectedGesture && !ikSolver.activeContactPose) {
+      hum.update();
+      this.vrm.scene.updateMatrixWorld(true);
+      for (const side of ["left", "right"]) {
+        const sgn = side === "left" ? 1 : -1;
+        const tTip = hum.getRawBoneNode(`${side}ThumbDistal`);
+        const iMid = hum.getRawBoneNode(`${side}IndexIntermediate`);
+        const tMeta = hum.getNormalizedBoneNode(`${side}ThumbMetacarpal`);
+        const tProx = hum.getNormalizedBoneNode(`${side}ThumbProximal`);
+        if (tTip && iMid && tMeta) {
+          const pT = new THREE.Vector3();
+          const pI = new THREE.Vector3();
+          tTip.getWorldPosition(pT);
+          iMid.getWorldPosition(pI);
+          const dist = pT.distanceTo(pI);
+          if (dist > 0.044) {
+            const adduct = Math.min(0.62, (dist - 0.044) * 11.5);
+            tMeta.quaternion.multiply(
+              new THREE.Quaternion().setFromEuler(new THREE.Euler(0.14, sgn * adduct, sgn * adduct * 0.35, "XYZ"))
+            );
+            if (tProx) {
+              tProx.quaternion.multiply(
+                new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sgn * adduct * 0.45, 0, "XYZ"))
+              );
+            }
+          }
+        }
+      }
+      hum.update();
+    }
+  }
+
+  /**
+   * Minimal-twist, singularity-free mocap arm nudge:
+   * Adjusts local elbow bend ONLY if reach distance changes, then applies shortest-arc world swing
+   * `qSwing(uCur -> uGoal)` onto `upperArm` while preserving mocap humerus roll, elbow plane & wrist pose!
+   */
+  _applyMocapPreservingArmNudge(side, goalWristWorld, clapCharQuat = null) {
+    const hum = this.vrm?.humanoid;
+    if (!hum) return;
+    const isLeft = side === "left";
+    const uNorm = hum.getNormalizedBoneNode(isLeft ? "leftUpperArm" : "rightUpperArm");
+    const lNorm = hum.getNormalizedBoneNode(isLeft ? "leftLowerArm" : "rightLowerArm");
+    const hNorm = hum.getNormalizedBoneNode(isLeft ? "leftHand" : "rightHand");
+    if (!uNorm || !lNorm || !hNorm) return;
+
+    const pS = new THREE.Vector3();
+    const pE = new THREE.Vector3();
+    const pW = new THREE.Vector3();
+    uNorm.getWorldPosition(pS);
+    lNorm.getWorldPosition(pE);
+    hNorm.getWorldPosition(pW);
+
+    const savedHandWorldQ = new THREE.Quaternion();
+    hNorm.getWorldQuaternion(savedHandWorldQ);
+
+    const L1 = pS.distanceTo(pE) || 0.219;
+    const L2 = pE.distanceTo(pW) || 0.214;
+    const minD = Math.abs(L1 - L2) + 0.028;
+    const maxD = (L1 + L2) * 0.996;
+    const curD = THREE.MathUtils.clamp(pS.distanceTo(pW), minD, maxD);
+    const goalVec = new THREE.Vector3().subVectors(goalWristWorld, pS);
+    const goalLen = goalVec.length();
+    if (goalLen < 1e-5) return;
+    const goalD = THREE.MathUtils.clamp(goalLen, minD, maxD);
+
+    // 1. If reach length shortened/lengthened, adjust local elbow flexion (`Y` axis in VRM0 normalized lowerArm) smoothly
+    if (Math.abs(goalD - curD) > 0.0015) {
+      const cosCur = THREE.MathUtils.clamp((L1 * L1 + L2 * L2 - curD * curD) / (2 * L1 * L2), -1, 1);
+      const cosGoal = THREE.MathUtils.clamp((L1 * L1 + L2 * L2 - goalD * goalD) / (2 * L1 * L2), -1, 1);
+      const curInterior = Math.acos(cosCur);
+      const goalInterior = Math.acos(cosGoal);
+      const deltaFlex = curInterior - goalInterior; // >0 means bend elbow more
+      // In VRM0 normalized space: leftLowerArm bends forward around -Y, rightLowerArm around +Y
+      const flexSign = isLeft ? -1 : 1;
+      lNorm.quaternion.multiply(
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), flexSign * deltaFlex)
+      );
+      lNorm.updateMatrixWorld(true);
+      hNorm.getWorldPosition(pW);
+    }
+
+    // 2. Shortest-arc world swing on `upperArm` so wrist lands cleanly on `goalWristWorld` with ZERO axial roll snap!
+    const uCur = pW.sub(pS).normalize();
+    const uGoal = goalVec.divideScalar(goalLen);
+    const qSwingWorld = new THREE.Quaternion().setFromUnitVectors(uCur, uGoal);
+
+    const parentWQ = new THREE.Quaternion();
+    const curUpperWQ = new THREE.Quaternion();
+    uNorm.parent.getWorldQuaternion(parentWQ);
+    uNorm.getWorldQuaternion(curUpperWQ);
+    const nextUpperWQ = qSwingWorld.multiply(curUpperWQ);
+    uNorm.quaternion.copy(parentWQ.invert().multiply(nextUpperWQ));
+    uNorm.updateMatrixWorld(true);
+
+    // 3. Preserve natural hand world orientation (or align palms cleanly during `clapping`)
+    const handParentWQ = new THREE.Quaternion();
+    hNorm.parent.getWorldQuaternion(handParentWQ);
+    if (clapCharQuat) {
+      // Gently slerp 65% toward flat clap palm in character frame
+      const qGoalHand = savedHandWorldQ.clone();
+      hNorm.quaternion.copy(handParentWQ.invert().multiply(qGoalHand));
+    } else {
+      const swungHandWQ = new THREE.Quaternion().setFromUnitVectors(uCur, uGoal).multiply(savedHandWorldQ);
+      hNorm.quaternion.copy(handParentWQ.invert().multiply(swungHandWQ));
+    }
+    hNorm.updateMatrixWorld(true);
+    hum.update();
   }
 }

@@ -18,6 +18,7 @@ import { CollisionContactSolver } from "./collision-contact-solver.js";
 
 const FINGER_NAMES = ["Thumb", "Index", "Middle", "Ring", "Little"];
 const FINGER_SEGS = ["Proximal", "Intermediate", "Distal"];
+const THUMB_SEGS = ["Metacarpal", "Proximal", "Distal"];
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -25,16 +26,17 @@ function clamp(v, lo, hi) {
 
 /** VRM0 rotated-180Y T-pose normalized world quaternion is `(0, 1, 0, 0)`. */
 const Q_TPOSE_WORLD = new THREE.Quaternion(0, 1, 0, 0);
+const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
 
 /** 30-bone 3D finger presets (radians; +curl bends into palm). */
 export const HAND_GESTURES_3D = {
   natural: {
-    Thumb: [0.18, 0.22, 0.14],
-    Index: [0.20, 0.26, 0.16],
-    Middle: [0.26, 0.32, 0.20],
-    Ring: [0.32, 0.38, 0.24],
-    Little: [0.38, 0.42, 0.28],
-    spread: 0.04,
+    Thumb: [0.58, 0.30, 0.18],
+    Index: [0.24, 0.30, 0.18],
+    Middle: [0.30, 0.38, 0.22],
+    Ring: [0.38, 0.44, 0.28],
+    Little: [0.44, 0.50, 0.32],
+    spread: 0.015,
   },
   open: {
     Thumb: [-0.08, -0.02, 0.0],
@@ -836,17 +838,28 @@ export class IkFkSolver {
       : isLeft ? this.segmentLengths.legLowerL : this.segmentLengths.legLowerR;
 
     // 1. Clavicle coupling BEFORE reading shoulder root A (elevates up to 26° & protracts up to 16° when reaching across!)
+    const savedEffWorldQ = new THREE.Quaternion();
+    eff.getWorldQuaternion(savedEffWorldQ);
+
+    // Character-relative orientation (`+Z` = character front, `+X` = character left, invariant to 360° spins!)
+    const refNormNode = this.vrm.humanoid?.getNormalizedBoneNode(isArm ? "chest" : "hips");
+    const qCharFrame = new THREE.Quaternion();
+    if (refNormNode) {
+      refNormNode.getWorldQuaternion(qCharFrame);
+      qCharFrame.multiply(Q_TPOSE_WORLD_INV);
+    }
+
     const shoulderWorld = new THREE.Vector3();
     upper.getWorldPosition(shoulderWorld);
 
-    if (clav && isArm) {
-      // Reset clavicle to clean base before computing deterministic coupling (no frame-to-frame accumulation!)
-      const dy = entry.target.y - (shoulderWorld.y - 0.04);
+    if (clav && isArm && !entry.skipClavicle) {
+      // Compute reach across character-local X so 180°/360° turns never invert clavicle protraction!
+      const relTarget = entry.target.clone().sub(shoulderWorld).applyQuaternion(qCharFrame.clone().invert());
+      const dy = relTarget.y + 0.04;
       const elev = clamp(dy * 0.48, -0.14, 0.36);
-      const acrossX = isLeft ? shoulderWorld.x - entry.target.x : entry.target.x - shoulderWorld.x;
+      const acrossX = isLeft ? -relTarget.x : relTarget.x;
       const protract = clamp(acrossX * 0.35, -0.16, 0.26);
 
-      // In VRM0 normalized local space (after rotateVRM0): Z elevates shoulder, -Y (left) / +Y (right) protracts forward (+Z)!
       const qClav = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(0, isLeft ? -protract : protract, isLeft ? elev : -elev, "XYZ")
       );
@@ -858,14 +871,19 @@ export class IkFkSolver {
     // 2. Clamp target to anatomical reach & push out of all body/floor colliders!
     let targetWorld = entry.target.clone();
     if (isArm) {
-      // Prevent impossible behind-the-spine shoulder dislocation (`z >= chest.z - 0.22`)
       const chestP = this.collision.bonePos.chest;
-      if (chestP && targetWorld.z < chestP.z - 0.20 && Math.abs(targetWorld.x) < 0.16) {
-        targetWorld.z = chestP.z - 0.20;
+      if (chestP) {
+        const relChest = targetWorld.clone().sub(chestP).applyQuaternion(qCharFrame.clone().invert());
+        if (relChest.z < -0.22 && Math.abs(relChest.x) < 0.16) {
+          relChest.z = -0.22;
+          targetWorld.copy(chestP).add(relChest.applyQuaternion(qCharFrame));
+        }
       }
-      const wristPad = entry.fromContactPose ? 0.011 : 0.022;
-      const safe = this.collision.resolveSphereVsBody(targetWorld, wristPad);
-      targetWorld.copy(safe.point);
+      if (!entry.skipTargetResolve) {
+        const wristPad = entry.fromContactPose ? 0.011 : 0.020;
+        const safe = this.collision.resolveSphereVsBody(targetWorld, wristPad);
+        targetWorld.copy(safe.point);
+      }
     } else {
       const ignoreLeg = new Set([isLeft ? "thighL" : "thighR", isLeft ? "calfL" : "calfR", "pelvis", "waist"]);
       const safe = this.collision.resolveSphereVsBody(targetWorld, 0.022, ignoreLeg);
@@ -880,26 +898,30 @@ export class IkFkSolver {
     const D = clamp(rawDist, minReach, maxReach);
     const uAxis = rawDist > 1e-5 ? vecAT.clone().divideScalar(rawDist) : new THREE.Vector3(0, -1, 0);
 
-    // 3. Determine Anatomical Pole Vector P
+    // 3. Determine Anatomical Pole Vector P in CHARACTER-FACING SPACE (zero 180° pole snap during spins/turns!)
     let poleWorld = entry.poleWorld ? entry.poleWorld.clone() : null;
     if (!poleWorld) {
       if (isArm) {
         const s = isLeft ? 1 : -1;
-        const crossMid = isLeft ? Math.max(0, 0.12 - targetWorld.x) : Math.max(0, targetWorld.x + 0.12);
-        poleWorld = shoulderWorld.clone().add(
-          new THREE.Vector3(s * (0.28 + crossMid * 0.6), -0.26, -0.22 + crossMid * 1.45)
-        );
+        const relTarget = targetWorld.clone().sub(shoulderWorld).applyQuaternion(qCharFrame.clone().invert());
+        const crossMid = Math.max(0, isLeft ? -relTarget.x - 0.02 : relTarget.x - 0.02);
+        const localPoleOffset = new THREE.Vector3(
+          s * (0.28 + crossMid * 0.6),
+          -0.26,
+          -0.24 + crossMid * 1.35
+        ).applyQuaternion(qCharFrame);
+        poleWorld = shoulderWorld.clone().add(localPoleOffset);
       } else {
         const s = isLeft ? 1 : -1;
-        // Natural knee pole: forward (+Z) with 8° physiological outward abduction so thighs never crush!
-        poleWorld = shoulderWorld.clone().add(new THREE.Vector3(s * 0.13, -0.22, 0.72));
+        const localKneePole = new THREE.Vector3(s * 0.13, -0.22, 0.72).applyQuaternion(qCharFrame);
+        poleWorld = shoulderWorld.clone().add(localKneePole);
       }
     }
 
     const toPole = new THREE.Vector3().subVectors(poleWorld, shoulderWorld);
     const polePerp = toPole.clone().addScaledVector(uAxis, -toPole.dot(uAxis));
     if (polePerp.lengthSq() < 1e-6) {
-      polePerp.set(0, 0, isArm ? -1 : 1);
+      polePerp.set(0, 0, isArm ? -1 : 1).applyQuaternion(qCharFrame);
       polePerp.addScaledVector(uAxis, -polePerp.dot(uAxis));
     }
     polePerp.normalize();
@@ -968,26 +990,30 @@ export class IkFkSolver {
     let qEffWorld = null;
     if (isArm && entry.palmNormal && entry.fingerDir) {
       const pDes = entry.palmNormal.clone().normalize();
-      // Orthogonalize fingerDir against palmNormal, and blend 35% toward forearm axis so wrist never bends > 62°!
       const fRaw = entry.fingerDir.clone().lerp(b1Lower, 0.28).normalize();
       const fDes = fRaw.clone().addScaledVector(pDes, -fRaw.dot(pDes)).normalize();
 
-      // Clamp wrist bend angle between forearm `b1Lower` and `fDes` to <= 58° (`1.01 rad`)
       const bendAngle = b1Lower.angleTo(fDes);
       if (bendAngle > 1.01) {
         const clampAxis = new THREE.Vector3().crossVectors(b1Lower, fDes).normalize();
         fDes.copy(b1Lower).applyAxisAngle(clampAxis, 1.01);
       }
 
-      // T-pose hand basis: fingerDir = (±1, 0, 0), palmNormal = (0, -1, 0)
       const f0 = new THREE.Vector3(isLeft ? 1 : -1, 0, 0);
       const p0 = new THREE.Vector3(0, -1, 0);
       qEffWorld = basisChangeWorldQuat(f0, p0, fDes, pDes);
+    } else if (isArm && entry.preserveWristWorld) {
+      qEffWorld = savedEffWorldQ.clone();
+    } else if (!isArm) {
+      // Keep foot sole level with ground during squats & steps!
+      qEffWorld = new THREE.Quaternion().copy(qCharFrame).multiply(Q_TPOSE_WORLD);
+    }
 
+    if (isArm && qEffWorld) {
       // Extract forearm axial twist between `qLowerWorld` and `qEffWorld` around `b1Lower`,
       // and apply 55% of it onto `qLowerWorld` (anatomical radius-ulna pronation/supination!)
       const relQ = qLowerWorld.clone().invert().multiply(qEffWorld);
-      const localForeAxis = new THREE.Vector3(isLeft ? -1 : 1, 0, 0); // local bone axis in VRM0 normalized space
+      const localForeAxis = new THREE.Vector3(isLeft ? -1 : 1, 0, 0);
       const proj = localForeAxis.clone().multiplyScalar(
         relQ.x * localForeAxis.x + relQ.y * localForeAxis.y + relQ.z * localForeAxis.z
       );
@@ -998,9 +1024,6 @@ export class IkFkSolver {
       const signTwist = (relQ.x * localForeAxis.x) * (relQ.w >= 0 ? 1 : -1) >= 0 ? 1 : -1;
       const qForeTwist = new THREE.Quaternion().setFromAxisAngle(b1Lower, signTwist * clampedShare);
       qLowerWorld = qForeTwist.multiply(qLowerWorld);
-    } else if (!isArm) {
-      // Keep foot sole level with ground during squats & steps!
-      qEffWorld = Q_TPOSE_WORLD.clone();
     }
 
     // Convert World Quaternions -> Local Quaternions cleanly in hierarchy order
@@ -1046,8 +1069,9 @@ export class IkFkSolver {
       for (let fIdx = 0; fIdx < FINGER_NAMES.length; fIdx++) {
         const fName = FINGER_NAMES[fIdx];
         const curls = preset[fName];
-        for (let sIdx = 0; sIdx < FINGER_SEGS.length; sIdx++) {
-          const boneName = `${side}${fName}${FINGER_SEGS[sIdx]}`;
+        const segNames = fName === "Thumb" ? THUMB_SEGS : FINGER_SEGS;
+        for (let sIdx = 0; sIdx < segNames.length; sIdx++) {
+          const boneName = `${side}${fName}${segNames[sIdx]}`;
           const node = hum.getNormalizedBoneNode(boneName);
           if (!node) continue;
 
@@ -1058,7 +1082,7 @@ export class IkFkSolver {
 
           if (fName === "Thumb") {
             node.quaternion.setFromEuler(
-              new THREE.Euler(0, -sign * next * 0.62, sign * next * 0.52, "XYZ")
+              new THREE.Euler(0.12 * next, sign * next * 0.78, sign * next * 0.42, "XYZ")
             );
           } else {
             const spreadRad = sIdx === 0 ? (fIdx - 1.5) * preset.spread * sign : 0;
@@ -1250,20 +1274,70 @@ export class IkFkSolver {
   }
 
   /**
-   * Post-`vrm.update(dt)` soft-body breast springs & 3D gizmo update.
+   * Post-`vrm.update(dt)` soft-body breast springs (coupled to locomotion bounce & turns!) + 3D gizmo update.
    */
-  updateAfterVrm(dt, camera, activeGrabSide = null) {
+  updateAfterVrm(dt, camera, activeGrabSide = null, { equippedItems = null, locomotionMode = "idle" } = {}) {
+    const equipped = equippedItems instanceof Set ? equippedItems : new Set(equippedItems || []);
+    const hasFirmSupport = equipped.has("top") || equipped.has("dress");
+    const supportScale = hasFirmSupport ? 0.42 : equipped.has("bra") ? 0.72 : 1.0;
+
+    // Couple chest vertical acceleration & turn inertia so soft-body bounce stays alive during walk/run/jump/spin!
+    const chestRaw = this.vrm.humanoid?.getRawBoneNode("chest");
+    if (chestRaw && dt > 1e-4) {
+      const curPos = new THREE.Vector3();
+      const curQ = new THREE.Quaternion();
+      chestRaw.getWorldPosition(curPos);
+      chestRaw.getWorldQuaternion(curQ);
+      if (this._prevChestPos && this._prevChestQuat) {
+        const vy = clamp((curPos.y - this._prevChestPos.y) / dt, -3.5, 3.5);
+        const ay = clamp((vy - (this._prevChestVy || 0)) / dt, -28.0, 28.0);
+        this._prevChestVy = vy;
+
+        const dq = this._prevChestQuat.clone().invert().multiply(curQ);
+        const eul = new THREE.Euler().setFromQuaternion(dq, "YXZ");
+        const omegaY = clamp(eul.y / dt, -8.0, 8.0);
+
+        const bounceY = -ay * 0.011 * supportScale * this.jiggleMultiplier;
+        const swayX = -omegaY * 0.045 * supportScale * this.jiggleMultiplier;
+        if (activeGrabSide !== "left") {
+          this.bustPull.velL.y += bounceY * dt * 22.0;
+          this.bustPull.velL.x += swayX * dt * 18.0;
+        }
+        if (activeGrabSide !== "right") {
+          this.bustPull.velR.y += bounceY * dt * 22.0;
+          this.bustPull.velR.x += swayX * dt * 18.0;
+        }
+      } else {
+        this._prevChestPos = new THREE.Vector3();
+        this._prevChestQuat = new THREE.Quaternion();
+        this._prevChestVy = 0;
+      }
+      this._prevChestPos.copy(curPos);
+      this._prevChestQuat.copy(curQ);
+    }
+
+    // Subtle stride cadence micro-bounce on treadmill `walk` / `run` clips!
+    if (locomotionMode === "walk" || locomotionMode === "run") {
+      const freq = locomotionMode === "run" ? 19.5 : 11.8;
+      const amp = (locomotionMode === "run" ? 0.36 : 0.16) * supportScale * this.jiggleMultiplier;
+      const cad = Math.sin(this._time * freq) * amp;
+      if (activeGrabSide !== "left") this.bustPull.velL.y += cad * dt;
+      if (activeGrabSide !== "right") this.bustPull.velR.y += cad * dt;
+    }
+
     const kBust = 115.0;
-    const dBust = Math.max(4.2, 8.2 / Math.max(0.4, this.jiggleMultiplier));
+    const dBust = Math.max(4.0, 7.6 / Math.max(0.4, this.jiggleMultiplier));
     if (activeGrabSide !== "left") {
       this.bustPull.velL.addScaledVector(this.bustPull.left, -kBust * dt);
       this.bustPull.velL.multiplyScalar(Math.exp(-dBust * dt));
       this.bustPull.left.addScaledVector(this.bustPull.velL, dt);
+      this.bustPull.left.clampLength(0, 0.22);
     }
     if (activeGrabSide !== "right") {
       this.bustPull.velR.addScaledVector(this.bustPull.right, -kBust * dt);
       this.bustPull.velR.multiplyScalar(Math.exp(-dBust * dt));
       this.bustPull.right.addScaledVector(this.bustPull.velR, dt);
+      this.bustPull.right.clampLength(0, 0.22);
     }
 
     if (this.rawBustNodes.left && this.bustPull.left.lengthSq() > 1e-6) {
