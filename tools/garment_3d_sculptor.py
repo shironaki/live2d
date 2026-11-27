@@ -1111,6 +1111,49 @@ def build_3d_bra(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
     return concat_skinned_parts([shell, (op, on, ou, oj, ow, ot)])
 
 
+def reweight_leg_openings(pos, j0, w0, joint_names):
+    """Force the panty leg-opening / gusset region to follow the UPPER-LEG bones per side
+    (50/50 split at the centerline) with a smooth arc blend into the hip-dominant waistband.
+    Prevents the raised thigh from swallowing the side band during deep hip flexion (run/sit/pirouette)."""
+    lUL = joint_names.index("J_Bip_L_UpperLeg")
+    rUL = joint_names.index("J_Bip_R_UpperLeg")
+    x = pos[:, 0]
+    y = pos[:, 1]
+    ax = np.abs(x)
+    y_arc = 0.906 + 0.062 * np.clip((ax - 0.040) / 0.130, 0.0, 1.0) ** 1.2
+    t = np.clip((y_arc - y) / 0.050, 0.0, 1.0)
+    # Cap the thigh bias at 50%: a 100% thigh-glued rim rips a hip window open in max flexion —
+    # mid-weights minimise BOTH the thigh-cover (engulf) and the hip-window failure modes.
+    w_leg = 0.5 * t * t * (3.0 - 2.0 * t)
+    j = j0.astype(np.int64)
+    w = w0.astype(np.float64)
+    new_j = np.zeros(j.shape, dtype=np.int64)
+    new_w = np.zeros(w.shape, dtype=np.float64)
+    for i in range(len(x)):
+        acc = {}
+        scale = 1.0 - w_leg[i]
+        for k in range(j.shape[1]):
+            wk = w[i, k] * scale
+            if wk > 1e-5:
+                jj = int(j[i, k])
+                acc[jj] = acc.get(jj, 0.0) + wk
+        wl = w_leg[i]
+        if wl > 1e-5:
+            if x[i] >= 0.012:
+                acc[lUL] = acc.get(lUL, 0.0) + wl
+            elif x[i] <= -0.012:
+                acc[rUL] = acc.get(rUL, 0.0) + wl
+            else:
+                acc[lUL] = acc.get(lUL, 0.0) + wl * 0.5
+                acc[rUL] = acc.get(rUL, 0.0) + wl * 0.5
+        top = sorted(acc.items(), key=lambda kv: -kv[1])[:4]
+        tot = sum(v for _, v in top)
+        for k in range(4):
+            if k < len(top):
+                new_j[i, k], new_w[i, k] = top[k][0], top[k][1] / tot
+    return new_j.astype(j0.dtype), new_w.astype(w0.dtype)
+
+
 def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
     verts_y = pos_all[p0_tris][:, :, 1]
     tc = pos_all[p0_tris].mean(axis=1)
@@ -1162,7 +1205,18 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
 
     trim_mask = (py > (y_top_v - 0.008)) | (py < (y_bot_v + 0.0055))
     new_uv[trim_mask, 1] = 0.10
-    d_out = np.where(trim_mask, 0.0028, 0.0024).astype(np.float32)
+    # Real underwear, not a second skin: rolled-edge waistband/leg openings (+4.2mm),
+    # body shell at +3.4mm — and a +4.6mm BRIDGE over the crotch gusset so the shell
+    # spans the fold instead of being squeezed onto the skin in deep hip flexion (sit/run/pirouette)!
+    d_out = np.where(trim_mask, 0.0050, 0.0037).astype(np.float32)
+    side_band = (np.abs(px) > 0.082) & (py < 0.922) & (py > 0.836)
+    d_out = np.where(side_band, d_out + 0.0022, d_out).astype(np.float32)
+    gusset = np.clip((0.874 - py) / 0.030, 0.0, 1.0) * np.clip((0.088 - np.abs(px)) / 0.046, 0.0, 1.0)
+    smooth_g = gusset * gusset * (3.0 - 2.0 * gusset)
+    # Under-butt band (builder back = +Z): bridging the glute crease when the hip flexes 90° in `sit`/deep lunges!
+    backfold = np.clip((0.880 - py) / 0.030, 0.0, 1.0) * np.clip((pz - 0.005) / 0.045, 0.0, 1.0) * np.clip((0.165 - np.abs(px)) / 0.055, 0.0, 1.0)
+    smooth_bf = backfold * backfold * (3.0 - 2.0 * backfold)
+    d_out = (d_out + 0.0046 * smooth_g + 0.0034 * smooth_bf).astype(np.float32)
     skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
     shell = solidify_3d_shell(
         pp,
@@ -1171,11 +1225,12 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         pj,
         pw,
         pt,
-        d_inner=0.0013,
+        d_inner=0.0026,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0013),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0028),
     )
+    shell = shell
 
     hips_idx = joint_names.index("J_Bip_C_Hips")
     front_pts = pp[(np.abs(px) < 0.014) & (pz < -0.04) & (py > 0.885)]

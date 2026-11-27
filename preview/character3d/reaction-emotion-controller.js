@@ -28,76 +28,85 @@ export const EMOTION_PROFILES_3D = {
 
 const AI_LINES_RU = {
   caress_hair: [
-    "Мм… продолжай гладить по голове, мне так спокойно рядом с тобой ♡",
-    "Осторожнее с чёлкой~ хотя ладно, у тебя очень тёплая ладонь…",
-    "Хех, причёску растреплешь… но мне нравится ♡",
+    { t: "Мм… продолжай гладить по голове, мне так спокойно рядом с тобой ♡" },
+    { t: "Осторожнее с чёлкой~ хотя ладно, у тебя очень тёплая ладонь…" },
+    { t: "Хех, причёску растреплешь… но мне нравится ♡" },
   ],
   caress_cheek: [
-    "Твоя рука такая тёплая… не смотри так пристально, смущаешь ♡",
-    "Мм~ если будешь так нежно гладить по щеке, я совсем растаю…",
+    { t: "Твоя рука такая тёплая… не смотри так пристально, смущаешь ♡" },
+    { t: "Мм~ если будешь так нежно гладить по щеке, я совсем растаю…" },
   ],
   poke_face: [
-    "Эй! Зачем тыкаешь в щёчку? Кусну ведь~",
-    "Моргнула от неожиданности! Ну и шуточки у тебя~",
+    { t: "Эй! Зачем тыкаешь в щёчку? Кусну ведь~" },
+    { t: "Моргнула от неожиданности! Ну и шуточки у тебя~" },
   ],
   poke_shy: [
-    "Э-эй!.. Полегче, там вообще-то чувствительно! 😳",
-    "Ну ты даёшь… сердце аж подпрыгнуло…",
+    { t: "Э-эй!.. Полегче, там вообще-то чувствительно! 😳" },
+    { t: "Ну ты даёшь… сердце аж подпрыгнуло…" },
   ],
   tickle_belly: [
-    "Ахах, стой-стой, на животике щекотно же!!",
-    "Эй, не щекочи талию — кроп-топ и так короткий~ ♡",
+    { t: "Ахах, стой-стой, на животике щекотно же!!" },
+    { t: "Эй, не щекочи талию — щекотно же!! ♡" },
   ],
   poke_shoulder: [
-    "М? Хотел позвать или просто любуешься открытыми плечами?~",
-    "Косуха специально спущена с плеч — красиво же, правда? ♡",
+    { t: "М? Хотел позвать или просто любуешься моими плечами?~" },
+    { t: "Косуха специально спущена с плеч — красиво же, правда? ♡", needs: ["jacket"] },
   ],
   touch_skirt: [
-    "Осторожнее с цепочкой-сердечком и складками юбки~ 😳",
-    "Эй, юбка короткая, не балуйся слишком сильно!",
+    { t: "Осторожнее с цепочкой-сердечком и складками юбки~ 😳", needs: ["skirt"] },
+    { t: "Эй, юбка короткая, не балуйся слишком сильно!", needs: ["skirt"] },
+    { t: "Осторожно там с бёдрами~ 😳" },
   ],
   touch_choker: [
-    "Нравится мой кожаный чокер с колечком? Моя любимая деталь ♡",
-    "Не тяни за колечко чокера~ а то подойду ещё ближе…",
+    { t: "Нравится мой кожаный чокер с колечком? Моя любимая деталь ♡", needs: ["choker"] },
+    { t: "Не тяни за колечко чокера~ а то подойду ещё ближе…", needs: ["choker"] },
+    { t: "Гладь по шее нежнее~ ♡" },
   ],
   touch_sleeve: [
-    "Настоящая плотная кожа — обожаю эту косуху~",
-    "Поправляешь мне рукав? Какая забота ♡",
+    { t: "Настоящая плотная кожа — обожаю эту косуху~", needs: ["jacket"] },
+    { t: "Поправляешь мне рукав? Какая забота ♡" },
   ],
   touch_legs: [
-    "Гартер на правом бедре держит чулки идеально, правда?~",
-    "Осторожнее с капроном чулок, он тонкий ♡",
+    { t: "Гартер на правом бедре держит чулки идеально, правда?~", needs: ["stockings"] },
+    { t: "Осторожнее с капроном чулок, он тонкий ♡", needs: ["stockings"] },
+    { t: "Осторожнее с ножками~ ♡" },
   ],
   touch_boots: [
-    "Тяжёлые лакированные берцы на платформе — в моём стиле!",
-    "Шесть серебряных пряжек застёгивать долго, зато как смотрятся~",
+    { t: "Тяжёлые лакированные берцы на платформе — в моём стиле!", needs: ["boots"] },
+    { t: "Шесть серебряных пряжек застёгивать долго, зато как смотрятся~", needs: ["boots"] },
+    { t: "Стопы щекотать не буду, обещаю~ ♡" },
   ],
   touch_hand: [
-    "Хочешь подержаться за руку?.. Держи крепче ♡",
-    "Переплести пальцы с тобой — лучшая идея за сегодня ♡",
+    { t: "Хочешь подержаться за руку?.. Держи крепче ♡" },
+    { t: "Переплести пальцы с тобой — лучшая идея за сегодня ♡" },
   ],
   caress_warm: [
-    "Мм… так приятно, когда ты рядом и прикасаешься нежно ♡",
-    "Тёплое прикосновение… не убирай руку~",
+    { t: "Мм… так приятно, когда ты рядом и прикасаешься нежно ♡" },
+    { t: "Тёплое прикосновение… не убирай руку~" },
   ],
 };
 
 let _lineCursor = 0;
-function pickLine(key) {
-  const arr = AI_LINES_RU[key] || AI_LINES_RU.caress_warm;
-  const line = arr[_lineCursor % arr.length];
+function pickLine(key, equipped = null) {
+  // Outfit-aware: lines tagged `needs: [slot…]` are only used when every required slot is equipped.
+  const slots = equipped instanceof Set ? equipped : new Set(equipped || []);
+  const raw = AI_LINES_RU[key] || AI_LINES_RU.caress_warm;
+  const arr = raw.filter((entry) => !entry.needs || entry.needs.every((slot) => slots.has(slot)));
+  const pool = arr.length > 0 ? arr : AI_LINES_RU.caress_warm;
+  const line = pool[_lineCursor % pool.length];
   _lineCursor += 1;
-  return line;
+  return line.t;
 }
 
 const AUTONOMOUS_HABITS = ["fix_hair", "fix_choker", "fix_skirt", "hands_on_waist"];
 
 export class ReactionEmotionController {
-  constructor({ vrm, ikSolver, animController, lookAtTarget }) {
+  constructor({ vrm, ikSolver, animController, lookAtTarget, getEquippedItems }) {
     this.vrm = vrm;
     this.ikSolver = ikSolver;
     this.anim = animController;
     this.lookAtTarget = lookAtTarget;
+    this.getEquippedItems = typeof getEquippedItems === "function" ? getEquippedItems : null;
 
     // Base user-selected emotion + decaying reactive emotion overlay
     this.baseEmotion = "neutral";
@@ -129,6 +138,14 @@ export class ReactionEmotionController {
 
     // Non-periodic autonomous posture clock
     this._lifeClock = 0;
+  }
+
+  _equippedSlots() {
+    try {
+      return this.getEquippedItems ? this.getEquippedItems() : new Set();
+    } catch {
+      return new Set();
+    }
   }
 
   setBaseEmotion(emotionId) {
@@ -187,68 +204,68 @@ export class ReactionEmotionController {
     switch (eventId) {
       case "poke_face":
         this.triggerReactiveEmotion("surprised", 1.8);
-        return { emotion: "surprised", captionRu: pickLine("poke_face") };
+        return { emotion: "surprised", captionRu: pickLine("poke_face", this._equippedSlots()) };
 
       case "poke_shy":
         this.triggerReactiveEmotion("shy", 2.8);
         this.anim?.crossFadeToClip("shy", { loop: false, fadeSec: 0.24 });
-        return { emotion: "shy", captionRu: pickLine("poke_shy") };
+        return { emotion: "shy", captionRu: pickLine("poke_shy", this._equippedSlots()) };
 
       case "tickle_belly":
         this.triggerReactiveEmotion("playful", 2.5);
         this.triggerTemporaryContactPose("hands_on_belly", 2.0);
-        return { emotion: "playful", pose: "hands_on_belly", captionRu: pickLine("tickle_belly") };
+        return { emotion: "playful", pose: "hands_on_belly", captionRu: pickLine("tickle_belly", this._equippedSlots()) };
 
       case "poke_shoulder":
         this.triggerReactiveEmotion("attentive", 1.8);
-        return { emotion: "attentive", captionRu: pickLine("poke_shoulder") };
+        return { emotion: "attentive", captionRu: pickLine("poke_shoulder", this._equippedSlots()) };
 
       case "poke_surprise":
         this.triggerReactiveEmotion("surprised", 2.0);
-        return { emotion: "surprised", captionRu: pickLine("poke_face") };
+        return { emotion: "surprised", captionRu: pickLine("poke_face", this._equippedSlots()) };
 
       case "touch_skirt":
         this.triggerReactiveEmotion("shy", 2.6);
         this.triggerTemporaryContactPose("fix_skirt", 2.2);
-        return { emotion: "shy", pose: "fix_skirt", captionRu: pickLine("touch_skirt") };
+        return { emotion: "shy", pose: "fix_skirt", captionRu: pickLine("touch_skirt", this._equippedSlots()) };
 
       case "touch_choker":
         this.triggerReactiveEmotion("playful", 2.2);
         this.triggerTemporaryContactPose("fix_choker", 2.0);
-        return { emotion: "playful", pose: "fix_choker", captionRu: pickLine("touch_choker") };
+        return { emotion: "playful", pose: "fix_choker", captionRu: pickLine("touch_choker", this._equippedSlots()) };
 
       case "touch_sleeve":
         this.triggerReactiveEmotion("attentive", 2.0);
         this.triggerTemporaryContactPose("fix_sleeve", 2.1);
-        return { emotion: "attentive", pose: "fix_sleeve", captionRu: pickLine("touch_sleeve") };
+        return { emotion: "attentive", pose: "fix_sleeve", captionRu: pickLine("touch_sleeve", this._equippedSlots()) };
 
       case "touch_legs":
         this.triggerReactiveEmotion("playful", 2.2);
-        return { emotion: "playful", captionRu: pickLine("touch_legs") };
+        return { emotion: "playful", captionRu: pickLine("touch_legs", this._equippedSlots()) };
 
       case "touch_boots":
         this.triggerReactiveEmotion("playful", 2.0);
-        return { emotion: "playful", captionRu: pickLine("touch_boots") };
+        return { emotion: "playful", captionRu: pickLine("touch_boots", this._equippedSlots()) };
 
       case "touch_hand":
       case "hold_hand":
         this.triggerReactiveEmotion("happy", 2.6);
         this.triggerTemporaryContactPose("handshake", 2.4);
-        return { emotion: "happy", pose: "handshake", captionRu: pickLine("touch_hand") };
+        return { emotion: "happy", pose: "handshake", captionRu: pickLine("touch_hand", this._equippedSlots()) };
 
       case "caress_hair_done":
         this.triggerReactiveEmotion("happy", 2.8);
         this.triggerTemporaryContactPose("fix_hair", 1.9);
-        return { emotion: "happy", pose: "fix_hair", captionRu: pickLine("caress_hair") };
+        return { emotion: "happy", pose: "fix_hair", captionRu: pickLine("caress_hair", this._equippedSlots()) };
 
       case "caress_cheek_done":
         this.triggerReactiveEmotion("happy", 2.8);
         this.triggerTemporaryContactPose("touch_cheek", 1.9);
-        return { emotion: "happy", pose: "touch_cheek", captionRu: pickLine("caress_cheek") };
+        return { emotion: "happy", pose: "touch_cheek", captionRu: pickLine("caress_cheek", this._equippedSlots()) };
 
       default:
         this.triggerReactiveEmotion("happy", 2.2);
-        return { emotion: "happy", captionRu: pickLine("caress_warm") };
+        return { emotion: "happy", captionRu: pickLine("caress_warm", this._equippedSlots()) };
     }
   }
 

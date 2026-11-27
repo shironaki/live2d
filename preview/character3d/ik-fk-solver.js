@@ -627,6 +627,24 @@ export class IkFkSolver {
       this.ikTargets.delete("ik_arm_l");
       this.ikTargets.delete("ik_arm_r");
     }
+    // 📌 Single-handed pose: pin the FREE arm to a relaxed hanging pose so the mocap idle
+    // loop can't swing it out into a "zombie"/T-pose while the other hand works.
+    const freeArmFor = { handshake: "left", touch_cheek: "left", fix_choker: "left", fix_hair: "right" };
+    const freeSide = freeArmFor[poseId];
+    if (freeSide) {
+      const sFree = freeSide === "left" ? 1 : -1;
+      const sh = this.collision.bonePos[`${freeSide}UpperArm`];
+      if (sh) {
+        const hangPos = new THREE.Vector3(sh.x + sFree * 0.115, sh.y - 0.495, sh.z + 0.03);
+        setArm(
+          freeSide,
+          hangPos,
+          new THREE.Vector3(-sFree * 0.32, 0.04, 0.94).normalize(),
+          new THREE.Vector3(sFree * 0.07, -0.97, 0.22).normalize(),
+          new THREE.Vector3(sh.x + sFree * 0.09, sh.y - 0.18, sh.z - 0.27)
+        );
+      }
+    }
 
     if (poseId === "hands_on_waist") {
       // 1. Both palms cupping lateral waist curves (`wristPos = palmAnchor - 0.046 * fingerDir` -> 2mm palm contact!)
@@ -710,7 +728,7 @@ export class IkFkSolver {
       );
     } else if (poseId === "handshake") {
       // 7. Handshake: right hand extended forward gracefully
-      const hsPos = new THREE.Vector3(bp.chest.x - 0.05, bp.chest.y - 0.03, bp.chest.z + 0.30);
+      const hsPos = new THREE.Vector3(bp.chest.x - 0.16, bp.chest.y + 0.015, bp.chest.z + 0.29);
       setArm(
         "right",
         hsPos,
@@ -721,7 +739,7 @@ export class IkFkSolver {
     } else if (poseId === "touch_cheek") {
       // 8. Cupping right cheek gently (`palmAnchor - 0.048 * fingerDir` puts palm & fingers right on cheek!)
       const anc = this.collision.getSurfaceAnchor("cheek", "right");
-      const fingerDir = new THREE.Vector3(0.10, 0.92, -0.38).normalize();
+      const fingerDir = new THREE.Vector3(0.08, 0.94, 0.30).normalize();
       const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
       setArm(
         "right",
@@ -734,7 +752,7 @@ export class IkFkSolver {
       // 9. Delicately tucking hair behind left ear
       const anc = this.collision.getSurfaceAnchor("hair_ear", "left");
       const sway = Math.sin(this._time * 2.6) * 0.008;
-      const fingerDir = new THREE.Vector3(-0.18, 0.88, -0.44).normalize();
+      const fingerDir = new THREE.Vector3(-0.16, 0.90, 0.34).normalize();
       const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.052);
       wristPos.y += sway;
       setArm(
@@ -747,7 +765,7 @@ export class IkFkSolver {
     } else if (poseId === "fix_choker") {
       // 10. Pinching neck choker ribbon directly at throat front
       const anc = this.collision.getSurfaceAnchor("choker_front", "right");
-      const fingerDir = new THREE.Vector3(0.64, 0.66, -0.38).normalize();
+      const fingerDir = new THREE.Vector3(0.62, 0.70, 0.34).normalize();
       const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.054);
       setArm(
         "right",
@@ -770,21 +788,23 @@ export class IkFkSolver {
         new THREE.Vector3(bp.chest.x + 0.32, bp.chest.y - 0.14, bp.chest.z + 0.04)
       );
       // Initial right-arm target (refined post-left-solve to sub-millimeter cuff contact!)
-      const rFinger = new THREE.Vector3(0.55, 0.28, -0.78).normalize();
+      const rFinger = new THREE.Vector3(0.50, 0.22, 0.84).normalize();
       const cuffApprox = leftHold.clone().add(new THREE.Vector3(0.048, 0.012, 0.022 + this.collision.garmentMargins.arm));
       setArm(
         "right",
         cuffApprox.addScaledVector(rFinger, -0.054),
         new THREE.Vector3(-0.18, -0.35, -0.92).normalize(),
         rFinger,
-        new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.14, bp.chest.z + 0.14)
+        new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.12, bp.chest.z - 0.10)
       );
     } else if (poseId === "fix_skirt") {
       // 12. Both palms resting directly on front-side skirt / hip hem
       for (const side of ["left", "right"]) {
         const s = side === "left" ? 1 : -1;
         const anc = this.collision.getSurfaceAnchor("skirt_hem", side);
-        const fingerDir = new THREE.Vector3(-s * 0.16, -0.94, 0.30).normalize();
+        anc.point.z += 0.022;
+        anc.point.y += 0.028;
+        const fingerDir = new THREE.Vector3(-s * 0.04, -0.93, 0.34).normalize();
         const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
         setArm(
           side,
@@ -938,8 +958,8 @@ export class IkFkSolver {
 
     // 5. Ribcage/Torso clearance on the Elbow + Forearm!
     if (isArm) {
-      const eRad = entry.fromContactPose ? 0.022 : 0.032;
-      const fRad = entry.fromContactPose ? 0.016 : 0.026;
+      const eRad = entry.fromContactPose ? 0.030 : 0.032;
+      const fRad = entry.fromContactPose ? 0.024 : 0.026;
       for (let step = 0; step < 5; step++) {
         const eCheck = this.collision.resolveSphereVsBody(elbowWorld, eRad, new Set(["shoulderL", "shoulderR"]));
         const fPush = this.collision.resolveSegmentVsTorso(elbowWorld, endWorld, fRad);
@@ -1247,6 +1267,48 @@ export class IkFkSolver {
       }
     }
 
+    // 9c. 📌 Contact-pose & manual-drag hand non-penetration: even if the resolved arm target lands inside
+    //     the bust/ribcage/pelvis, the FINAL solved palm is pushed OUT of the body (re-solving the arm).
+    if (this.activeContactPose || this.ikTargets.has("ik_arm_l") || this.ikTargets.has("ik_arm_r")) {
+      const palmR = this.activeContactPose ? 0.014 : 0.012;
+      const segR = this.activeContactPose ? 0.022 : 0.024;
+      for (let iter = 0; iter < 3; iter++) {
+        this.vrm.humanoid.update();
+        this.vrm.scene.updateMatrixWorld(true);
+        let pushed = false;
+        for (const chainKey of ["ik_arm_l", "ik_arm_r"]) {
+          const entry = this.ikTargets.get(chainKey);
+          if (!entry || entry.weight < 0.05) continue;
+          const side = chainKey === "ik_arm_l" ? "left" : "right";
+          const rawName = side === "left" ? "leftHand" : "rightHand";
+          const foreName = side === "left" ? "leftLowerArm" : "rightLowerArm";
+          const eff = hum.getRawBoneNode(rawName);
+          const fore = hum.getRawBoneNode(foreName);
+          if (!eff) continue;
+          const p = new THREE.Vector3();
+          eff.getWorldPosition(p);
+          const safe = this.collision.resolveSphereVsBody(p, palmR);
+          if (safe.collided) {
+            entry.target.add(safe.point.clone().sub(p));
+            this._solveLimbAnalyticIK(chainKey, entry);
+            pushed = true;
+          }
+          if (fore) {
+            const ePos = new THREE.Vector3();
+            fore.getWorldPosition(ePos);
+            eff.getWorldPosition(p);
+            const segPush = this.collision.resolveSegmentVsTorso(ePos, p, segR);
+            if (segPush.lengthSq() > 1e-6) {
+              entry.target.add(segPush);
+              this._solveLimbAnalyticIK(chainKey, entry);
+              pushed = true;
+            }
+          }
+        }
+        if (!pushed) break;
+      }
+    }
+
     // 9b. Stage B for `fix_sleeve` (`Манжет`, `image-39` fix!):
     // Lock right thumb/index directly onto the ACTUAL posed 3D world position of the left wrist cuff!
     if (this.activeContactPose === "fix_sleeve" && this.ikTargets.has("ik_arm_r")) {
@@ -1261,7 +1323,7 @@ export class IkFkSolver {
         lHandRaw.getWorldPosition(pHand);
         const cuffSurface = pFore.lerp(pHand, 0.78);
         cuffSurface.y += 0.014;
-        cuffSurface.z += 0.026 + this.collision.garmentMargins.arm;
+        cuffSurface.z += 0.030 + this.collision.garmentMargins.arm;
 
         const rEntry = this.ikTargets.get("ik_arm_r");
         rEntry.target.copy(cuffSurface).addScaledVector(rEntry.fingerDir, -0.056);

@@ -23,18 +23,18 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js?v=12.3";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=12.3";
-import { AnimationController } from "./animation-controller.js?v=12.3";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=12.3";
-import { HairPhysicsController } from "./hair-physics.js?v=12.3";
-import { ClothPhysicsController } from "./cloth-physics.js?v=12.3";
-import { InteractionController } from "./interaction-controller.js?v=12.3";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=12.3";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=12.3";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=12.4";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=12.4";
+import { AnimationController } from "./animation-controller.js?v=12.4";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=12.4";
+import { HairPhysicsController } from "./hair-physics.js?v=12.4";
+import { ClothPhysicsController } from "./cloth-physics.js?v=12.4";
+import { InteractionController } from "./interaction-controller.js?v=12.4";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=12.4";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=12.4";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=12.3";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=12.3";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=12.4";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=12.4";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
@@ -456,6 +456,21 @@ export class VrmCharacterViewport {
   }
 
   /**
+   * 📌 Review-annotator integration: while the pin/marker studio is active,
+   * raw pointer gestures must never trigger touch/caress/garment reactions —
+   * they are reserved for placing 3D-anchored annotations (orbit still works).
+   */
+  setAnnotationModeActive(active) {
+    this.annotationModeActive = Boolean(active);
+    if (this.annotationModeActive) {
+      this._directBodyTouchActive = false;
+      this.interaction?.onPointerUp?.();
+      this.controls.enabled = true;
+    }
+    return this.annotationModeActive;
+  }
+
+  /**
    * Raycast visible 3D surfaces of Аи (`vrm`, `dressVrm`, `anatomyRefGroup`) for 3D Review Pinning & Direct Garment Click!
    */
   raycastCharacterSurface(clientX, clientY) {
@@ -573,6 +588,7 @@ export class VrmCharacterViewport {
   _bindPointerInteraction() {
     const dom = this.renderer.domElement;
     this._activePointers = new Set();
+    this.annotationModeActive = Boolean(this.annotationModeActive);
 
     dom.addEventListener("pointerdown", (ev) => {
       this._activePointers.add(ev.pointerId);
@@ -636,7 +652,7 @@ export class VrmCharacterViewport {
       }
 
       // 2.5 Alt + Click directly on Аи's clothing toggles that 3D garment piece ON/OFF!
-      if (ev.altKey && this.wardrobe) {
+      if (ev.altKey && this.wardrobe && !this.annotationModeActive) {
         const surf = this.raycastCharacterSurface(ev.clientX, ev.clientY);
         if (surf?.garmentId) {
           this.toggleWardrobeItem(surf.garmentId).then((st) => {
@@ -660,7 +676,8 @@ export class VrmCharacterViewport {
 
       // 3. Direct 3D Anatomical Touch / Caress initiation (`InteractionController`):
       // Clicking/dragging directly ON Аи strokes/pets her without spinning the room; clicking empty space orbits 360°!
-      const hitZone = this.interaction?.onPointerDown(ndc.x, ndc.y);
+      // 📌 While the review annotator is active, clicks must ONLY place pins — suppress touch reactions!
+      const hitZone = this.annotationModeActive ? null : this.interaction?.onPointerDown(ndc.x, ndc.y);
       if (hitZone) {
         this._directBodyTouchActive = true;
         this.controls.enabled = false;
@@ -823,6 +840,7 @@ export class VrmCharacterViewport {
       ikSolver: this.possession,
       animController: this.anim,
       lookAtTarget: this.lookAtTarget,
+      getEquippedItems: () => this.wardrobe?.equipped || new Set(),
     });
     this.audioLipsync = new AudioLipsyncController({
       vrm,

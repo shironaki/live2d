@@ -532,14 +532,16 @@ export class CollisionContactSolver {
         outNormal.set(-s * 0.25, 0.42, 0.87).normalize();
       }
     } else if (anchorId === "cheek" && bp.head) {
-      // Measured cheek surface relative to `head` (`Y=1.4165, Z=-0.007`): cheek skin at |X|=0.064, Y=+0.038, Z=+0.068
-      const localOff = new THREE.Vector3(s * 0.074, 0.036, 0.074).applyQuaternion(qHead);
+      // Side of the face at the cheekbone/jaw corner: |X|~0.084, Y=-0.006 (below the eye), Z=+0.034 —
+      // back of the hand rests against the cheek, fingers rise past the temple without covering the eyes/nose!
+      const localOff = new THREE.Vector3(s * 0.084, -0.006, 0.034).applyQuaternion(qHead);
       outPoint.copy(bp.head).add(localOff);
       outNormal.set(s * 0.78, -0.14, 0.61).normalize().applyQuaternion(qHead);
     } else if (anchorId === "hair_ear" && bp.head) {
-      const localOff = new THREE.Vector3(s * 0.098, 0.076, 0.020).applyQuaternion(qHead);
+      // Keep the palm clearly OUTSIDE the side-hair shell and FORWARD of the temple strands (head front tip ~ +0.085) — 124mm out, 72mm forward!
+      const localOff = new THREE.Vector3(s * 0.124, 0.072, 0.072).applyQuaternion(qHead);
       outPoint.copy(bp.head).add(localOff);
-      outNormal.set(s * 0.92, 0.14, 0.36).normalize().applyQuaternion(qHead);
+      outNormal.set(s * 0.85, 0.12, 0.50).normalize().applyQuaternion(qHead);
     } else if (anchorId === "choker_front" && bp.neck) {
       // Measured neck front: neck.z=-0.0165, skin front Z=+0.042 (+gm.neck + 14mm palm -> Z ~ +0.062)
       outPoint.set(bp.neck.x + s * 0.026, bp.neck.y - 0.014, bp.neck.z + 0.068 + gm.neck);

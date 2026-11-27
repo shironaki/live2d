@@ -160,6 +160,8 @@ export class ReviewAnnotator {
     if (vp?.renderer?.domElement) {
       vp.renderer.domElement.style.cursor = this.mode === "pin3d" ? "crosshair" : "";
     }
+    // 📌 While annotating, viewport clicks only place pins — no touch/caress/garment reactions.
+    vp?.setAnnotationModeActive?.(this.mode === "pin3d" || this.mode === "draw2d");
 
     for (const b of this.toolbar.querySelectorAll("[data-rtool]")) {
       b.classList.toggle("active", b.dataset.rtool === this.mode);

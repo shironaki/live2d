@@ -213,8 +213,8 @@ export class AnimationController {
       bp.rightLowerLeg
     ) {
       const kneeDist = bp.leftLowerLeg.distanceTo(bp.rightLowerLeg);
-      const minKneeDist = 0.112 * collision.proportions.hipScale;
-      const goalSpread = kneeDist < minKneeDist ? Math.min(0.095, (minKneeDist - kneeDist) * 0.85) : 0;
+      const minKneeDist = 0.134 * collision.proportions.hipScale;
+      const goalSpread = kneeDist < minKneeDist ? Math.min(0.11, (minKneeDist - kneeDist) * 0.9) : 0;
       const kKnee = 1 - Math.exp(-14.0 * safeDt);
       this._kneeSpreadRad += (goalSpread - this._kneeSpreadRad) * kKnee;
       if (this._kneeSpreadRad > 0.001) {

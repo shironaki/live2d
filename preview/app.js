@@ -9,8 +9,8 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
-import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.3";
-import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.3";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.4";
+import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.4";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
