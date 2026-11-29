@@ -9,8 +9,8 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
-import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.4";
-import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.4";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.5";
+import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.5";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -405,13 +405,13 @@ async function init() {
             if (activeEngineMode !== "psd2d") {
               hudStatus.textContent =
                 pct > 0
-                  ? `Загрузка 3D-модели Аи v12.2: ${pct}% (${mb} МБ)…`
-                  : `Загрузка 3D-модели Аи v12.2 (${mb} МБ)…`;
+                  ? `Загрузка 3D-модели Аи v12.5: ${pct}% (${mb} МБ)…`
+                  : `Загрузка 3D-модели Аи v12.5 (${mb} МБ)…`;
             }
           },
           onReady: (diag) => {
             vrmLoading = false;
-            hudStatus.textContent = `v12.2 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+            hudStatus.textContent = `v12.5 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
           },
           onWardrobeChanged: () => {
             if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
@@ -502,6 +502,14 @@ async function init() {
       }
     }
   }
+  // Hoisted audio state: boot3DVrmEngine() references these via closure and may
+  // resume before this point in file order (ReferenceError: TDZ crash, fixed v12.5).
+  let audioCtx = null;
+  let analyser = null;
+  let pcmBuffer = null;
+  let micStream = null;
+  let activeAudioElement = null;
+  let demoSynthTimer = null;
   boot3DVrmEngine();
 
   let rigBundle;
@@ -586,7 +594,7 @@ async function init() {
       }
       await Promise.all(wardrobePromises);
       psd2dSpritesReady = true;
-      hudStatus.textContent = "v12.2 · 📑 2D Инспектор 92 слоёв PSD";
+      hudStatus.textContent = "v12.5 · 📑 2D Инспектор 92 слоёв PSD";
     })();
     return psd2dLoadingPromise;
   }
@@ -789,12 +797,6 @@ async function init() {
     releaseMs: 110,
   });
 
-  let audioCtx = null;
-  let analyser = null;
-  let pcmBuffer = null;
-  let micStream = null;
-  let activeAudioElement = null;
-  let demoSynthTimer = null;
 
   function ensureAudioAnalyser() {
     if (!audioCtx) {
@@ -1026,7 +1028,7 @@ async function init() {
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
     if (!vrmLoading || mode === "psd2d") {
-      hudStatus.textContent = `v12.2 · ${modeLabels[mode] || modeLabels.character}`;
+      hudStatus.textContent = `v12.5 · ${modeLabels[mode] || modeLabels.character}`;
     }
     if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }
