@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="google" content="notranslate" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Аи — Живая 3D VRM v12.5 · Каноничный Готик-Рок · Режим Пометок 3D · Полное Взаимодействие</title>
-  <link rel="stylesheet" href="./styles.css?v=12.5" />
+  <title>Аи — Живая 3D VRM v12.6 · Каноничный Готик-Рок · Режим Пометок 3D · Полное Взаимодействие</title>
+  <link rel="stylesheet" href="./styles.css?v=12.6" />
 </head>
 <body translate="no" class="notranslate">
   <div class="studio-shell">
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-title">
           Аи · Живая 3D VRM
-          <span class="badge">v12.5 · Канон Аи · PolyOne Base &amp; Skeleton · 📌 Пометки</span>
+          <span class="badge">v12.6 · Канон Аи · PolyOne Base &amp; Skeleton · 📌 Пометки</span>
         </div>
         <div class="brand-sub">
           Настоящий образ Аи: миндалевидные рубиновые глаза с подводкой, длинные иссиня-чёрные волосы с бордовыми кончиками, кожаный чокер O-ring, бордовый кроп-топ с открытыми плечами, расстёгнутая кожаная косуха, мини-юбка с ремнём и цепочкой-сердечком, полупрозрачные чулки с гартером на правом бедре, высокие лакированные берцы на платформе и режим 3D-пометок
@@ -226,7 +226,7 @@
       <div class="hud-bar">
         <div class="hud-pill">
           <span class="status-dot"></span>
-          <span id="hud-status">Загрузка живой 3D VRM Аи v12.0 (Канон Готик-рок · PolyOne Base · 20 VRMA)…</span>
+          <span id="hud-status">Загрузка живой 3D VRM Аи v12.6 (Канон Готик-рок · PolyOne Base · 20 VRMA)…</span>
         </div>
         <button class="hud-pill hud-review-btn" id="btn-hud-review" title="Поставить 3D-метки или обвести маркером на модели (клавиша M)">
           📌 Пометки (<span id="review-count-hud">0</span>)
@@ -408,6 +408,46 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=12.5"></script>
+  <script>
+    // Boot watchdog: if the module graph or 3D boot dies silently, surface it instead of an endless "Загрузка…".
+    (function () {
+      window.__aiBoot = { ok: false, stage: "booting" };
+      var reported = false;
+      function report(kind, detail) {
+        if (reported) return;
+        reported = true;
+        var msg = String(detail || "unknown").slice(0, 260);
+        try {
+          var hud = document.getElementById("hud-status");
+          if (hud) {
+            hud.textContent = "⚠ 3D не поднялась: " + msg;
+            hud.style.color = "#ff8aa5";
+          }
+        } catch (_) {}
+        try {
+          fetch("/api/client-log", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ attempt: 0, error: kind + ": " + msg, stack: "" }),
+            keepalive: true,
+          }).catch(function () {});
+        } catch (_) {}
+      }
+      window.addEventListener("error", function (e) {
+        var where = (e.filename || "") + ":" + (e.lineno || 0);
+        report("window.onerror", (e.message || "error") + " @ " + where);
+      });
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason;
+        report("unhandledrejection", (r && (r.message || r.stack)) || String(r));
+      });
+      setTimeout(function () {
+        if (window.__aiBoot && window.__aiBoot.ok !== true && window.__aiBoot.stage === "booting") {
+          report("boot-watchdog", "3D studio не поднялась за 15 секунд (модуль погиб раньше инициализации?)");
+        }
+      }, 15000);
+    })();
+  </script>
+  <script type="module" src="./app.js?v=12.6"></script>
 </body>
 </html>

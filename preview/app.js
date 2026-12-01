@@ -9,8 +9,8 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
-import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.5";
-import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.5";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.6";
+import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.6";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -405,13 +405,14 @@ async function init() {
             if (activeEngineMode !== "psd2d") {
               hudStatus.textContent =
                 pct > 0
-                  ? `Загрузка 3D-модели Аи v12.5: ${pct}% (${mb} МБ)…`
-                  : `Загрузка 3D-модели Аи v12.5 (${mb} МБ)…`;
+                  ? `Загрузка 3D-модели Аи v12.6: ${pct}% (${mb} МБ)…`
+                  : `Загрузка 3D-модели Аи v12.6 (${mb} МБ)…`;
             }
           },
           onReady: (diag) => {
+            window.__aiBoot = { ok: true, stage: "ready", at: Date.now() };
             vrmLoading = false;
-            hudStatus.textContent = `v12.5 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+            hudStatus.textContent = `v12.6 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
           },
           onWardrobeChanged: () => {
             if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
@@ -479,6 +480,7 @@ async function init() {
         return;
       } catch (err3d) {
         const msg = err3d?.message || String(err3d);
+        window.__aiBoot = { ok: false, stage: "boot-error" };
         fetch("/api/client-log", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -503,7 +505,7 @@ async function init() {
     }
   }
   // Hoisted audio state: boot3DVrmEngine() references these via closure and may
-  // resume before this point in file order (ReferenceError: TDZ crash, fixed v12.5).
+  // resume before this point in file order (ReferenceError: TDZ crash, fixed v12.6).
   let audioCtx = null;
   let analyser = null;
   let pcmBuffer = null;
@@ -594,7 +596,7 @@ async function init() {
       }
       await Promise.all(wardrobePromises);
       psd2dSpritesReady = true;
-      hudStatus.textContent = "v12.5 · 📑 2D Инспектор 92 слоёв PSD";
+      hudStatus.textContent = "v12.6 · 📑 2D Инспектор 92 слоёв PSD";
     })();
     return psd2dLoadingPromise;
   }
@@ -1028,7 +1030,7 @@ async function init() {
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
     if (!vrmLoading || mode === "psd2d") {
-      hudStatus.textContent = `v12.5 · ${modeLabels[mode] || modeLabels.character}`;
+      hudStatus.textContent = `v12.6 · ${modeLabels[mode] || modeLabels.character}`;
     }
     if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }
