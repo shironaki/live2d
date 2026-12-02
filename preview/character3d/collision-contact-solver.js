@@ -539,12 +539,14 @@ export class CollisionContactSolver {
       outNormal.set(s * 0.78, -0.14, 0.61).normalize().applyQuaternion(qHead);
     } else if (anchorId === "hair_ear" && bp.head) {
       // Keep the palm clearly OUTSIDE the side-hair shell and FORWARD of the temple strands (head front tip ~ +0.085) — 124mm out, 72mm forward!
-      const localOff = new THREE.Vector3(s * 0.124, 0.072, 0.072).applyQuaternion(qHead);
+      // v12.8: palm held 148mm out / 58mm forward — clear of the long side-hair shell near the ear
+      const localOff = new THREE.Vector3(s * 0.148, 0.066, 0.058).applyQuaternion(qHead);
       outPoint.copy(bp.head).add(localOff);
       outNormal.set(s * 0.85, 0.12, 0.50).normalize().applyQuaternion(qHead);
     } else if (anchorId === "choker_front" && bp.neck) {
       // Measured neck front: neck.z=-0.0165, skin front Z=+0.042 (+gm.neck + 14mm palm -> Z ~ +0.062)
-      outPoint.set(bp.neck.x + s * 0.026, bp.neck.y - 0.014, bp.neck.z + 0.068 + gm.neck);
+      // Measured neck front is ~Z=+0.042; keep palm visibly clear of the upper chest, not buried in it!
+      outPoint.set(bp.neck.x + s * 0.045, bp.neck.y - 0.012, bp.neck.z + 0.098 + gm.neck);
       outNormal.set(s * 0.26, 0.06, 0.96).normalize();
     } else if (anchorId === "opposite_sleeve") {
       const oppFore = side === "left" ? bp.rightLowerArm : bp.leftLowerArm;
@@ -556,10 +558,11 @@ export class CollisionContactSolver {
         outNormal.set(0, 0.38, 0.92).normalize();
       }
     } else if (anchorId === "skirt_hem" && bp.hips) {
+      // v12.9: palm grips the SIDE seam of the skirt at hip level — elbow-out silhouette, zero thigh merge
       const rx = 0.132 * hipScale + gm.pelvis * 0.65;
-      const rz = 0.088 * hipScale + gm.pelvis + 0.014;
-      outPoint.set(bp.hips.x + s * rx * 0.76, bp.hips.y - 0.115, bp.hips.z + rz);
-      outNormal.set(s * 0.52, 0.18, 0.83).normalize();
+      const rz = 0.088 * hipScale + gm.pelvis;
+      outPoint.set(bp.hips.x + s * (rx + 0.012), bp.hips.y - 0.108, bp.hips.z + rz * 0.42 + 0.010);
+      outNormal.set(s * 0.88, 0.10, 0.46).normalize();
     }
 
     // Use palm-pad radius (12mm) so anchors sit flush ON the outer surface instead of 4cm in empty air!

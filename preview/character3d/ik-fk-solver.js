@@ -56,11 +56,11 @@ export const HAND_GESTURES_3D = {
   },
   surface_cup: {
     Thumb: [0.38, 0.36, 0.22],
-    Index: [0.32, 0.38, 0.24],
-    Middle: [0.34, 0.40, 0.26],
-    Ring: [0.36, 0.42, 0.28],
-    Little: [0.38, 0.44, 0.30],
-    spread: 0.02,
+    Index: [0.28, 0.34, 0.22],
+    Middle: [0.30, 0.36, 0.23],
+    Ring: [0.32, 0.38, 0.25],
+    Little: [0.34, 0.40, 0.27],
+    spread: 0.085,
   },
   delicate_pinch: {
     Thumb: [0.42, 0.38, 0.22],
@@ -727,26 +727,27 @@ export class IkFkSolver {
         new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.14, bp.chest.z + 0.06)
       );
     } else if (poseId === "handshake") {
-      // 7. Handshake: right hand extended forward gracefully
-      const hsPos = new THREE.Vector3(bp.chest.x - 0.16, bp.chest.y + 0.015, bp.chest.z + 0.29);
+      // 7. Handshake: right hand extended forward and clearly OUTSIDE the bust silhouette (waist height),
+      // so the forearm never overlaps the bust from any review camera ("переливается с грудью" fix!)
+      const hsPos = new THREE.Vector3(bp.chest.x - 0.345, bp.chest.y - 0.125, bp.chest.z + 0.28);
       setArm(
         "right",
         hsPos,
-        new THREE.Vector3(0.96, 0.18, 0.20).normalize(),
-        new THREE.Vector3(0.10, -0.14, 0.98).normalize(),
-        new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.16, bp.chest.z - 0.06)
+        new THREE.Vector3(0.94, 0.24, 0.23).normalize(),
+        new THREE.Vector3(0.10, -0.10, 0.98).normalize(),
+        new THREE.Vector3(bp.chest.x - 0.43, bp.chest.y - 0.19, bp.chest.z - 0.06)
       );
     } else if (poseId === "touch_cheek") {
       // 8. Cupping right cheek gently (`palmAnchor - 0.048 * fingerDir` puts palm & fingers right on cheek!)
       const anc = this.collision.getSurfaceAnchor("cheek", "right");
-      const fingerDir = new THREE.Vector3(0.08, 0.94, 0.30).normalize();
-      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
+      const fingerDir = new THREE.Vector3(0.22, 0.86, 0.46).normalize();
+      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.046);
       setArm(
         "right",
         wristPos,
         anc.normal.clone().negate(),
         fingerDir,
-        new THREE.Vector3(bp.chest.x - 0.26, bp.chest.y - 0.08, bp.chest.z + 0.18)
+        new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.06, bp.chest.z + 0.26)
       );
     } else if (poseId === "fix_hair") {
       // 9. Delicately tucking hair behind left ear
@@ -766,20 +767,21 @@ export class IkFkSolver {
       // 10. Pinching neck choker ribbon directly at throat front
       const anc = this.collision.getSurfaceAnchor("choker_front", "right");
       const fingerDir = new THREE.Vector3(0.62, 0.70, 0.34).normalize();
-      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.054);
+      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
       setArm(
         "right",
         wristPos,
         anc.normal.clone().negate(),
         fingerDir,
-        new THREE.Vector3(bp.chest.x - 0.28, bp.chest.y - 0.10, bp.chest.z + 0.16)
+        new THREE.Vector3(bp.chest.x - 0.40, bp.chest.y - 0.02, bp.chest.z + 0.24)
       );
     } else if (poseId === "fix_sleeve") {
       // 11. Two-stage coupled cuff hold (`image-39` fix!):
       // Stage A sets left forearm across chest front; Stage B (in `updateNormalizedBeforeVrm`) locks right fingers
       // directly onto the ACTUAL posed 3D world position of the left wrist cuff!
+      // v12.8: palm rests clearly on the UPPER BELLY below the bust silhouette, not sunk into the chest front
       const bellyZ = bp.spine.z + 0.095 + this.collision.garmentMargins.belly;
-      const leftHold = new THREE.Vector3(bp.chest.x + 0.065, bp.chest.y - 0.055, bellyZ + 0.055);
+      const leftHold = new THREE.Vector3(bp.chest.x + 0.078, bp.chest.y - 0.098, bellyZ + 0.032);
       setArm(
         "left",
         leftHold,
@@ -793,7 +795,7 @@ export class IkFkSolver {
       setArm(
         "right",
         cuffApprox.addScaledVector(rFinger, -0.054),
-        new THREE.Vector3(-0.18, -0.35, -0.92).normalize(),
+        new THREE.Vector3(-0.30, -0.28, -0.91).normalize(),
         rFinger,
         new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.12, bp.chest.z - 0.10)
       );
@@ -802,16 +804,16 @@ export class IkFkSolver {
       for (const side of ["left", "right"]) {
         const s = side === "left" ? 1 : -1;
         const anc = this.collision.getSurfaceAnchor("skirt_hem", side);
-        anc.point.z += 0.022;
-        anc.point.y += 0.028;
-        const fingerDir = new THREE.Vector3(-s * 0.04, -0.93, 0.34).normalize();
-        const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
+        // Grip the hem edge from below: fingers hook UP-FORWARD over the edge, palm flat on the hip side
+        anc.point.z += 0.008;
+        const fingerDir = new THREE.Vector3(-s * 0.06, 0.74, 0.67).normalize();
+        const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.046);
         setArm(
           side,
           wristPos,
           anc.normal.clone().negate(),
           fingerDir,
-          new THREE.Vector3(bp.chest.x + s * 0.32, bp.chest.y - 0.10, bp.chest.z - 0.04)
+          new THREE.Vector3(bp.chest.x + s * 0.47, bp.chest.y - 0.01, bp.chest.z - 0.11)
         );
       }
     }
@@ -876,9 +878,9 @@ export class IkFkSolver {
       // Compute reach across character-local X so 180°/360° turns never invert clavicle protraction!
       const relTarget = entry.target.clone().sub(shoulderWorld).applyQuaternion(qCharFrame.clone().invert());
       const dy = relTarget.y + 0.04;
-      const elev = clamp(dy * 0.48, -0.14, 0.36);
+      const elev = clamp(dy * 0.48, -0.12, 0.24);
       const acrossX = isLeft ? -relTarget.x : relTarget.x;
-      const protract = clamp(acrossX * 0.35, -0.16, 0.26);
+      const protract = clamp(acrossX * 0.35, -0.14, 0.20);
 
       const qClav = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(0, isLeft ? -protract : protract, isLeft ? elev : -elev, "XYZ")

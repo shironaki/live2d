@@ -9,8 +9,8 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
-import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.7";
-import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.7";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=12.9";
+import { ReviewAnnotator } from "./character3d/review-annotator.js?v=12.9";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -417,14 +417,14 @@ async function init() {
             if (activeEngineMode !== "psd2d") {
               hudStatus.textContent =
                 pct > 0
-                  ? `Загрузка 3D-модели Аи v12.7: ${pct}% (${mb} МБ)…`
-                  : `Загрузка 3D-модели Аи v12.7 (${mb} МБ)…`;
+                  ? `Загрузка 3D-модели Аи v12.9: ${pct}% (${mb} МБ)…`
+                  : `Загрузка 3D-модели Аи v12.9 (${mb} МБ)…`;
             }
           },
           onReady: (diag) => {
             window.__aiBoot = { ok: true, stage: "ready", at: Date.now() };
             vrmLoading = false;
-            hudStatus.textContent = `v12.7 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+            hudStatus.textContent = `v12.9 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
           },
           onWardrobeChanged: () => {
             if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
@@ -608,7 +608,7 @@ async function init() {
       }
       await Promise.all(wardrobePromises);
       psd2dSpritesReady = true;
-      hudStatus.textContent = "v12.7 · 📑 2D Инспектор 92 слоёв PSD";
+      hudStatus.textContent = "v12.9 · 📑 2D Инспектор 92 слоёв PSD";
     })();
     return psd2dLoadingPromise;
   }
@@ -1042,7 +1042,7 @@ async function init() {
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
     if (!vrmLoading || mode === "psd2d") {
-      hudStatus.textContent = `v12.7 · ${modeLabels[mode] || modeLabels.character}`;
+      hudStatus.textContent = `v12.9 · ${modeLabels[mode] || modeLabels.character}`;
     }
     if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }
