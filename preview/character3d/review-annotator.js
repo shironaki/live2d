@@ -9,6 +9,21 @@
 
 import * as THREE from "../vendor/three.module.min.js";
 
+/**
+ * Context captured implicitly at pin-creation time for pins recorded before `contactPose` was persisted
+ * (2026-11-27 batch). Lets clicking a legacy pin re-engage the contact pose it was marked in instead of
+ * showing a neutral idle pose that doesn't match the note.
+ */
+const LEGACY_PIN_CONTEXT = {
+  1: { contactPose: "handshake" },
+  2: { contactPose: "touch_cheek" },
+  3: { contactPose: "fix_hair" },
+  4: { contactPose: "fix_choker" },
+  5: { contactPose: "fix_sleeve" },
+  6: { contactPose: "fix_sleeve" },
+  7: { contactPose: "fix_skirt" },
+};
+
 export const REVIEW_CATEGORIES = [
   { id: "garment", labelRu: "👗 Одежда / шов", color: "#ff477e", hex: 0xff477e },
   { id: "appearance", labelRu: "💖 Внешность Аи", color: "#c084fc", hex: 0xc084fc },
@@ -25,6 +40,7 @@ export class ReviewAnnotator {
     this.viewportWrap = isElementArg ? arg1 : opts.viewportWrap || null;
     this._attachedVp = opts.viewport || null;
     this._getVpFn = typeof opts.getVrmViewport === "function" ? opts.getVrmViewport : null;
+    this.options = opts;
     this.getVp = () => this._attachedVp || (this._getVpFn ? this._getVpFn() : null);
 
     this.onCountChanged = opts.onCountChanged || opts.onCountChange || null;
@@ -401,6 +417,7 @@ export class ReviewAnnotator {
         : null,
       outfit: vp?.getWardrobeState?.() || null,
       pose: vp?.getDiagnostics?.()?.currentClip || "idle",
+      contactPose: vp?.getDiagnostics?.()?.activeContactPose || null,
       createdAt: new Date().toISOString(),
     };
 
@@ -553,6 +570,28 @@ export class ReviewAnnotator {
     const pin = this.pins.find((p) => p.id === pinId);
     const vp = this.getVp();
     if (!pin || !vp) return;
+    // Restore the exact review context the pin was captured in (locomotion → contact pose → outfit),
+    // otherwise clicking a pin shows a neutral pose that doesn't match the marked defect.
+    const ctx = LEGACY_PIN_CONTEXT[pin.num] || {};
+    const locomotion = pin.pose || ctx.pose || "idle";
+    const contactPose = pin.contactPose || ctx.contactPose || null;
+    try {
+      vp.setLocomotion?.(locomotion);
+    } catch (e) {
+      console.warn("Pin locomotion restore failed:", e);
+    }
+    try {
+      vp.setContactPose?.(contactPose);
+    } catch (e) {
+      console.warn("Pin contact pose restore failed:", e);
+    }
+    try {
+      if (typeof this.options?.onRestorePinContext === "function") {
+        this.options.onRestorePinContext(pin);
+      }
+    } catch (e) {
+      console.warn("Pin outfit restore failed:", e);
+    }
     if (pin.camera?.pos && pin.camera?.target) {
       vp.flyCameraTo(pin.camera.pos, pin.camera.target, pin.camera.fov || 30);
     }

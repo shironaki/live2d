@@ -381,6 +381,18 @@ async function init() {
           document.getElementById("btn-quick-review")?.classList.toggle("active", Boolean(active));
           document.getElementById("btn-review-mode-left")?.classList.toggle("active", Boolean(active));
         },
+        onRestorePinContext: (pin) => {
+          const presetId = pin?.outfit?.presetId;
+          if (presetId && typeof wardrobe?.applyPreset === "function") {
+            try {
+              wardrobe.applyPreset(presetId);
+              clothPhysics?.repairAll?.();
+              refreshWardrobeSelectors(presetId);
+            } catch (errPreset) {
+              console.warn("Pin outfit preset restore failed:", errPreset);
+            }
+          }
+        },
       });
     } catch (errAnnot) {
       console.warn("ReviewAnnotator init skipped:", errAnnot);
