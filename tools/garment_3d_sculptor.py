@@ -1205,18 +1205,19 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
 
     trim_mask = (py > (y_top_v - 0.008)) | (py < (y_bot_v + 0.0055))
     new_uv[trim_mask, 1] = 0.10
-    # Real underwear, not a second skin: rolled-edge waistband/leg openings (+4.2mm),
-    # body shell at +3.4mm — and a +4.6mm BRIDGE over the crotch gusset so the shell
+    # Real underwear, not a second skin: rolled-edge waistband/leg openings (+5.0mm),
+    # body shell at +3.7mm — and a +6.5mm BRIDGE over the crotch gusset so the shell
     # spans the fold instead of being squeezed onto the skin in deep hip flexion (sit/run/pirouette)!
-    d_out = np.where(trim_mask, 0.0050, 0.0037).astype(np.float32)
+    d_out = np.where(trim_mask, 0.0062, 0.0050).astype(np.float32)
     side_band = (np.abs(px) > 0.082) & (py < 0.922) & (py > 0.836)
-    d_out = np.where(side_band, d_out + 0.0022, d_out).astype(np.float32)
+    d_out = np.where(side_band, d_out + 0.0028, d_out).astype(np.float32)
     gusset = np.clip((0.874 - py) / 0.030, 0.0, 1.0) * np.clip((0.088 - np.abs(px)) / 0.046, 0.0, 1.0)
     smooth_g = gusset * gusset * (3.0 - 2.0 * gusset)
     # Under-butt band (builder back = +Z): bridging the glute crease when the hip flexes 90° in `sit`/deep lunges!
-    backfold = np.clip((0.880 - py) / 0.030, 0.0, 1.0) * np.clip((pz - 0.005) / 0.045, 0.0, 1.0) * np.clip((0.165 - np.abs(px)) / 0.055, 0.0, 1.0)
+    # v12.7: widened mask + thicker bridge — measured up to ~1315 shell verts dipped below the skin in `spin_dance`.
+    backfold = np.clip((0.888 - py) / 0.036, 0.0, 1.0) * np.clip((pz + 0.010) / 0.055, 0.0, 1.0) * np.clip((0.175 - np.abs(px)) / 0.060, 0.0, 1.0)
     smooth_bf = backfold * backfold * (3.0 - 2.0 * backfold)
-    d_out = (d_out + 0.0046 * smooth_g + 0.0034 * smooth_bf).astype(np.float32)
+    d_out = (d_out + 0.0065 * smooth_g + 0.0055 * smooth_bf).astype(np.float32)
     skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
     shell = solidify_3d_shell(
         pp,
@@ -1228,7 +1229,7 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0026,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0028),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0036),
     )
     shell = shell
 

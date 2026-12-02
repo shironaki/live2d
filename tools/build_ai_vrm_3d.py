@@ -1143,7 +1143,7 @@ def main() -> None:
     configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v12.3"
+    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v12.7"
     vrm_meta["author"] = "PolyOne Female Base Mesh + Human Skeleton + VRoid CC0 + Ai 3D Studio Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
@@ -1161,7 +1161,7 @@ def main() -> None:
     out_vrm = VRM_DIR / "Ai_Canonical_3D.vrm"
     out_bytes = pack_glb(gltf, bytes(new_bin))
     out_vrm.write_bytes(out_bytes)
-    print(f"4. Wrote {out_vrm.name} v12.3 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
+    print(f"4. Wrote {out_vrm.name} v12.7 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
 
     skin_v_used = np.unique(all_skin_tris)
     dress_vrm_path = GARMENT_DIR / "Ai_Gothic_Dress_3D.vrm"
@@ -1178,7 +1178,7 @@ def main() -> None:
 
     manifest = {
         "schemaVersion": 5,
-        "version": "12.0.0",
+        "version": "12.7.0",
         "character": "Ai",
         "nameRu": "Аи",
         "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",

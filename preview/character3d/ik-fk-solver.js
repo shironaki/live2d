@@ -1270,9 +1270,9 @@ export class IkFkSolver {
     // 9c. 📌 Contact-pose & manual-drag hand non-penetration: even if the resolved arm target lands inside
     //     the bust/ribcage/pelvis, the FINAL solved palm is pushed OUT of the body (re-solving the arm).
     if (this.activeContactPose || this.ikTargets.has("ik_arm_l") || this.ikTargets.has("ik_arm_r")) {
-      const palmR = this.activeContactPose ? 0.014 : 0.012;
-      const segR = this.activeContactPose ? 0.022 : 0.024;
-      for (let iter = 0; iter < 3; iter++) {
+      const palmR = this.activeContactPose ? 0.02 : 0.016;
+      const segR = this.activeContactPose ? 0.028 : 0.026;
+      for (let iter = 0; iter < 4; iter++) {
         this.vrm.humanoid.update();
         this.vrm.scene.updateMatrixWorld(true);
         let pushed = false;
