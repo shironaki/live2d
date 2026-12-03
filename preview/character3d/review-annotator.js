@@ -122,7 +122,7 @@ export class ReviewAnnotator {
     this.editorCard.innerHTML = `
       <div class="rpe-header">
         <span class="rpe-title" id="rpe-title">Метка #1</span>
-        <span class="rpe-target" id="rpe-target">Кожаная косуха</span>
+        <span class="rpe-target" id="rpe-target">3D-метка</span>
       </div>
       <div class="rpe-cats" id="rpe-cats">
         ${REVIEW_CATEGORIES.map(

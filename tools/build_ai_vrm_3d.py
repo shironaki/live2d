@@ -59,6 +59,7 @@ from garment_3d_sculptor import (  # noqa: E402
     generate_gothic_lace_garment_texture,
     generate_sheer_black_stocking_texture,
     merge_topological_seams_and_normals,
+    panties_pose_ease_deltas,
     read_accessor,
     sculpt_body_to_female_base_mesh,
 )
@@ -1094,6 +1095,7 @@ def main() -> None:
         ("M_Ai_Sleeves_3D", tex_lace, [0.48, 0.28, 0.38, 1.0], sleeves_geom),
     ]
 
+    panties_morph_acc = None
     for mat_name, tex_i, shade_c, (gp, gn, gu, gj, gw, gt) in prim_specs:
         mat_i = append_mtoon_material(mat_name, tex_i, shade_c)
         a_pos = append_acc(gp.astype(np.float32), 5126, "VEC3", 34962)
@@ -1102,7 +1104,7 @@ def main() -> None:
         a_j0 = append_acc(gj.astype(np.uint16), 5123, "VEC4", 34962)
         a_w0 = append_acc(gw.astype(np.float32), 5126, "VEC4", 34962)
         a_idx = append_acc(gt.reshape(-1).astype(np.uint32), 5125, "SCALAR", 34963)
-        body_mesh["primitives"].append({
+        prim = {
             "attributes": {
                 "POSITION": a_pos,
                 "NORMAL": a_nrm,
@@ -1113,7 +1115,17 @@ def main() -> None:
             "indices": a_idx,
             "material": mat_i,
             "mode": 4,
-        })
+        }
+        if mat_name == "M_Ai_Panties_3D":
+            # `Ai_Panties_PoseEase`: lifts the gusset out of the thigh sandwich + inflates strain zones;
+            # influence driven per-frame by locomotion mode (0 in idle = unchanged slim fit)!
+            a_morph = append_acc(panties_pose_ease_deltas(gp.astype(np.float32), gn.astype(np.float32)), 5126, "VEC3", 34962)
+            prim["targets"] = [{"POSITION": a_morph}]
+            panties_morph_acc = a_morph
+        body_mesh["primitives"].append(prim)
+    if panties_morph_acc is not None:
+        body_mesh["weights"] = [0.0]
+        body_mesh["extras"] = {"targetNames": ["Ai_Panties_PoseEase"]}
 
     # Assign `M_Ai_Skin_Shins_3D` to `prim 1` and append the remaining seamless shared-vertex skin occlusion zones!
     skin_mat_idx = body_mesh["primitives"][0]["material"]
@@ -1143,7 +1155,7 @@ def main() -> None:
     configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v12.8"
+    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v13.0"
     vrm_meta["author"] = "PolyOne Female Base Mesh + Human Skeleton + VRoid CC0 + Ai 3D Studio Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
@@ -1161,7 +1173,7 @@ def main() -> None:
     out_vrm = VRM_DIR / "Ai_Canonical_3D.vrm"
     out_bytes = pack_glb(gltf, bytes(new_bin))
     out_vrm.write_bytes(out_bytes)
-    print(f"4. Wrote {out_vrm.name} v12.8 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
+    print(f"4. Wrote {out_vrm.name} v13.0 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
 
     skin_v_used = np.unique(all_skin_tris)
     dress_vrm_path = GARMENT_DIR / "Ai_Gothic_Dress_3D.vrm"
@@ -1178,7 +1190,7 @@ def main() -> None:
 
     manifest = {
         "schemaVersion": 5,
-        "version": "12.8.0",
+        "version": "13.0.0",
         "character": "Ai",
         "nameRu": "Аи",
         "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",

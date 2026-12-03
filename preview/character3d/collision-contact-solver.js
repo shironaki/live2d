@@ -539,8 +539,8 @@ export class CollisionContactSolver {
       outNormal.set(s * 0.78, -0.14, 0.61).normalize().applyQuaternion(qHead);
     } else if (anchorId === "hair_ear" && bp.head) {
       // Keep the palm clearly OUTSIDE the side-hair shell and FORWARD of the temple strands (head front tip ~ +0.085) — 124mm out, 72mm forward!
-      // v12.8: palm held 148mm out / 58mm forward — clear of the long side-hair shell near the ear
-      const localOff = new THREE.Vector3(s * 0.148, 0.066, 0.058).applyQuaternion(qHead);
+      // v13.0: palm held 172mm out / 82mm forward — clear of BOTH the side-hair shell and the head (pin "рука сливается с волосами/с головой"!)
+      const localOff = new THREE.Vector3(s * 0.172, 0.078, 0.082).applyQuaternion(qHead);
       outPoint.copy(bp.head).add(localOff);
       outNormal.set(s * 0.85, 0.12, 0.50).normalize().applyQuaternion(qHead);
     } else if (anchorId === "choker_front" && bp.neck) {

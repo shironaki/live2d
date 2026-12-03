@@ -248,7 +248,7 @@ export class AnimationController {
     const newRight = rWrist.clone();
 
     if (!lManual) {
-      const cW = collision.resolveSphereVsBody(newLeft, 0.020);
+      const cW = collision.resolveSphereVsBody(newLeft, 0.022);
       if (cW.collided) newLeft.copy(cW.point);
       const midOffset = new THREE.Vector3().subVectors(lMid, lWrist);
       const cM = collision.resolveSphereVsBody(newLeft.clone().add(midOffset), 0.018);
@@ -259,13 +259,13 @@ export class AnimationController {
         if (cT.collided) newLeft.copy(cT.point).sub(tipOffset);
       }
       if (lElbow) {
-        const fPush = collision.resolveSegmentVsTorso(lElbow, newLeft, 0.020);
+        const fPush = collision.resolveSegmentVsTorso(lElbow, newLeft, 0.024);
         if (fPush.lengthSq() > 1e-6) newLeft.add(fPush);
       }
     }
 
     if (!rManual) {
-      const cR = collision.resolveSphereVsBody(newRight, 0.020);
+      const cR = collision.resolveSphereVsBody(newRight, 0.022);
       if (cR.collided) newRight.copy(cR.point);
       const midOffset = new THREE.Vector3().subVectors(rMid, rWrist);
       const cM = collision.resolveSphereVsBody(newRight.clone().add(midOffset), 0.018);
@@ -276,7 +276,7 @@ export class AnimationController {
         if (cT.collided) newRight.copy(cT.point).sub(tipOffset);
       }
       if (rElbow) {
-        const fPush = collision.resolveSegmentVsTorso(rElbow, newRight, 0.020);
+        const fPush = collision.resolveSegmentVsTorso(rElbow, newRight, 0.024);
         if (fPush.lengthSq() > 1e-6) newRight.add(fPush);
       }
     }

@@ -70,6 +70,14 @@ export const HAND_GESTURES_3D = {
     Little: [0.76, 0.84, 0.58],
     spread: 0.04,
   },
+  cuff_hold: {
+    Thumb: [0.52, 0.52, 0.32],
+    Index: [0.30, 0.38, 0.22],
+    Middle: [0.56, 0.64, 0.40],
+    Ring: [0.64, 0.74, 0.47],
+    Little: [0.72, 0.82, 0.54],
+    spread: 0.05,
+  },
   peace: {
     Thumb: [0.55, 0.65, 0.45],
     Index: [-0.05, 0.0, 0.0],
@@ -176,7 +184,7 @@ export const CONTACT_POSES_3D = {
   fix_sleeve: {
     id: "fix_sleeve",
     labelRu: "Поправить рукав",
-    gesture: "delicate_pinch",
+    gesture: "cuff_hold",
     spineEuler: [0.04, -0.06, 0.0],
     headEuler: [0.10, 0.08, -0.03],
   },
@@ -740,8 +748,8 @@ export class IkFkSolver {
     } else if (poseId === "touch_cheek") {
       // 8. Cupping right cheek gently (`palmAnchor - 0.048 * fingerDir` puts palm & fingers right on cheek!)
       const anc = this.collision.getSurfaceAnchor("cheek", "right");
-      const fingerDir = new THREE.Vector3(0.22, 0.86, 0.46).normalize();
-      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.046);
+      const fingerDir = new THREE.Vector3(0.20, 0.82, 0.52).normalize();
+      const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.038);
       setArm(
         "right",
         wristPos,
@@ -790,12 +798,13 @@ export class IkFkSolver {
         new THREE.Vector3(bp.chest.x + 0.32, bp.chest.y - 0.14, bp.chest.z + 0.04)
       );
       // Initial right-arm target (refined post-left-solve to sub-millimeter cuff contact!)
-      const rFinger = new THREE.Vector3(0.50, 0.22, 0.84).normalize();
+      // v13.0: hand rolled onto the TOP of the cuff — back of the hand toward the camera, no "twisted cyst" twist!
+      const rFinger = new THREE.Vector3(0.55, 0.30, 0.78).normalize();
       const cuffApprox = leftHold.clone().add(new THREE.Vector3(0.048, 0.012, 0.022 + this.collision.garmentMargins.arm));
       setArm(
         "right",
         cuffApprox.addScaledVector(rFinger, -0.054),
-        new THREE.Vector3(-0.30, -0.28, -0.91).normalize(),
+        new THREE.Vector3(-0.52, -0.10, -0.84).normalize(),
         rFinger,
         new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y - 0.12, bp.chest.z - 0.10)
       );
