@@ -1155,20 +1155,16 @@ def reweight_leg_openings(pos, j0, w0, joint_names):
 
 
 def panties_pose_ease_deltas(pos: np.ndarray, nrm: np.ndarray) -> np.ndarray:
-    """Rest-pose morph target `Ai_Panties_PoseEase` for the panty shell (builder frame: FRONT = -Z).
+    """Rest-pose morph target `Ai_Panties_PoseEase` for the shell (builder frame: FRONT = -Z).
 
-    The static shell gets SANDWICHED between the thighs past ~60° hip flexion (sit) and the
-    hip crest bulges through the shell in pirouettes (spin_dance) — measured >12 mm of body
-    penetration. No static offset can fix this (idle would become a diaper), so this morph
-    LIFTS the center gusset UP out of the thigh sandwich and INFLATES the three strain zones;
-    runtime drives influence 0→1 by locomotion mode (0 in idle = unchanged slim fit).
-
-    Zones: (1) center gusset/fork — vertical lift out of the sandwich, (2) under-butt bridge —
-    outward, (3) outer side panels at the leg openings — outward in X, (4) front crest — outward.
+    The target lifts the center fork and gives the under-butt bridge a restrained outward ease.
+    Side-panel expansion is deliberately disabled because it raised the leg-opening rim into
+    the thighs; front-crest expansion is nearly zero for the same reason. Runtime only enables
+    this target for measured walk/run modes; sit/spin stay at the static shell baseline until
+    a pose-specific cloth/deformation solution is available.
     """
     x, y, z = pos[:, 0], pos[:, 1], pos[:, 2]
     ax = np.abs(x)
-    sx = np.sign(x)
 
     def _sm(t: np.ndarray) -> np.ndarray:
         return t * t * (3.0 - 2.0 * t)
@@ -1180,19 +1176,18 @@ def panties_pose_ease_deltas(pos: np.ndarray, nrm: np.ndarray) -> np.ndarray:
     delta[:, 1] += 0.021 * fork
     delta[:, 2] += -0.003 * fork
 
-    # (2) Under-butt bridge (builder back = +Z): push outward along shell normal
+    # (2) Under-butt bridge (builder back = +Z): push outward along shell normal.
+    # v13.1: emphasize the deep-fold bridge, which is the actual sit/spin failure zone.
     bf = _sm(np.clip((0.907 - y) / 0.050, 0.0, 1.0)) * _sm(np.clip((z - 0.012) / 0.055, 0.0, 1.0)) * _sm(np.clip((0.185 - ax) / 0.065, 0.0, 1.0))
-    delta += (nrm * (0.013 * bf)[:, None]).astype(np.float32)
-    delta[:, 1] += 0.005 * bf
+    delta += (nrm * (0.018 * bf)[:, None]).astype(np.float32)
+    delta[:, 1] += 0.007 * bf
 
-    # (3) Outer side panels over the leg openings: push outward in |X|
-    sd = _sm(np.clip((ax - 0.078) / 0.045, 0.0, 1.0)) * _sm(np.clip((0.906 - y) / 0.045, 0.0, 1.0)) * _sm(np.clip((y - 0.832) / 0.030, 0.0, 1.0))
-    delta[:, 0] += sx * 0.0105 * sd
-    delta[:, 1] += 0.0035 * sd
+    # (3) Side-panel expansion disabled: it lifted the leg-opening rim into the thighs and
+    # regressed sit/spin OUTER<1mm counts. Leave the edge's designed silhouette untouched.
 
-    # (4) Front crest (mons/upper front): push outward along shell normal
+    # (4) Front crest: greatly reduced; the original broad inflation generated a rim bulge.
     cr = _sm(np.clip((y - 0.878) / 0.030, 0.0, 1.0)) * _sm(np.clip((-z - 0.004) / 0.050, 0.0, 1.0)) * _sm(np.clip((0.185 - ax) / 0.065, 0.0, 1.0))
-    delta += (nrm * (0.0095 * cr)[:, None]).astype(np.float32)
+    delta += (nrm * (0.0020 * cr)[:, None]).astype(np.float32)
 
     return delta
 
@@ -1272,7 +1267,7 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0026,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0036),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0060),
     )
     shell = shell
 

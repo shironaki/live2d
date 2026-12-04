@@ -428,6 +428,48 @@ export class ReviewAnnotator {
     if (this.onCountChanged) this.onCountChanged(this.pins.length + this.strokes.length, this.mode !== "off");
   }
 
+  _pinTargetLabel(pin) {
+    const garmentLabels = {
+      panties: "3D-трусики",
+      bra: "3D-бюстгальтер",
+      jacket: "Косуха",
+      sleeves: "Рукава",
+      skirt: "Юбка",
+      dress: "Платье",
+      choker: "Чокер",
+      stockings: "Чулки",
+      garters: "Гартер",
+      boots: "Берцы",
+      heels: "Туфли",
+    };
+    const boneLabels = {
+      head: "голова",
+      neck: "шея",
+      chest: "грудь",
+      upperChest: "верх груди",
+      spine: "корпус",
+      hips: "таз",
+      leftShoulder: "левое плечо",
+      rightShoulder: "правое плечо",
+      leftUpperArm: "левая плечевая часть руки",
+      rightUpperArm: "правая плечевая часть руки",
+      leftLowerArm: "левое предплечье",
+      rightLowerArm: "правое предплечье",
+      leftHand: "левая кисть",
+      rightHand: "правая кисть",
+      leftUpperLeg: "левое бедро",
+      rightUpperLeg: "правое бедро",
+      leftLowerLeg: "левая голень",
+      rightLowerLeg: "правая голень",
+      leftFoot: "левая стопа",
+      rightFoot: "правая стопа",
+    };
+    if (pin?.garmentId && garmentLabels[pin.garmentId]) return garmentLabels[pin.garmentId];
+    const isBody = /Body|Skin/i.test(`${pin?.meshName || ""} ${pin?.matName || ""}`);
+    const part = boneLabels[pin?.boneName] || pin?.boneName || "3D-точка";
+    return isBody ? `Тело Аи · ${part}` : (pin?.garmentRu || "3D-метка");
+  }
+
   _attachPinVisuals(pin) {
     const vp = this.getVp();
     const catDef = REVIEW_CATEGORIES.find((c) => c.id === pin.category) || REVIEW_CATEGORIES[0];
@@ -469,7 +511,7 @@ export class ReviewAnnotator {
       this._pinDomEls.set(pin.id, el);
     }
     el.style.setProperty("--pin-color", catDef.color);
-    el.title = `#${pin.num} [${pin.garmentRu}]: ${pin.text || "(нажмите, чтобы подписать)"}`;
+    el.title = `#${pin.num} [${this._pinTargetLabel(pin)}]: ${pin.text || "(нажмите, чтобы подписать)"}`;
     el.innerHTML = `<span class="rpb-num">#${pin.num}</span>${
       pin.text ? `<span class="rpb-snippet">${this._escapeHtml(pin.text.slice(0, 26))}${pin.text.length > 26 ? "…" : ""}</span>` : ""
     }`;
@@ -479,7 +521,7 @@ export class ReviewAnnotator {
     this._editingPinId = pin.id;
     this.editorCard.hidden = false;
     this.editorCard.querySelector("#rpe-title").textContent = `Метка #${pin.num}`;
-    this.editorCard.querySelector("#rpe-target").textContent = `${pin.garmentRu} · ${pin.boneName || "3D"}`;
+    this.editorCard.querySelector("#rpe-target").textContent = this._pinTargetLabel(pin);
 
     for (const b of this.editorCard.querySelectorAll("[data-rcat]")) {
       b.classList.toggle("active", b.dataset.rcat === pin.category);
@@ -514,7 +556,7 @@ export class ReviewAnnotator {
     this._renderPinList();
     this._persistToServer(true);
     if (this.onToast) {
-      this.onToast(`📌 Метка #${pin.num} сохранена`, `${pin.garmentRu}: «${pin.text}»`);
+      this.onToast(`📌 Метка #${pin.num} сохранена`, `${this._pinTargetLabel(pin)}: «${pin.text}»`);
     }
   }
 
@@ -616,7 +658,7 @@ export class ReviewAnnotator {
               <div class="rpl-item" data-pinid="${p.id}">
                 <span class="rpl-dot" style="background:${cat.color}">#${p.num}</span>
                 <div class="rpl-body">
-                  <div class="rpl-part">${this._escapeHtml(p.garmentRu)}</div>
+                  <div class="rpl-part">${this._escapeHtml(this._pinTargetLabel(p))}</div>
                   <div class="rpl-note">${this._escapeHtml(p.text || "(без подписи)")}</div>
                 </div>
                 <button class="rpl-del" data-delpin="${p.id}" title="Удалить метку">✕</button>
@@ -781,7 +823,7 @@ export class ReviewAnnotator {
       const cat = REVIEW_CATEGORIES.find((c) => c.id === p.category)?.labelRu || p.category;
       const xyz = (p.worldPos || []).map((v) => Number(v).toFixed(3)).join(", ");
       lines.push(
-        `- **#${p.num}** [${cat}] **${p.garmentRu}** (\`mesh=${p.meshName}\`, \`mat=${p.matName}\`, \`bone=${p.boneName}\`, \`xyz=[${xyz}]\`): ${p.text || "(без описания)"}`
+        `- **#${p.num}** [${cat}] **${this._pinTargetLabel(p)}** (\`mesh=${p.meshName}\`, \`mat=${p.matName}\`, \`bone=${p.boneName}\`, \`xyz=[${xyz}]\`): ${p.text || "(без описания)"}`
       );
     }
     if (this.strokes.length > 0) {

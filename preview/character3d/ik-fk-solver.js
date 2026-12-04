@@ -787,9 +787,13 @@ export class IkFkSolver {
       // 11. Two-stage coupled cuff hold (`image-39` fix!):
       // Stage A sets left forearm across chest front; Stage B (in `updateNormalizedBeforeVrm`) locks right fingers
       // directly onto the ACTUAL posed 3D world position of the left wrist cuff!
-      // v12.8: palm rests clearly on the UPPER BELLY below the bust silhouette, not sunk into the chest front
-      const bellyZ = bp.spine.z + 0.095 + this.collision.garmentMargins.belly;
-      const leftHold = new THREE.Vector3(bp.chest.x + 0.078, bp.chest.y - 0.098, bellyZ + 0.032);
+      // v13.1: move the held cuff from the belly/navel up to the left upper-chest/shoulder line;
+      // this makes the hand-to-wrist contact read as adjusting a sleeve rather than clasped hands.
+      const leftHold = new THREE.Vector3(
+        bp.chest.x + 0.17,
+        bp.chest.y + 0.16,
+        bp.chest.z + 0.10 + this.collision.garmentMargins.arm
+      );
       setArm(
         "left",
         leftHold,
@@ -1051,7 +1055,12 @@ export class IkFkSolver {
       const twistQ = new THREE.Quaternion(proj.x, proj.y, proj.z, relQ.w).normalize();
       let twistAng = 2 * Math.acos(clamp(Math.abs(twistQ.w), 0, 1));
       if (twistAng > Math.PI) twistAng -= 2 * Math.PI;
-      const clampedShare = clamp(twistAng * 0.55, -1.15, 1.15);
+      // Cheek contact was visibly narrowing the forearm in the steep review angle. Keep more
+      // of the required palm rotation at the wrist for this pose instead of candy-wrapping the
+      // slim radius/ulna forearm; the normal 55/45 split remains for other IK contacts.
+      const forearmTwistShare = this.activeContactPose === "touch_cheek" ? 0.38 : 0.55;
+      const forearmTwistLimit = this.activeContactPose === "touch_cheek" ? 0.88 : 1.15;
+      const clampedShare = clamp(twistAng * forearmTwistShare, -forearmTwistLimit, forearmTwistLimit);
       const signTwist = (relQ.x * localForeAxis.x) * (relQ.w >= 0 ? 1 : -1) >= 0 ? 1 : -1;
       const qForeTwist = new THREE.Quaternion().setFromAxisAngle(b1Lower, signTwist * clampedShare);
       qLowerWorld = qForeTwist.multiply(qLowerWorld);
@@ -1090,12 +1099,16 @@ export class IkFkSolver {
     const forceOverride = Boolean(this.activeContactPose) || this.userSelectedGesture || !clipHasFingerTracks;
     if (!forceOverride) return;
 
-    const preset = HAND_GESTURES_3D[this.handGesture] || HAND_GESTURES_3D.natural;
     const hum = this.vrm.humanoid;
     const k = 1 - Math.exp(-12.0 * dt);
     const microWave = Math.sin(this._time * 2.0) * 0.025;
 
     for (const side of ["left", "right"]) {
+      // In the cuff-adjust gesture, the left hand presents a relaxed wrist while the right
+      // hand grips the cuff. Giving both hands the same curled preset made the pose read as
+      // clasped hands instead of a one-hand cuff adjustment.
+      const gestureId = this.activeContactPose === "fix_sleeve" && side === "left" ? "natural" : this.handGesture;
+      const preset = HAND_GESTURES_3D[gestureId] || HAND_GESTURES_3D.natural;
       const sign = side === "left" ? 1 : -1;
       for (let fIdx = 0; fIdx < FINGER_NAMES.length; fIdx++) {
         const fName = FINGER_NAMES[fIdx];

@@ -1,4 +1,4 @@
-# v13.0 — full sweep status (honest, 2026-12-03)
+# v13.0 — historical first-pass status (superseded by `REVIEW_FIXES_13.1.md`)
 
 > Chained on v12.9 (fc94548). Nothing below is user-accepted; live confirmation required per pin.
 

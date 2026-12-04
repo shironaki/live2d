@@ -35,6 +35,7 @@ export class AnimationController {
       right: new THREE.Vector3(),
     };
     this._kneeSpreadRad = 0;
+    this._spinKneeCenterRad = 0;
 
     this.mixer.addEventListener("finished", (ev) => {
       if (ev.action === this.currentAction) {
@@ -223,6 +224,29 @@ export class AnimationController {
         if (lLeg && rLeg) {
           lLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -this._kneeSpreadRad)));
           rLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, this._kneeSpreadRad)));
+          hum.update();
+          collision.updateBodyVolumes();
+        }
+      }
+    }
+
+    // 2b. Pirouette leg-span limiter. The source spin clip briefly throws the knees ~0.35m
+    // apart, which reads like a dislocated hip in the marked frame. Gently center only the
+    // unassisted spin stance above a natural maximum; do not clamp the hip turn or knee bend.
+    if (!ikSolver.ikTargets.has("ik_leg_l") && !ikSolver.ikTargets.has("ik_leg_r") && bp.leftLowerLeg && bp.rightLowerLeg) {
+      const isSpinPose = this.currentClipId === "spin_dance";
+      const maxSpinKneeSpan = 0.30 * (collision.proportions.hipScale || 1.0);
+      const excess = isSpinPose ? Math.max(0, bp.leftLowerLeg.distanceTo(bp.rightLowerLeg) - maxSpinKneeSpan) : 0;
+      const goalCenter = Math.min(0.16, excess * 1.35);
+      const kCenter = 1 - Math.exp(-14.0 * safeDt);
+      this._spinKneeCenterRad += (goalCenter - this._spinKneeCenterRad) * kCenter;
+      if (this._spinKneeCenterRad > 0.001) {
+        const lLeg = hum.getNormalizedBoneNode("leftUpperLeg");
+        const rLeg = hum.getNormalizedBoneNode("rightUpperLeg");
+        if (lLeg && rLeg) {
+          // Opposite sign to the minimum-separation guard: rotate both femurs toward the center.
+          lLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, this._spinKneeCenterRad)));
+          rLeg.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -this._spinKneeCenterRad)));
           hum.update();
           collision.updateBodyVolumes();
         }

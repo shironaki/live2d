@@ -23,45 +23,47 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.0";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.0";
-import { AnimationController } from "./animation-controller.js?v=13.0";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.0";
-import { HairPhysicsController } from "./hair-physics.js?v=13.0";
-import { ClothPhysicsController } from "./cloth-physics.js?v=13.0";
-import { InteractionController } from "./interaction-controller.js?v=13.0";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.0";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.0";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.1";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.1";
+import { AnimationController } from "./animation-controller.js?v=13.1";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.1";
+import { HairPhysicsController } from "./hair-physics.js?v=13.1";
+import { ClothPhysicsController } from "./cloth-physics.js?v=13.1";
+import { InteractionController } from "./interaction-controller.js?v=13.1";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.1";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.1";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.0";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.0";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.1";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.1";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
 
-/** `Ai_Panties_PoseEase` morph influence per locomotion mode — lifts the gusset out of the
- * thigh sandwich (sit) and inflates strain zones (spin_dance). 0 in idle = unchanged slim fit. */
+/** `Ai_Panties_PoseEase` influence is mode-gated by measured clearance results. The
+ * pose-ease target improves run (<1 mm outer contacts 221→185 on the QA frame), but its
+ * nonzero sit/spin influence regressed those modes, so they intentionally stay at baseline
+ * until a pose-specific cloth/deformation solution is available. */
 const PANTY_POSE_EASE_BY_LOCOMOTION = {
   idle: 0.0,
   look_around: 0.0,
   walk: 0.35,
-  catwalk_turn: 0.35,
+  catwalk_turn: 0.0,
   run: 0.6,
-  jump: 0.5,
-  sit: 1.0,
-  spin_dance: 0.9,
-  clapping: 0.25,
-  stretch: 0.45,
-  greeting: 0.15,
-  farewell: 0.15,
-  angry: 0.2,
-  sad: 0.2,
-  shy: 0.2,
-  surprised: 0.2,
-  thinking: 0.1,
-  talking: 0.1,
-  sleepy: 0.3,
-  v_sign: 0.1,
+  jump: 0.0,
+  sit: 0.0,
+  spin_dance: 0.0,
+  clapping: 0.0,
+  stretch: 0.0,
+  greeting: 0.0,
+  farewell: 0.0,
+  angry: 0.0,
+  sad: 0.0,
+  shy: 0.0,
+  surprised: 0.0,
+  thinking: 0.0,
+  talking: 0.0,
+  sleepy: 0.0,
+  v_sign: 0.0,
 };
 
 export { CONTACT_POSES_3D, HAND_GESTURES_3D, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D };
@@ -1482,8 +1484,8 @@ export class VrmCharacterViewport {
     return deg;
   }
 
-  /** Resolve (once) the panty SkinnedMesh and ease `Ai_Panties_PoseEase` influence toward the
-   * locomotion target — lifts the gusset out of the thigh sandwich in sit/spin without changing idle. */
+  /** Resolve (once) the panty SkinnedMesh and ease `Ai_Panties_PoseEase` toward the
+   * measured locomotion target; non-regressing sit/spin are intentionally left at baseline. */
   _updatePantyPoseEase(locomotionMode) {
     if (this._pantyPoseEaseMesh === undefined) {
       this._pantyPoseEaseMesh = null;
