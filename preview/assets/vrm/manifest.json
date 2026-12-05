@@ -1,6 +1,6 @@
 {
   "schemaVersion": 5,
-  "version": "13.1.0",
+  "version": "13.2.0",
   "character": "Ai",
   "nameRu": "Аи",
   "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",

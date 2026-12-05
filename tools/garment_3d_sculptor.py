@@ -615,7 +615,7 @@ def sculpt_body_to_female_base_mesh(pos_all: np.ndarray, skin_vert_indices: np.n
     """Conform Аи's `Body_00_SKIN` vertices directly toward `PolyOne Female Base Mesh` feminine proportions:
       - Fuller, uplifted natural bust (+14mm forward projection, defined sternum cleavage valley)
       - Narrowed toned hourglass waist (-8% lateral cinch, subtle navel contour)
-      - Rounded feminine hips, glutes & upper thighs (+5.5% hip curve, +9mm glute fullness)
+      - Rounded feminine hips, glutes & upper thighs (+5.2% hip curve, +14.5mm glute fullness)
     """
     out = pos_all.copy()
     pts = out[skin_vert_indices].copy()
@@ -644,7 +644,7 @@ def sculpt_body_to_female_base_mesh(pos_all: np.ndarray, skin_vert_indices: np.n
     wy_hip = np.exp(-(((y - 0.875) / 0.075) ** 2)) * (ax < 0.185).astype(np.float32)
     pts[:, 0] *= 1.0 + 0.052 * wy_hip
     glute_back = np.clip((z - 0.015) / 0.065, 0.0, 1.0) * np.exp(-(((ax - 0.056) / 0.052) ** 2))
-    pts[:, 2] += 0.0095 * wy_hip * glute_back
+    pts[:, 2] += 0.0145 * wy_hip * glute_back
 
     out[skin_vert_indices] = pts
     return out
@@ -1267,7 +1267,7 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0026,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0060),
+        skin_guard=(skin_ref[0], skin_n_ref, 0.0080),
     )
 
     hips_idx = joint_names.index("J_Bip_C_Hips")

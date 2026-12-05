@@ -787,12 +787,12 @@ export class IkFkSolver {
       // 11. Two-stage coupled cuff hold (`image-39` fix!):
       // Stage A sets left forearm across chest front; Stage B (in `updateNormalizedBeforeVrm`) locks right fingers
       // directly onto the ACTUAL posed 3D world position of the left wrist cuff!
-      // v13.1: move the held cuff from the belly/navel up to the left upper-chest/shoulder line;
+      // v13.2: move the held cuff from the belly/navel up to the left upper-chest/shoulder line;
       // this makes the hand-to-wrist contact read as adjusting a sleeve rather than clasped hands.
       const leftHold = new THREE.Vector3(
-        bp.chest.x + 0.17,
-        bp.chest.y + 0.16,
-        bp.chest.z + 0.10 + this.collision.garmentMargins.arm
+        bp.chest.x + 0.23,
+        bp.chest.y + 0.10,
+        bp.chest.z + 0.18 + this.collision.garmentMargins.arm
       );
       setArm(
         "left",

@@ -1,4 +1,4 @@
-# v13.1 follow-up — status of the 14 review pins
+# v13.1 follow-up — historical status (superseded by `REVIEW_FIXES_13.2.md`)
 
 Status: **implemented and pushed on the existing open PR branch; not accepted**. Offline QA is not a substitute for the user's live 14-pin re-walk. The open items below remain open until that walk.
 

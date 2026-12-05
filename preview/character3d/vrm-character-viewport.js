@@ -23,18 +23,18 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.1";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.1";
-import { AnimationController } from "./animation-controller.js?v=13.1";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.1";
-import { HairPhysicsController } from "./hair-physics.js?v=13.1";
-import { ClothPhysicsController } from "./cloth-physics.js?v=13.1";
-import { InteractionController } from "./interaction-controller.js?v=13.1";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.1";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.1";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.2";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.2";
+import { AnimationController } from "./animation-controller.js?v=13.2";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.2";
+import { HairPhysicsController } from "./hair-physics.js?v=13.2";
+import { ClothPhysicsController } from "./cloth-physics.js?v=13.2";
+import { InteractionController } from "./interaction-controller.js?v=13.2";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.2";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.2";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.1";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.1";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.2";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.2";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
