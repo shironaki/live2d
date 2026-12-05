@@ -659,6 +659,7 @@ export class ReviewAnnotator {
                 <span class="rpl-dot" style="background:${cat.color}">#${p.num}</span>
                 <div class="rpl-body">
                   <div class="rpl-part">${this._escapeHtml(this._pinTargetLabel(p))}</div>
+                  ${p.fixStatus ? `<div class="rpl-status ${p.fixStatus === "fixed_offline" ? "fixed" : p.fixStatus === "open" ? "open" : "partial"}">${p.fixStatus === "fixed_offline" ? "✅ Исправлено · офлайн" : p.fixStatus === "open" ? "🔴 Не исправлено" : "🟡 Частично · проверьте"}</div>` : ""}
                   <div class="rpl-note">${this._escapeHtml(p.text || "(без подписи)")}</div>
                 </div>
                 <button class="rpl-del" data-delpin="${p.id}" title="Удалить метку">✕</button>

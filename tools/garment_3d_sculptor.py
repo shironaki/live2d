@@ -1269,7 +1269,6 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         rim_uv=(0.12, 0.10),
         skin_guard=(skin_ref[0], skin_n_ref, 0.0060),
     )
-    shell = shell
 
     hips_idx = joint_names.index("J_Bip_C_Hips")
     front_pts = pp[(np.abs(px) < 0.014) & (pz < -0.04) & (py > 0.885)]

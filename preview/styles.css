@@ -964,6 +964,16 @@ html.widget-mode .modal-backdrop {
   font-weight: 600;
   color: #fbcfe8;
 }
+.rpl-status {
+  display: inline-block;
+  margin: 2px 0;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.rpl-status.fixed { color: #86efac; }
+.rpl-status.partial { color: #fcd34d; }
+.rpl-status.open { color: #fda4af; }
 .rpl-note {
   font-size: 11px;
   color: #e2e8f0;

@@ -11,25 +11,30 @@ Status: **implemented and pushed on the existing open PR branch; not accepted**.
 - Pin 5/6 `fix_sleeve`: left hand uses a relaxed preset while right hand grips, and the left cuff target moved from navel to upper chest. The current render reads as hands at the upper chest/arm; it is **not yet unmistakably a sleeve-cuff adjustment**. Keep this item open for user judgment.
 - Pin 9 target labels now derive from the pinned material/bone, so legacy pins on the body are not falsely labeled as a leather jacket. Forearm touch-zone labels now say “Предплечье Аи” rather than “Рукав кожаной косухи” when the item may not be equipped.
 - Cache-bust/title/version bumped to 13.1.
+- Added `fixStatus` tags to all 14 saved pins and visible ✅/🟡/🔴 badges in the review drawer. “Corrected offline” is explicitly not the same as accepted by the user.
 
-## Pin-by-pin honest status
+## Pin-by-pin status badges
 
-| Pin | Result now | Remaining / acceptance |
-|---:|---|---|
-| 1 | Handshake pose from v12.9 remains. | No new defect found offline; confirm the gesture reads correctly in live orbit. |
-| 2 | Palm contacts cheek; lower-forearm twist reduced. | Pinch/narrowness improved in the pose, but the forearm is not re-meshed. Live side view needed. |
-| 3 | Hand sits on side-hair shell, clear of head in pin-camera QA. | Live orbit still needed. |
-| 4 | Choker pose from v12.9 remains. | Live confirm. |
-| 5 | Cuff hold moved up and hands given distinct roles. | Current raster still reads as upper-chest/arm hold, not unmistakable cuff-fixing. **Not fully solved.** |
-| 6 | Same updated cuff-hold pose. | Same limitation as pin 5; **not fully solved.** |
-| 7 | Skirt-side hem pose from v12.9 remains. | Live confirm. |
-| 8 | Walk knee clearance guard and arm push-out remain; earlier walk arm metrics were shallow and not visibly penetrating. | Need live crossed-leg gait check; static frame metrics alone do not prove separation throughout the cycle. |
-| 9 | False jacket text removed from annotation UI; pin editor/list show body material + actual bone. | Offline shoulder silhouette looked acceptable; marker placement difficulty remains a live UX check. |
-| 10 | Sit shell clearance improved: 143 OUTER<1 mm (reference 187). | Back raster still shows a dark compressed-looking center edge. **Visual seam not fully resolved.** |
-| 11 | Shell/body clearance improved in sit as above. | Glute contour itself is still not independently deformation-corrected; the sitting back view remains a live judgment. |
-| 12 | Run clearance improved: 166 OUTER<1 mm (reference 259). | Extreme close-up still shows an uneven/dark leg-opening/waist edge. **Not fully resolved visually.** |
-| 13 | Spin knee span constrained (0.347→0.275 m at frame 84); pirouette visual is less split; glute/panty clearance improved (54 vs 75 at frame 84). | The source clip still has a strong diagonal leg extension; inspect full spin live. Other spin frames have different contact counts (frame 24: 137). |
-| 14 | Spin panty shell clearance improved at frame 84 (54 OUTER<1 mm vs 75 reference). | Rear spin raster still shows the center/leg-opening dark edge; not a complete visual fix. |
+**✅ Corrected offline** · **🟡 Partial / needs live verification** · **🔴 Open / not solved**
+
+| Pin | Status | Result now | Remaining / acceptance |
+|---:|:---:|---|---|
+| 1 | ✅ | Handshake pose from v12.9 remains. | Confirm the gesture reads correctly in live orbit. |
+| 2 | 🟡 | Palm contacts cheek; lower-forearm twist reduced. | Pinch/narrowness is improved, but the forearm is not re-meshed. Live side view needed. |
+| 3 | ✅ | Hand sits on side-hair shell, clear of head in pin-camera QA. | Live orbit still needed. |
+| 4 | ✅ | Choker pose from v12.9 remains. | Live confirm. |
+| 5 | 🟡 | Cuff hold moved up; hands have distinct roles. | Raster still reads as upper-chest/arm hold, not unmistakable cuff-fixing. |
+| 6 | 🟡 | Same updated cuff-hold pose. | Same limitation as pin 5. |
+| 7 | ✅ | Skirt-side hem pose from v12.9 remains. | Live confirm. |
+| 8 | 🟡 | Walk knee clearance guard and arm push-out remain; walk_45 knee gap 13.7 mm and arm clearance 3.1/1.6 mm. | Live crossed-leg gait check; one sampled frame cannot prove the whole cycle. |
+| 9 | 🟡 | False jacket text removed; editor/list derive body target from pinned material + bone. | Shoulder looked acceptable offline; marker-placement difficulty needs live UX check. |
+| 10 | 🟡 | Sit shell clearance improved: 143 OUTER<1 mm (reference 187). | Back raster still shows a dark compressed-looking center edge. |
+| 11 | 🔴 | No dedicated glute deformation change. | Sitting glute contour remains unresolved pending live judgment and further shape work. |
+| 12 | 🟡 | Run clearance improved: 166 OUTER<1 mm (reference 259). | Close-up still shows an uneven/dark leg-opening/waist edge. |
+| 13 | 🟡 | Spin knee span constrained (0.347→0.275 m at frame 84); contact count 54 vs 75 at frame 84. | Source clip still has a strong diagonal leg extension; inspect full spin live. Frame 24 count was 137. |
+| 14 | 🟡 | Spin panty shell clearance improved at frame 84 (54 OUTER<1 mm vs 75 reference). | Rear spin raster still shows the center/leg-opening dark edge. |
+
+Two additional experiments were rejected rather than shipped: thigh-specific shell reweighting regressed sit/spin/run clearance counts, and one extra subdivision did not visibly smooth the edge. Current preview uses neither experiment.
 
 ## Validation
 
