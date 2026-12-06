@@ -29,7 +29,10 @@ A front/back underwear preview was captured at `preview/annotations/qa-lingerie_
 - The page booted without fatal JS errors during browser capture; browser console emitted VRMA spec-version warnings on the smoke pass.
 - All 14 saved annotations were present in the live UI, but this pass did **not** walk each annotation camera/state individually. Sitting, full-cycle walk/run/spin, physical cloth intermediates, all garment surfaces, side/three-quarter views, and mobile-quality behavior remain unverified. Do not treat the pins' statuses or these sampled captures as acceptance.
 
-## Follow-up audit — pins 1 and 4–7 (still partial)
+## Follow-up audit — pins 1 and 4–8 (still partial)
+
+- Pin #8 was replayed in the real browser at several points of the 0.767 s `walk` clip (`bra_panties`), using frontal, side, and saved high rear camera angles. The front/rear projections show strong silhouette overlap during the stride; the side view near phase 0.47 shows the legs separated in depth. This does not establish a mesh intersection, but the visible result still resembles the user's report and is not accepted. Captures: `preview/annotations/qa-pin-08-walk-front-mid-v3.png` and `qa-pin-08-walk-side-mid-v3.png`.
+- A temporary stronger knee-spread constraint raised the sampled minimum lower-leg-joint distance in the offline simulation but did not materially improve the browser silhouette; that experiment was reverted rather than kept as an unverified visual fix. The original walk issue remains open.
 
 - Replayed pin #1 in the live browser using its inferred `handshake` pose. A fresh front and three-quarter view shows the extended hand outside the torso silhouette, but the open hand and absence of a partner leave the handshake itself ambiguous; this is not accepted. Captures: `preview/annotations/qa-pin-01-handshake-current.png` and `qa-pin-01-handshake-three-quarter.png`.
 
