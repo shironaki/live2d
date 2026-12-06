@@ -1,0 +1,41 @@
+# v13.6 — live browser audit continuation (partial)
+
+This is an incremental pass after `REVIEW_FIXES_13.2.md`–`13.5.md`. It does **not** accept any pin or garment fit, and it is not a completion report.
+
+## Animation/IK changes in this pass
+
+- Removed the two-manual-arm early exit from `sanitizeAnimatedPose`; the remaining animation post-processing now runs while both manual arm IK targets are active. Per-arm mocap corrections remain disabled for manual targets.
+- The previous clap path aligned wrist orientation but only used the hand-pair collision code to push wrists apart. Added a narrowly gated, character-local wrist convergence for `clapping`: it only engages when both mocap wrists are already near each other, at chest height and in front of the torso. It preserves the source motion outside that region, keeps a small left/right wrist separation, and does not run for manual IK or `surprised`.
+- During clap-like wrist correction, the target hand basis aligns inward-facing palms and upward fingers in the rotated character frame. Exported the existing basis conversion helper for tests.
+- Added JS regressions for two-manual-arm post-processing, rotated clap hand basis, and near-chest convergence versus distant wrists.
+
+## Live browser observation
+
+The actual preview server on port 4174 loaded the VRM and the `clapping.vrma` clip in headless Chromium using the bundled Amazon Linux libraries from `/tmp`; the earlier missing `libnspr4.so` was resolved for this run. The viewport capture includes the saved 14-pin panel and the model. Clean sequential clapping frames are in:
+
+- `preview/annotations/qa-vrma-clapping-clean-0.png`
+- `preview/annotations/qa-vrma-clapping-clean-1.png`
+- `preview/annotations/qa-vrma-clapping-clean-2.png`
+
+The hands now approach and meet in the captured sequence. In the close contact frame they still look somewhat folded/interlaced rather than a clearly flat, anatomically convincing palm clap; this remains a partial improvement, not visual acceptance. The captures are snapshots, not a video, and do not establish natural rebound over a full clip cycle.
+
+A front/back underwear preview was captured at `preview/annotations/qa-lingerie_garter-front.png` and `qa-lingerie_garter-back.png`. The back close-up still shows an uneven/dark lower edge and must be investigated across nearby poses before any geometry change. No shell thickness was increased in this pass.
+
+## Validation and remaining work
+
+- `node --test tests/*.mjs`: **5 passed**.
+- `.venv/bin/python -m pytest -q`: **47 passed**.
+- `git diff --check`: passed.
+- The page booted without fatal JS errors during browser capture; browser console emitted VRMA spec-version warnings on the smoke pass.
+- All 14 saved annotations were present in the live UI, but this pass did **not** walk each annotation camera/state individually. Sitting, full-cycle walk/run/spin, physical cloth intermediates, all garment surfaces, side/three-quarter views, and mobile-quality behavior remain unverified. Do not treat the pins' statuses or these sampled captures as acceptance.
+
+## Follow-up audit — pins 1 and 4–7 (still partial)
+
+- Replayed pin #1 in the live browser using its inferred `handshake` pose. A fresh front and three-quarter view shows the extended hand outside the torso silhouette, but the open hand and absence of a partner leave the handshake itself ambiguous; this is not accepted. Captures: `preview/annotations/qa-pin-01-handshake-current.png` and `qa-pin-01-handshake-three-quarter.png`.
+
+- Restored target outfits while selecting saved pins: #4 `street_casual`, #5–6 `gothic_canon`, #7 `street_casual`; the saved notes themselves are unchanged. Live browser screenshots are `preview/annotations/qa-pin-04-live.png` and `qa-pin-05/06/07-context-autorestore.png`.
+- #4: front view shows the raised hand no longer blocking the mouth, but it still reads more as a hand laid across the upper chest than a clear choker pinch. Lowered the `fix_choker` contact target by 35 mm to move away from the chin; this is a partial visual improvement, not acceptance. Requires a close three-quarter check and likely further finger/contact refinement.
+- #5–6: the fingers visibly meet the opposite cuff and are more distinct in the saved front captures, but the forearm still crosses the chest; front-only images cannot establish absence of penetration or validate elbow/forearm shape from side angles. Not accepted.
+- #7: both hands are visibly separated on the front-side skirt/hip region, but do not clearly read as grasping the skirt hem. Not accepted; adjust/check from close front and three-quarter views before concluding.
+- `preview/app.js`, `preview/index.html`, `preview/character3d/vrm-character-viewport.js`, and `preview/assets/vrm/manifest.json` cache/version labels now point to v13.6 so the reviewed runtime modules reload consistently.
+- Latest validation after this follow-up: `node --test tests/*.mjs` **7 passed**, `.venv/bin/python -m pytest -q` **47 passed**, `git diff --check` passed. These results do not replace the outstanding visual checks above.

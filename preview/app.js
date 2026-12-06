@@ -9,8 +9,8 @@ import {
 } from "../runtime-core/src/index.js";
 import * as THREE from "./vendor/three.module.min.js";
 import { buildCharacter3DSceneGraph } from "./character3d/character-viewport.js";
-import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=13.2";
-import { ReviewAnnotator } from "./character3d/review-annotator.js?v=13.2";
+import { VrmCharacterViewport } from "./character3d/vrm-character-viewport.js?v=13.6";
+import { ReviewAnnotator } from "./character3d/review-annotator.js?v=13.6";
 
 /**
  * Logical framing boxes on the 1500x2500 HiDPI rig canvas (cx = 750.0).
@@ -381,16 +381,26 @@ async function init() {
           document.getElementById("btn-quick-review")?.classList.toggle("active", Boolean(active));
           document.getElementById("btn-review-mode-left")?.classList.toggle("active", Boolean(active));
         },
-        onRestorePinContext: (pin) => {
-          const presetId = pin?.outfit?.presetId;
-          if (presetId && typeof wardrobe?.applyPreset === "function") {
-            try {
-              wardrobe.applyPreset(presetId);
-              clothPhysics?.repairAll?.();
-              refreshWardrobeSelectors(presetId);
-            } catch (errPreset) {
-              console.warn("Pin outfit preset restore failed:", errPreset);
+        onRestorePinContext: async (pin) => {
+          const savedOutfit = pin?.outfit;
+          const presetId = pin?.restoreOutfitPreset || savedOutfit?.presetId;
+          if (!presetId || !vrmViewport) return;
+          try {
+            // Review pins capture the real 3D outfit. Restoring the separate 2D wardrobe
+            // store here left the VRM in its previous look, invalidating garment review.
+            await vrmViewport.applyWardrobePreset(presetId);
+            if (!pin.restoreOutfitPreset) {
+              for (const [slot, visible] of Object.entries(savedOutfit.slots || {})) {
+                const current = vrmViewport.getWardrobeState()?.slots?.[slot];
+                if (typeof current === "boolean" && current !== Boolean(visible)) {
+                  await vrmViewport.setGarmentSlotVisible(slot, Boolean(visible));
+                }
+              }
             }
+            clothPhysics?.repairAll?.();
+            syncVrmWardrobeChips?.();
+          } catch (errPreset) {
+            console.warn("Pin 3D outfit restore failed:", errPreset);
           }
         },
       });
@@ -417,14 +427,14 @@ async function init() {
             if (activeEngineMode !== "psd2d") {
               hudStatus.textContent =
                 pct > 0
-                  ? `Загрузка 3D-модели Аи v13.2: ${pct}% (${mb} МБ)…`
-                  : `Загрузка 3D-модели Аи v13.2 (${mb} МБ)…`;
+                  ? `Загрузка 3D-модели Аи v13.6: ${pct}% (${mb} МБ)…`
+                  : `Загрузка 3D-модели Аи v13.6 (${mb} МБ)…`;
             }
           },
           onReady: (diag) => {
             window.__aiBoot = { ok: true, stage: "ready", at: Date.now() };
             vrmLoading = false;
-            hudStatus.textContent = `v13.2 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
+            hudStatus.textContent = `v13.6 · 🌐 3D Модель Аи (${diag.humanoidBones} кости · ${diag.springJoints} физ-костей · 📌 Пометки)`;
           },
           onWardrobeChanged: () => {
             if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
@@ -608,7 +618,7 @@ async function init() {
       }
       await Promise.all(wardrobePromises);
       psd2dSpritesReady = true;
-      hudStatus.textContent = "v13.2 · 📑 2D Инспектор 92 слоёв PSD";
+      hudStatus.textContent = "v13.6 · 📑 2D Инспектор 92 слоёв PSD";
     })();
     return psd2dLoadingPromise;
   }
@@ -1042,7 +1052,7 @@ async function init() {
       psd2d: "📑 2D Инспектор 92 слоёв PSD · Физика надрывов ткани",
     };
     if (!vrmLoading || mode === "psd2d") {
-      hudStatus.textContent = `v13.2 · ${modeLabels[mode] || modeLabels.character}`;
+      hudStatus.textContent = `v13.6 · ${modeLabels[mode] || modeLabels.character}`;
     }
     if (typeof syncVrmWardrobeChips === "function") syncVrmWardrobeChips();
   }

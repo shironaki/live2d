@@ -243,7 +243,7 @@ const FK_JOINT_LIMITS = {
  * Convert an orthonormal T-pose basis `(b0, h0, c0)` -> desired world basis `(b1, h1, c1)`
  * into a VRM0 normalized bone World Quaternion (`Q_world = Q_delta * Q_TPOSE_WORLD`).
  */
-function basisChangeWorldQuat(b0, h0, b1, h1) {
+export function basisChangeWorldQuat(b0, h0, b1, h1) {
   const c0 = new THREE.Vector3().crossVectors(b0, h0).normalize();
   const h0Ortho = new THREE.Vector3().crossVectors(c0, b0).normalize();
 
@@ -737,7 +737,9 @@ export class IkFkSolver {
     } else if (poseId === "handshake") {
       // 7. Handshake: right hand extended forward and clearly OUTSIDE the bust silhouette (waist height),
       // so the forearm never overlaps the bust from any review camera ("переливается с грудью" fix!)
-      const hsPos = new THREE.Vector3(bp.chest.x - 0.345, bp.chest.y - 0.125, bp.chest.z + 0.28);
+      // Keep the target within the measured shoulder-to-wrist reach envelope (the old
+      // 0.345 m lateral + 0.28 m forward point exceeded it and left the handshake arm hanging).
+      const hsPos = new THREE.Vector3(bp.chest.x - 0.30, bp.chest.y + 0.14, bp.chest.z + 0.19);
       setArm(
         "right",
         hsPos,
@@ -748,6 +750,10 @@ export class IkFkSolver {
     } else if (poseId === "touch_cheek") {
       // 8. Cupping right cheek gently (`palmAnchor - 0.048 * fingerDir` puts palm & fingers right on cheek!)
       const anc = this.collision.getSurfaceAnchor("cheek", "right");
+      // Put the fingertip contact on the lower cheek, in front of the side fringe rather
+      // than at the temple where the palm disappeared into hair in the review camera.
+      anc.point.y -= 0.055;
+      anc.point.z += 0.028;
       const fingerDir = new THREE.Vector3(0.20, 0.82, 0.52).normalize();
       const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.038);
       setArm(
@@ -774,6 +780,10 @@ export class IkFkSolver {
     } else if (poseId === "fix_choker") {
       // 10. Pinching neck choker ribbon directly at throat front
       const anc = this.collision.getSurfaceAnchor("choker_front", "right");
+      // Keep the thumb/index contact on the visible choker at the throat, not up at the chin.
+      // The raw neck-front anchor sits above the pendant once the arm's wrist-to-fingertip
+      // offset and hand scale are accounted for on this rig.
+      anc.point.y -= 0.035;
       const fingerDir = new THREE.Vector3(0.62, 0.70, 0.34).normalize();
       const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.048);
       setArm(
@@ -817,7 +827,12 @@ export class IkFkSolver {
       for (const side of ["left", "right"]) {
         const s = side === "left" ? 1 : -1;
         const anc = this.collision.getSurfaceAnchor("skirt_hem", side);
-        // Grip the hem edge from below: fingers hook UP-FORWARD over the edge, palm flat on the hip side
+        // The geometric hem point is below the reachable arm envelope on this rig. Lift
+        // the grip along the side seam to the upper hip, then re-project to the body/garment
+        // collision shell so the palm stays in contact without stretching the arm.
+        const upperHip = anc.point.clone().add(new THREE.Vector3(0, 0.12, 0));
+        anc.point.copy(this.collision.resolveSphereVsBody(upperHip, 0.012).point);
+        // Fingers hook UP-FORWARD over the side seam; palm remains flush to the hip side.
         anc.point.z += 0.008;
         const fingerDir = new THREE.Vector3(-s * 0.06, 0.74, 0.67).normalize();
         const wristPos = anc.point.clone().addScaledVector(fingerDir, -0.046);

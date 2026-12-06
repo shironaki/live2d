@@ -303,22 +303,22 @@ export class WardrobeManager {
     setMatVis("F00_001_01_Shoes_01_CLOTH", hasShoes && !hasDress);
     setMatVis("M_Ai_Boots_3D", hasBoots && !hasDress);
 
-    // Seamless shared-vertex anatomical skin occlusion zones (`v12.3`):
-    // When bare (`bra_panties`), 100% of skin zones stay visible with zero seam;
-    // when covered by opaque garments, inner zones hide cleanly so 0.000% poke-through is possible in any pose!
-    setMatVis("M_Ai_Skin_Shoulders_3D", !hasDress);
-    setMatVis("M_Ai_Skin_Forearms_3D", !hasDress && !hasJacket && !hasSleeves);
-    setMatVis("M_Ai_Skin_BustTorso_3D", !hasDress && !hasTop);
-    setMatVis("M_Ai_Skin_Midriff_3D", !hasDress);
-    setMatVis("M_Ai_Skin_Legs_3D", !hasStockings);
-    setMatVis("M_Ai_Skin_Shins_3D", !hasStockings && !hasBoots);
-
-    const hasSplitToes = this.meshesByMat.has("M_Ai_Skin_Toes_3D");
-    if (hasSplitToes) {
-      setMatVis("M_Ai_Skin_Toes_3D", !hasShoes && !hasBoots && !hasStockings);
-    } else if (this.bareFeetMesh) {
-      this.bareFeetMesh.visible = !hasShoes && !hasBoots && !hasStockings;
+    // Garments are independent outer layers, never substitutes for the body.
+    // Keep every anatomical skin zone rendered for every outfit; opaque clothing
+    // covers it by depth ordering. Broad material-zone hiding caused missing limbs
+    // whenever even a small part of a zone was not actually covered by the garment.
+    for (const matName of [
+      "M_Ai_Skin_Shoulders_3D",
+      "M_Ai_Skin_Forearms_3D",
+      "M_Ai_Skin_BustTorso_3D",
+      "M_Ai_Skin_Midriff_3D",
+      "M_Ai_Skin_Legs_3D",
+      "M_Ai_Skin_Shins_3D",
+      "M_Ai_Skin_Toes_3D",
+    ]) {
+      setMatVis(matName, true);
     }
+    if (this.bareFeetMesh) this.bareFeetMesh.visible = true;
 
     if (this.dressVrm) {
       this.dressVrm.scene.visible = hasDress;

@@ -269,6 +269,91 @@ def subdivide_skinned_once(pos, nrm, uv, j0, w0, tris):
     return new_pos, new_nrm, new_uv, new_j0, new_w0, new_tris
 
 
+def clip_mesh_to_y_band(
+    pos: np.ndarray,
+    uv: np.ndarray,
+    j0: np.ndarray,
+    w0: np.ndarray,
+    tris: np.ndarray,
+    y_min: float,
+    y_max: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Clip triangles to a closed horizontal band, creating true edge intersections.
+
+    Unlike snapping every out-of-band vertex onto the cut plane, polygon clipping
+    preserves a clean, continuous silhouette without pinched triangles at the cut.
+    """
+    if y_min >= y_max:
+        raise ValueError("y_min must be less than y_max")
+
+    out_pos: list[np.ndarray] = []
+    out_uv: list[np.ndarray] = []
+    out_j0: list[np.ndarray] = []
+    out_w0: list[np.ndarray] = []
+    out_tris: list[tuple[int, int, int]] = []
+    vertex_map: dict[tuple[int, ...], int] = {}
+
+    def add_vertex(v: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]) -> int:
+        p, tex, joints, weights = v
+        key = tuple(np.round(np.concatenate([p, tex]) * 100000.0).astype(np.int64))
+        found = vertex_map.get(key)
+        if found is not None:
+            return found
+        idx = len(out_pos)
+        vertex_map[key] = idx
+        out_pos.append(p.astype(np.float32))
+        out_uv.append(tex.astype(np.float32))
+        out_j0.append(joints.astype(np.uint16))
+        out_w0.append(weights.astype(np.float32))
+        return idx
+
+    def clip_polygon(poly, boundary: float, keep_above: bool):
+        if not poly:
+            return []
+        result = []
+        prev = poly[-1]
+        prev_in = prev[0][1] >= boundary if keep_above else prev[0][1] <= boundary
+        for cur in poly:
+            cur_in = cur[0][1] >= boundary if keep_above else cur[0][1] <= boundary
+            if cur_in != prev_in:
+                denom = float(cur[0][1] - prev[0][1])
+                t = float(np.clip((boundary - prev[0][1]) / denom, 0.0, 1.0)) if abs(denom) > 1e-12 else 0.5
+                p = (1.0 - t) * prev[0] + t * cur[0]
+                p[1] = boundary
+                tex = (1.0 - t) * prev[1] + t * cur[1]
+                ji, wi = interpolate_skin_weights(
+                    prev[2][None, :], prev[3][None, :], cur[2][None, :], cur[3][None, :], t
+                )
+                result.append((p, tex, ji[0], wi[0]))
+            if cur_in:
+                result.append(cur)
+            prev, prev_in = cur, cur_in
+        return result
+
+    for tri in tris:
+        poly = [(pos[v].copy(), uv[v].copy(), j0[v].copy(), w0[v].copy()) for v in tri]
+        poly = clip_polygon(poly, y_min, True)
+        poly = clip_polygon(poly, y_max, False)
+        if len(poly) < 3:
+            continue
+        anchor = add_vertex(poly[0])
+        for k in range(1, len(poly) - 1):
+            ids = (anchor, add_vertex(poly[k]), add_vertex(poly[k + 1]))
+            a, b, c = (out_pos[i] for i in ids)
+            if np.linalg.norm(np.cross(b - a, c - a)) > 1e-10:
+                out_tris.append(ids)
+
+    if not out_tris:
+        raise ValueError("Empty mesh after y-band clipping")
+    return (
+        np.asarray(out_pos, dtype=np.float32),
+        np.asarray(out_uv, dtype=np.float32),
+        np.asarray(out_j0, dtype=np.uint16),
+        np.asarray(out_w0, dtype=np.float32),
+        np.asarray(out_tris, dtype=np.uint32),
+    )
+
+
 def fair_boundary_vertices(pos: np.ndarray, tris: np.ndarray, passes: int = 6) -> np.ndarray:
     edge_counts: dict[tuple[int, int], int] = {}
     for tri in tris:
@@ -361,19 +446,61 @@ def enforce_positive_skin_clearance(
     skin_nrm: np.ndarray,
     min_clearance: float,
     max_search_dist: float = 0.055,
+    skin_tris: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Ensure every garment vertex stays at least `min_clearance` meters outside the nearest skin surface."""
-    tree = cKDTree(skin_pos)
-    dists, idx = tree.query(pts)
-    near_sp = skin_pos[idx]
-    near_sn = skin_nrm[idx]
-    signed = np.sum((pts - near_sp) * near_sn, axis=1)
+    """Push garment points outward from the *surface*, not merely the nearest skin vertex.
+
+    Vertex-only guards can miss a nearby triangle face when its corners are farther away;
+    the cloth then appears to cut through skin even though the vertex-normal test passes.
+    """
+    if skin_tris is None or len(skin_tris) == 0:
+        tree = cKDTree(skin_pos)
+        dists, idx = tree.query(pts)
+        near_sp = skin_pos[idx]
+        near_sn = skin_nrm[idx]
+        signed = np.sum((pts - near_sp) * near_sn, axis=1)
+        need_push = (dists < max_search_dist) & (signed < min_clearance)
+        if not np.any(need_push):
+            return pts
+        out = pts.copy()
+        out[need_push] += near_sn[need_push] * (min_clearance - signed[need_push])[:, None]
+        return out
+
+    tri_pos = skin_pos[skin_tris]
+    tree = cKDTree(tri_pos.mean(axis=1))
+    k = min(24, len(skin_tris))
+    _, candidates = tree.query(pts, k=k)
+    if candidates.ndim == 1:
+        candidates = candidates[:, None]
+    tri_idx = skin_tris[candidates]
+    a, b, c = skin_pos[tri_idx[:, :, 0]], skin_pos[tri_idx[:, :, 1]], skin_pos[tri_idx[:, :, 2]]
+    closest, bary = closest_point_on_triangles_batch(pts[:, None, :], a, b, c)
+    dist2 = np.sum((pts[:, None, :] - closest) ** 2, axis=2)
+    best = np.argmin(dist2, axis=1)
+    rows = np.arange(len(pts))
+    q = closest[rows, best]
+    dists = np.sqrt(dist2[rows, best])
+    best_tri_idx = tri_idx[rows, best]
+    best_bary = bary[rows, best]
+
+    normals = np.sum(skin_nrm[best_tri_idx] * best_bary[:, :, None], axis=1)
+    n_len = np.linalg.norm(normals, axis=1, keepdims=True)
+    face_n = np.cross(
+        skin_pos[best_tri_idx[:, 1]] - skin_pos[best_tri_idx[:, 0]],
+        skin_pos[best_tri_idx[:, 2]] - skin_pos[best_tri_idx[:, 0]],
+    )
+    face_n /= np.maximum(np.linalg.norm(face_n, axis=1, keepdims=True), 1e-12)
+    avg_n = skin_nrm[best_tri_idx].mean(axis=1)
+    face_flip = np.sum(face_n * avg_n, axis=1) < 0.0
+    face_n[face_flip] *= -1.0
+    normals = np.where(n_len > 1e-10, normals / np.maximum(n_len, 1e-10), face_n)
+
+    signed = np.sum((pts - q) * normals, axis=1)
     need_push = (dists < max_search_dist) & (signed < min_clearance)
     if not np.any(need_push):
         return pts
     out = pts.copy()
-    delta = (min_clearance - signed[need_push])[:, None]
-    out[need_push] = out[need_push] + near_sn[need_push] * delta
+    out[need_push] += normals[need_push] * (min_clearance - signed[need_push])[:, None]
     return out
 
 
@@ -387,7 +514,7 @@ def solidify_3d_shell(
     d_inner,
     d_outer,
     rim_uv=(0.12, 0.10),
-    skin_guard: tuple[np.ndarray, np.ndarray, float] | None = None,
+    skin_guard: tuple[np.ndarray, np.ndarray, np.ndarray, float] | None = None,
 ):
     n = len(pos)
     d_in_arr = np.full((n, 1), d_inner, dtype=np.float32) if np.ndim(d_inner) == 0 else np.asarray(d_inner, dtype=np.float32).reshape(n, 1)
@@ -400,9 +527,9 @@ def solidify_3d_shell(
     p_in = pos + nrm * d_in_arr
     p_out = pos + nrm * d_out_arr
     if skin_guard is not None:
-        sg_pos, sg_nrm, sg_min = skin_guard
-        p_in = enforce_positive_skin_clearance(p_in, sg_pos, sg_nrm, sg_min)
-        p_out = enforce_positive_skin_clearance(p_out, sg_pos, sg_nrm, sg_min + 0.0014)
+        sg_pos, sg_nrm, sg_tris, sg_min = skin_guard
+        p_in = enforce_positive_skin_clearance(p_in, sg_pos, sg_nrm, sg_min, skin_tris=sg_tris)
+        p_out = enforce_positive_skin_clearance(p_out, sg_pos, sg_nrm, sg_min + 0.0014, skin_tris=sg_tris)
     n_out = merge_topological_seams_and_normals(p_out, tris)
     tris_in = tris[:, [0, 2, 1]].copy() + n
     n_in = -n_out
@@ -711,7 +838,9 @@ def build_3d_crop_top(
 
     # Clears `M_Ai_Bra_3D` (`d_outer = 0.0026`) cleanly (`d_inner = 0.0034`, `d_outer = 0.0056`)!
     skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
-    d_out = np.where(is_hem, 0.0060, 0.0054).astype(np.float32)
+    # Leave room for runtime skinning: the mesh is a separate wardrobe shell, so keep
+    # a 7.8 mm outer offset through the chest/shoulder rotation envelope.
+    d_out = np.where(is_hem, 0.0090, 0.0078).astype(np.float32)
     return solidify_3d_shell(
         cp,
         cn,
@@ -722,7 +851,7 @@ def build_3d_crop_top(
         d_inner=0.0034,
         d_outer=d_out,
         rim_uv=(0.12, 0.08),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0032),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0060),
     )
 
 
@@ -823,9 +952,9 @@ def build_3d_open_biker_jacket(
         jw,
         jt,
         d_inner=0.0018,
-        d_outer=0.0042,
+        d_outer=0.0062,
         rim_uv=(0.25, 0.35),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0062),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0062),
     )
 
     # Add 3D silver lapel studs & cuff zipper pulls weighted to nearest skin!
@@ -971,13 +1100,11 @@ def build_3d_o_ring_choker(
     p, n, u, j, w, t = weld_coincident_vertices(p, np.zeros_like(p), u, j, w, t)
     p, n, u, j, w, t = subdivide_skinned_once(p, n, u, j, w, t)
 
-    def choker_field(pts: np.ndarray) -> np.ndarray:
-        y = pts[:, 1]
-        return np.minimum(y - 1.335, 1.351 - y)
-
-    cp, cn, cu, cj, cw, ct = slice_and_snap_isosurface(
-        p, n, u, j, w, t, choker_field, skin_ref=skin_ref, fair_passes=5
-    )
+    # Clip the neck surface to an exact Y band. The previous snap-to-plane cut
+    # retained full triangles and collapsed their outside vertices onto the edge,
+    # producing the visible saw-tooth silhouette around the choker.
+    cp, cu, cj, cw, ct = clip_mesh_to_y_band(p, u, j, w, t, 1.335, 1.351)
+    cn = merge_topological_seams_and_normals(cp, ct)
     new_uv = np.full((len(cp), 2), 0.45, dtype=np.float32)
     skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
     band = solidify_3d_shell(
@@ -990,7 +1117,7 @@ def build_3d_o_ring_choker(
         d_inner=0.0014,
         d_outer=0.0032,
         rim_uv=(0.35, 0.45),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0014),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0014),
     )
 
     neck_idx = joint_names.index("J_Bip_C_Neck")
@@ -1085,7 +1212,7 @@ def build_3d_bra(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0013,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0013),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0013),
     )
 
     chest_idx = joint_names.index("J_Bip_C_UpperChest")
@@ -1246,16 +1373,17 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
     # Real underwear, not a second skin: rolled-edge waistband/leg openings (+5.0mm),
     # body shell at +3.7mm — and a +6.5mm BRIDGE over the crotch gusset so the shell
     # spans the fold instead of being squeezed onto the skin in deep hip flexion (sit/run/pirouette)!
-    d_out = np.where(trim_mask, 0.0068, 0.0050).astype(np.float32)
+    # Add a modest pose-safe stand-off so the fitted cloth shell remains a distinct
+    # wardrobe layer through hip flexion; the rest-pose body stays unchanged.
+    d_out = np.where(trim_mask, 0.0088, 0.0070).astype(np.float32)
     side_band = (np.abs(px) > 0.082) & (py < 0.922) & (py > 0.836)
-    d_out = np.where(side_band, d_out + 0.0042, d_out).astype(np.float32)
+    d_out = np.where(side_band, d_out + 0.0050, d_out).astype(np.float32)
     gusset = np.clip((0.874 - py) / 0.030, 0.0, 1.0) * np.clip((0.088 - np.abs(px)) / 0.046, 0.0, 1.0)
     smooth_g = gusset * gusset * (3.0 - 2.0 * gusset)
-    # Under-butt band (builder back = +Z): bridging the glute crease when the hip flexes 90° in `sit`/deep lunges!
-    # v12.8: widened mask + thicker bridge — measured up to ~1315 shell verts dipped below the skin in `spin_dance`.
+    # Under-butt band (builder back = +Z): bridge the glute crease in deep hip flexion.
     backfold = np.clip((0.895 - py) / 0.040, 0.0, 1.0) * np.clip((pz + 0.010) / 0.058, 0.0, 1.0) * np.clip((0.185 - np.abs(px)) / 0.062, 0.0, 1.0)
     smooth_bf = backfold * backfold * (3.0 - 2.0 * backfold)
-    d_out = (d_out + 0.0075 * smooth_g + 0.0070 * smooth_bf).astype(np.float32)
+    d_out = (d_out + 0.0090 * smooth_g + 0.0085 * smooth_bf).astype(np.float32)
     skin_n_ref = merge_topological_seams_and_normals(skin_ref[0], skin_ref[3])
     shell = solidify_3d_shell(
         pp,
@@ -1267,7 +1395,7 @@ def build_3d_panties(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0026,
         d_outer=d_out,
         rim_uv=(0.12, 0.10),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0080),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0080),
     )
 
     hips_idx = joint_names.index("J_Bip_C_Hips")
@@ -1331,7 +1459,7 @@ def build_3d_stockings(pos_all, uv_all, j0_all, w0_all, p0_tris, p1_tris, joint_
         d_inner=0.0016,
         d_outer=d_out,
         rim_uv=(0.12, 0.86),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0016),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0016),
     )
 
 
@@ -1374,7 +1502,7 @@ def build_3d_garters(pos_all, uv_all, j0_all, w0_all, p0_tris, joint_names):
         d_inner=0.0040,
         d_outer=0.0062,
         rim_uv=(0.30, 0.45),
-        skin_guard=(skin_ref[0], skin_n_ref, 0.0040),
+        skin_guard=(skin_ref[0], skin_n_ref, skin_ref[3], 0.0040),
     )
 
     r_leg_idx = joint_names.index("J_Bip_R_UpperLeg")
@@ -1461,7 +1589,7 @@ def build_3d_combat_boots_and_sleeves(
     bp_chunky[:, 0] += bn_s[:, 0] * (0.0062 + 0.0045 * sole_w)
     bp_chunky[:, 2] += bn_s[:, 2] * (0.0062 + 0.0050 * sole_w)
     bp_chunky[:, 1] = np.where(bp[:, 1] < 0.012, 0.0, bp[:, 1] + 0.0035)
-    bp_chunky = enforce_positive_skin_clearance(bp_chunky, ll_p, ll_n, 0.0052)
+    bp_chunky = enforce_positive_skin_clearance(bp_chunky, ll_p, ll_n, 0.0052, skin_tris=ll_t)
     bn_chunky = merge_topological_seams_and_normals(bp_chunky, bt5)
     bu_vamp = np.full((len(bp_chunky), 2), 0.45, dtype=np.float32)
     bu_vamp[bp_chunky[:, 1] < 0.026, 1] = 0.12  # Chunky platform sole dark crimson-piped welt!
@@ -1494,7 +1622,7 @@ def build_3d_combat_boots_and_sleeves(
         d_inner=0.0052,
         d_outer=0.0085,
         rim_uv=(0.30, 0.45),
-        skin_guard=(shin_ref[0], shin_n_ref, 0.0052),
+        skin_guard=(shin_ref[0], shin_n_ref, shin_ref[3], 0.0052),
     )
 
     # Add 3 horizontal buckle straps + 6 metallic silver buckles on outer sides (`ai_fullbody_concept.png`!)
@@ -1544,7 +1672,7 @@ def build_3d_combat_boots_and_sleeves(
         d_inner=0.0022,
         d_outer=0.0046,
         rim_uv=(0.12, 0.10),
-        skin_guard=(arm_ref[0], arm_n_ref, 0.0036),
+        skin_guard=(arm_ref[0], arm_n_ref, arm_ref[3], 0.0036),
     )
 
     return {"boots": boots_full, "sleeves": sleeves_full}

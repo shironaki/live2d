@@ -634,6 +634,19 @@ def apply_body_and_skirt_sculpt(gltf: dict, bin_data: bytes) -> tuple[np.ndarray
     pos[uv6] = p6_s + n6 * 0.0042
     nrm[uv6] = n6
 
+    # The optional low shoe mesh is an independent wardrobe item. Fit it over the
+    # sculpted foot, then guard against actual skin triangles (not just vertices).
+    shoe_tris = read_accessor(gltf, bin_data, bmesh["primitives"][7]["indices"]).reshape(-1, 3)
+    shoe_v = np.unique(shoe_tris)
+    shoe_pos = sculpt_body_to_female_base_mesh(pos.copy(), shoe_v)[shoe_v]
+    shoe_nrm = merge_topological_seams_and_normals(shoe_pos, np.searchsorted(shoe_v, shoe_tris))
+    shoe_pos += shoe_nrm * 0.0030
+    shoe_pos = enforce_positive_skin_clearance(
+        shoe_pos, pos, nrm, 0.0040, skin_tris=skin_tris
+    )
+    pos[shoe_v] = shoe_pos
+    nrm[shoe_v] = merge_topological_seams_and_normals(shoe_pos, np.searchsorted(shoe_v, shoe_tris))
+
     return pos, nrm
 
 
@@ -641,6 +654,7 @@ def build_stripped_dress_module(
     darkness_raw: bytes,
     canon_skin_pos: np.ndarray,
     canon_skin_nrm: np.ndarray,
+    canon_skin_tris: np.ndarray,
 ) -> bytes:
     gltf, bin_data = parse_glb(darkness_raw)
 
@@ -688,7 +702,8 @@ def build_stripped_dress_module(
     upper_mask = pts_in_canon[:, 1] >= 0.68
     if np.any(upper_mask):
         pts_in_canon[upper_mask] = enforce_positive_skin_clearance(
-            pts_in_canon[upper_mask], canon_skin_pos, canon_skin_nrm, 0.0062, max_search_dist=0.075
+            pts_in_canon[upper_mask], canon_skin_pos, canon_skin_nrm, 0.0062,
+            max_search_dist=0.075, skin_tris=canon_skin_tris,
         )
     d_pos[uv_d] = pts_in_canon - hips_delta
     d_nrm[uv_d] = merge_topological_seams_and_normals(d_pos[uv_d], np.searchsorted(uv_d, d_t0))
@@ -827,7 +842,10 @@ def main() -> None:
     w0_all = read_accessor(gltf, bin_data, p0_attrs["WEIGHTS_0"])
     p0_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][0]["indices"]).reshape(-1, 3)
     p1_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][1]["indices"]).reshape(-1, 3)
+    p2_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][2]["indices"]).reshape(-1, 3)
+    p3_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][3]["indices"]).reshape(-1, 3)
     p6_tris = read_accessor(gltf, bin_data, body_mesh["primitives"][6]["indices"]).reshape(-1, 3)
+    body_clearance_tris = np.vstack([p0_tris, p1_tris, p2_tris, p3_tris]).astype(np.uint32)
 
     print("3. Sculpting 100% watertight solid 3D Canonical Gothic-Rock Wardrobe of Аи (`v12.0`)...")
     croptop_geom = build_3d_crop_top(sculpted_pos_all, uv_all, j0_all, w0_all, p0_tris)
@@ -843,6 +861,29 @@ def main() -> None:
     )
     boots_geom = boots_and_sleeves["boots"]
     sleeves_geom = boots_and_sleeves["sleeves"]
+
+    def finalize_outer_shell(geom, clearance: float):
+        gp, gn, gu, gj, gw, gt = geom
+        fixed = enforce_positive_skin_clearance(
+            gp, sculpted_pos_all, sculpted_nrm_all, clearance,
+            max_search_dist=0.055, skin_tris=body_clearance_tris,
+        )
+        if np.any(np.linalg.norm(fixed - gp, axis=1) > 1e-6):
+            gn = merge_topological_seams_and_normals(fixed, gt)
+        return fixed, gn, gu, gj, gw, gt
+
+    # Final whole-body triangle guard catches garment vertices whose nearest part of
+    # the anatomy fell outside a builder's local source patch (cups, bands, hardware).
+    croptop_geom = finalize_outer_shell(croptop_geom, 0.0032)
+    biker_geom = finalize_outer_shell(biker_geom, 0.0062)
+    belt_chain_geom = finalize_outer_shell(belt_chain_geom, 0.0040)
+    choker_geom = finalize_outer_shell(choker_geom, 0.0025)
+    bra_geom = finalize_outer_shell(bra_geom, 0.0020)
+    panties_geom = finalize_outer_shell(panties_geom, 0.0080)
+    stockings_geom = finalize_outer_shell(stockings_geom, 0.0020)
+    garters_geom = finalize_outer_shell(garters_geom, 0.0040)
+    boots_geom = finalize_outer_shell(boots_geom, 0.0052)
+    sleeves_geom = finalize_outer_shell(sleeves_geom, 0.0036)
 
     for nm, gm in [
         ("CropTop_3D", croptop_geom),
@@ -1155,12 +1196,21 @@ def main() -> None:
     configure_distinct_physics_and_colliders(gltf)
 
     vrm_meta = gltf.get("extensions", {}).get("VRM", {}).get("meta", {})
-    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v13.2"
+    vrm_meta["title"] = "Аи (Ai) — Canonical Gothic-Rock 3D Character v13.5"
     vrm_meta["author"] = "PolyOne Female Base Mesh + Human Skeleton + VRoid CC0 + Ai 3D Studio Sculptor"
     vrm_meta["licenseName"] = "CC0"
 
     for mp in gltf.get("extensions", {}).get("VRM", {}).get("materialProperties", []):
         mname = mp.get("name", "")
+        floats = mp.get("floatProperties", {})
+        # World-space MToon outlines at the old 5–7.5 cm widths overwhelmed
+        # narrow hems, cuffs, fingers and the neck band. Keep a fine ink edge.
+        if mname.startswith("M_Ai_") or mname in {
+            "F00_001_01_Body_00_SKIN",
+            "F00_001_01_Tops_01_CLOTH",
+            "F00_001_01_Bottoms_01_CLOTH",
+        } or "F00_001_01_Shoes" in mname:
+            floats["_OutlineWidth"] = 0.018 if "SKIN" in mname or "Skin_" in mname else 0.012
         vec = mp.get("vectorProperties", {})
         if "HAIR" in mname:
             vec["_Color"] = [0.96, 0.94, 0.98, 1.0]
@@ -1173,12 +1223,11 @@ def main() -> None:
     out_vrm = VRM_DIR / "Ai_Canonical_3D.vrm"
     out_bytes = pack_glb(gltf, bytes(new_bin))
     out_vrm.write_bytes(out_bytes)
-    print(f"4. Wrote {out_vrm.name} v13.2 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
+    print(f"4. Wrote {out_vrm.name} v13.5 ({len(out_bytes) / 1e6:.2f} MB) with {len(body_mesh['primitives'])} Body.baked primitives!")
 
-    skin_v_used = np.unique(all_skin_tris)
     dress_vrm_path = GARMENT_DIR / "Ai_Gothic_Dress_3D.vrm"
     dress_bytes = build_stripped_dress_module(
-        darkness_raw, sculpted_pos_all[skin_v_used], sculpted_nrm_all[skin_v_used]
+        darkness_raw, sculpted_pos_all, sculpted_nrm_all, body_clearance_tris
     )
     dress_vrm_path.write_bytes(dress_bytes)
     print(f"5. Wrote companion 3D garment module {dress_vrm_path.name} ({len(dress_bytes) / 1e6:.2f} MB)")
@@ -1190,7 +1239,7 @@ def main() -> None:
 
     manifest = {
         "schemaVersion": 5,
-        "version": "13.2.0",
+        "version": "13.5.0",
         "character": "Ai",
         "nameRu": "Аи",
         "vrmModel": "./assets/vrm/Ai_Canonical_3D.vrm",

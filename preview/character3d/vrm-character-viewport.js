@@ -23,32 +23,31 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.2";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.2";
-import { AnimationController } from "./animation-controller.js?v=13.2";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.2";
-import { HairPhysicsController } from "./hair-physics.js?v=13.2";
-import { ClothPhysicsController } from "./cloth-physics.js?v=13.2";
-import { InteractionController } from "./interaction-controller.js?v=13.2";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.2";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.2";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.6";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.6";
+import { AnimationController } from "./animation-controller.js?v=13.6";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.6";
+import { HairPhysicsController } from "./hair-physics.js?v=13.6";
+import { ClothPhysicsController } from "./cloth-physics.js?v=13.6";
+import { InteractionController } from "./interaction-controller.js?v=13.6";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.6";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.6";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.2";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.2";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.6";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.6";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
 
-/** `Ai_Panties_PoseEase` influence is mode-gated by measured clearance results. The
- * pose-ease target improves run (<1 mm outer contacts 221→185 on the QA frame), but its
- * nonzero sit/spin influence regressed those modes, so they intentionally stay at baseline
- * until a pose-specific cloth/deformation solution is available. */
+/** The previous panty pose-ease morph was disabled after the runtime-equivalent
+ * outer-surface audit showed more close contacts with it active. Re-enable only after
+ * the corrective target passes the same posed clearance suite used for the garments. */
 const PANTY_POSE_EASE_BY_LOCOMOTION = {
   idle: 0.0,
   look_around: 0.0,
-  walk: 0.35,
+  walk: 0.0,
   catwalk_turn: 0.0,
-  run: 0.6,
+  run: 0.0,
   jump: 0.0,
   sit: 0.0,
   spin_dance: 0.0,
@@ -1065,19 +1064,10 @@ export class VrmCharacterViewport {
     if (mode && mode !== "idle" && this.possession?.activeContactPose) {
       this.possession.setContactPose(null);
     }
-    if (mode === "jump") {
-      this.playOneShotClip("jump");
-      return;
-    }
-    if (mode === "wave" || mode === "greeting") {
-      this.playOneShotClip("greeting");
-      return;
-    }
-    if (mode === "catwalk_once") {
-      this.playOneShotClip("catwalk_turn");
-      return;
-    }
-    this.anim?.playLoopingLocomotion(mode || "idle");
+    if (mode === "jump") return this.playOneShotClip("jump");
+    if (mode === "wave" || mode === "greeting") return this.playOneShotClip("greeting");
+    if (mode === "catwalk_once") return this.playOneShotClip("catwalk_turn");
+    return this.anim?.playLoopingLocomotion(mode || "idle");
   }
 
   playOneShotClip(clipId) {

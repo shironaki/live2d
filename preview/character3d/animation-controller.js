@@ -15,6 +15,30 @@
 
 import * as THREE from "../vendor/three.module.min.js";
 import { createVRMAnimationClip } from "../vendor/three-vrm-animation.module.min.js";
+import { basisChangeWorldQuat } from "./ik-fk-solver.js";
+
+/** Bring near, chest-height mocap wrists into a soft palm-contact window for clap clips only. */
+export function convergeClapWristTargets(left, right, chest, charQuat) {
+  const inv = charQuat.clone().invert();
+  const lRel = left.clone().sub(chest).applyQuaternion(inv);
+  const rRel = right.clone().sub(chest).applyQuaternion(inv);
+  const mid = lRel.clone().add(rRel).multiplyScalar(0.5);
+  if (
+    left.distanceTo(right) > 0.38 ||
+    Math.abs(lRel.y - rRel.y) > 0.18 ||
+    Math.abs(lRel.z - rRel.z) > 0.14 ||
+    Math.abs(mid.x) > 0.16 ||
+    mid.z < 0.02 || mid.z > 0.32 ||
+    mid.y < -0.20 || mid.y > 0.20
+  ) return false;
+
+  // Keep the wrists on either side of the character's midline, close enough that
+  // inward-facing palm surfaces meet without letting the wrist joints cross.
+  const z = Math.max(0.16, mid.z);
+  left.copy(chest).add(new THREE.Vector3(mid.x - 0.025, mid.y, z).applyQuaternion(charQuat));
+  right.copy(chest).add(new THREE.Vector3(mid.x + 0.025, mid.y, z).applyQuaternion(charQuat));
+  return true;
+}
 
 export class AnimationController {
   constructor(vrm, loader, clipUrlMap) {
@@ -256,7 +280,10 @@ export class AnimationController {
     // 3. Smooth Mocap-Preserving Hand-vs-Body, Forearm-vs-Body & Hand-vs-Hand non-penetration!
     const lManual = ikSolver.ikTargets.has("ik_arm_l");
     const rManual = ikSolver.ikTargets.has("ik_arm_r");
-    if (lManual && rManual) return;
+    // Do not return when both arms are under manual IK: that skipped the remaining
+    // post-mixer work (offset decay/finger relaxation). Per-arm mocap nudges and the
+    // automatic hand-pair push are already gated below to preserve user IK targets;
+    // IkFkSolver performs body/forearm resolution for those IK chains afterward.
 
     const lWrist = bp.leftHand ? bp.leftHand.clone() : null;
     const rWrist = bp.rightHand ? bp.rightHand.clone() : null;
@@ -313,8 +340,14 @@ export class AnimationController {
       qChar.multiply(new THREE.Quaternion(0, -1, 0, 0));
     }
     const qCharInv = qChar.clone().invert();
+    const isClapping = this.currentClipId === "clapping";
+    const isClapLike = isClapping || this.currentClipId === "surprised";
 
-    if (!lManual && !rManual && bp.chest) {
+    if (!lManual && !rManual && bp.chest && isClapping) {
+      convergeClapWristTargets(newLeft, newRight, bp.chest, qChar);
+    }
+
+    if (!lManual && !rManual && bp.chest && !isClapping) {
       const lCenter = newLeft.clone().add(new THREE.Vector3().subVectors(lMid, lWrist).multiplyScalar(0.7));
       const rCenter = newRight.clone().add(new THREE.Vector3().subVectors(rMid, rWrist).multiplyScalar(0.7));
       const lRel = lCenter.clone().sub(bp.chest).applyQuaternion(qCharInv);
@@ -352,15 +385,14 @@ export class AnimationController {
       this._armPushOffset.right.multiplyScalar(kDecay);
     }
 
-    const isClapLike = this.currentClipId === "clapping" || this.currentClipId === "surprised";
-    if (!lManual && this._armPushOffset.left.lengthSq() > 1e-6) {
+    if (!lManual && (this._armPushOffset.left.lengthSq() > 1e-6 || isClapLike)) {
       this._applyMocapPreservingArmNudge(
         "left",
         lWrist.clone().add(this._armPushOffset.left),
         isClapLike ? qChar : null
       );
     }
-    if (!rManual && this._armPushOffset.right.lengthSq() > 1e-6) {
+    if (!rManual && (this._armPushOffset.right.lengthSq() > 1e-6 || isClapLike)) {
       this._applyMocapPreservingArmNudge(
         "right",
         rWrist.clone().add(this._armPushOffset.right),
@@ -467,12 +499,20 @@ export class AnimationController {
     // 3. Preserve natural hand world orientation (or align palms cleanly during `clapping`)
     const handParentWQ = new THREE.Quaternion();
     hNorm.parent.getWorldQuaternion(handParentWQ);
+    const swungHandWQ = new THREE.Quaternion().setFromUnitVectors(uCur, uGoal).multiply(savedHandWorldQ);
     if (clapCharQuat) {
-      // Gently slerp 65% toward flat clap palm in character frame
-      const qGoalHand = savedHandWorldQ.clone();
-      hNorm.quaternion.copy(handParentWQ.invert().multiply(qGoalHand));
+      // Align palms face-to-face and fingers upward in character space; blend each frame
+      // rather than snapping wrist roll, so rotating the character keeps the clap coherent.
+      const palmNormal = new THREE.Vector3(isLeft ? -1 : 1, 0.12, 0.20)
+        .applyQuaternion(clapCharQuat)
+        .normalize();
+      const fingerDir = new THREE.Vector3(0, 0.88, 0.48).applyQuaternion(clapCharQuat).normalize();
+      const localFinger = new THREE.Vector3(isLeft ? 1 : -1, 0, 0);
+      const localPalm = new THREE.Vector3(0, -1, 0);
+      const qGoalHand = basisChangeWorldQuat(localFinger, localPalm, fingerDir, palmNormal);
+      swungHandWQ.slerp(qGoalHand, 0.35);
+      hNorm.quaternion.copy(handParentWQ.invert().multiply(swungHandWQ));
     } else {
-      const swungHandWQ = new THREE.Quaternion().setFromUnitVectors(uCur, uGoal).multiply(savedHandWorldQ);
       hNorm.quaternion.copy(handParentWQ.invert().multiply(swungHandWQ));
     }
     hNorm.updateMatrixWorld(true);

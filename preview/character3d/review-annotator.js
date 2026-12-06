@@ -10,18 +10,21 @@
 import * as THREE from "../vendor/three.module.min.js";
 
 /**
- * Context captured implicitly at pin-creation time for pins recorded before `contactPose` was persisted
- * (2026-11-27 batch). Lets clicking a legacy pin re-engage the contact pose it was marked in instead of
+ * Context inferred for legacy pins recorded before `contactPose` was persisted. Lets clicking a pin
+ * re-engage the contact pose it was marked in instead of
  * showing a neutral idle pose that doesn't match the note.
  */
 const LEGACY_PIN_CONTEXT = {
   1: { contactPose: "handshake" },
   2: { contactPose: "touch_cheek" },
   3: { contactPose: "fix_hair" },
-  4: { contactPose: "fix_choker" },
-  5: { contactPose: "fix_sleeve" },
-  6: { contactPose: "fix_sleeve" },
-  7: { contactPose: "fix_skirt" },
+  // Pins #4–7 were saved in bra_panties even though their notes target the choker,
+  // jacket cuffs, and skirt. Restore the closest matching review outfit without
+  // rewriting the user's original pin data.
+  4: { contactPose: "fix_choker", outfitPreset: "street_casual" },
+  5: { contactPose: "fix_sleeve", outfitPreset: "gothic_canon" },
+  6: { contactPose: "fix_sleeve", outfitPreset: "gothic_canon" },
+  7: { contactPose: "fix_skirt", outfitPreset: "street_casual" },
 };
 
 export const REVIEW_CATEGORIES = [
@@ -608,7 +611,7 @@ export class ReviewAnnotator {
     if (this.onToast) this.onToast("📌 Пометки очищены", "Все 3D-метки и рисунки маркера удалены.");
   }
 
-  focusPin(pinId) {
+  async focusPin(pinId) {
     const pin = this.pins.find((p) => p.id === pinId);
     const vp = this.getVp();
     if (!pin || !vp) return;
@@ -617,22 +620,27 @@ export class ReviewAnnotator {
     const ctx = LEGACY_PIN_CONTEXT[pin.num] || {};
     const locomotion = pin.pose || ctx.pose || "idle";
     const contactPose = pin.contactPose || ctx.contactPose || null;
+    const restorePin = ctx.outfitPreset && pin.outfit?.presetId === "bra_panties"
+      ? { ...pin, restoreOutfitPreset: ctx.outfitPreset }
+      : pin;
     try {
-      vp.setLocomotion?.(locomotion);
+      await vp.setLocomotion?.(locomotion);
     } catch (e) {
       console.warn("Pin locomotion restore failed:", e);
     }
     try {
-      vp.setContactPose?.(contactPose);
-    } catch (e) {
-      console.warn("Pin contact pose restore failed:", e);
-    }
-    try {
       if (typeof this.options?.onRestorePinContext === "function") {
-        this.options.onRestorePinContext(pin);
+        await this.options.onRestorePinContext(restorePin);
       }
     } catch (e) {
       console.warn("Pin outfit restore failed:", e);
+    }
+    // Wardrobe application can rebind garments and run cloth repair; apply the contact pose
+    // last so those asynchronous outfit operations cannot leave the pin in a neutral pose.
+    try {
+      vp.setContactPose?.(contactPose);
+    } catch (e) {
+      console.warn("Pin contact pose restore failed:", e);
     }
     if (pin.camera?.pos && pin.camera?.target) {
       vp.flyCameraTo(pin.camera.pos, pin.camera.target, pin.camera.fov || 30);
@@ -678,14 +686,18 @@ export class ReviewAnnotator {
     });
 
     for (const row of this.listCard.querySelectorAll(".rpl-item")) {
-      row.addEventListener("click", (ev) => {
+      row.addEventListener("click", async (ev) => {
         const delBtn = ev.target.closest("[data-delpin]");
         if (delBtn) {
           ev.stopPropagation();
           this.deletePin(delBtn.dataset.delpin);
           return;
         }
-        this.focusPin(row.dataset.pinid);
+        try {
+          await this.focusPin(row.dataset.pinid);
+        } catch (err) {
+          console.warn("Pin context restore failed:", err);
+        }
       });
     }
   }
