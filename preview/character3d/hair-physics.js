@@ -26,6 +26,8 @@ export class HairPhysicsController {
     this._hipsVy = 0;
     this._brushImpulse = new THREE.Vector3();
     this._time = 0;
+    this._spinPoseHairLocked = false;
+    this._spinPoseHairJoints = [];
 
     this._indexHairJointsAndColliders();
   }
@@ -131,8 +133,43 @@ export class HairPhysicsController {
     }
   }
 
+  /**
+   * Hold spring strands at their bind pose during the high-angular-velocity pirouette.
+   * The source spin clip rotates the head rapidly; fully simulated tips can fold through
+   * the face and self-intersect. Keeping the strand joints attached to their animated
+   * parents preserves the hairstyle silhouette while the head turns, then re-seeds spring
+   * history on exit so the next clip resumes without a stale-position snap.
+   */
+  _setSpinPoseHairLock(active) {
+    const shouldLock = Boolean(active);
+    if (shouldLock === this._spinPoseHairLocked) return;
+    const manager = this.vrm?.springBoneManager;
+    if (!manager) return;
+
+    if (shouldLock) {
+      this._spinPoseHairJoints = [];
+      for (const entry of this.hairJoints) {
+        const joint = entry.joint;
+        if (!manager.joints.has(joint)) continue;
+        joint.reset();
+        manager.deleteJoint(joint);
+        this._spinPoseHairJoints.push(joint);
+      }
+      this._spinPoseHairLocked = this._spinPoseHairJoints.length > 0;
+      return;
+    }
+
+    for (const joint of this._spinPoseHairJoints) {
+      joint.setInitState();
+      manager.addJoint(joint);
+    }
+    this._spinPoseHairJoints = [];
+    this._spinPoseHairLocked = false;
+  }
+
   updateBeforeVrm(dt, garmentMargins, { locomotionMode = "idle" } = {}) {
     if (!this.hairJoints.length) return;
+    this._setSpinPoseHairLock(locomotionMode === "spin_dance");
     this._time += dt;
 
     // 1. Expand shoulder/back colliders dynamically when Jacket or Top is worn so hair drapes OVER clothes!

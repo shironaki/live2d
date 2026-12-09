@@ -23,18 +23,18 @@ import {
   VRMLookAtQuaternionProxy,
 } from "../vendor/three-vrm-animation.module.min.js";
 
-import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.6";
-import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.6";
-import { AnimationController } from "./animation-controller.js?v=13.6";
-import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.6";
-import { HairPhysicsController } from "./hair-physics.js?v=13.6";
-import { ClothPhysicsController } from "./cloth-physics.js?v=13.6";
-import { InteractionController } from "./interaction-controller.js?v=13.6";
-import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.6";
-import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.6";
+import { CollisionContactSolver } from "./collision-contact-solver.js?v=13.7";
+import { IkFkSolver, CONTACT_POSES_3D, HAND_GESTURES_3D } from "./ik-fk-solver.js?v=13.7";
+import { AnimationController } from "./animation-controller.js?v=13.7";
+import { WardrobeManager, GARMENT_CATALOG_3D, OUTFIT_PRESETS_3D } from "./wardrobe-manager.js?v=13.7";
+import { HairPhysicsController } from "./hair-physics.js?v=13.7";
+import { ClothPhysicsController } from "./cloth-physics.js?v=13.7";
+import { InteractionController } from "./interaction-controller.js?v=13.7";
+import { ReactionEmotionController } from "./reaction-emotion-controller.js?v=13.7";
+import { AudioLipsyncController } from "./audio-lipsync-controller.js?v=13.7";
 
-const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.6";
-const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.6";
+const DEFAULT_VRM_URL = "./assets/vrm/Ai_Canonical_3D.vrm?v=13.7";
+const GOTHIC_DRESS_MODULE_URL = "./assets/vrm/garments/Ai_Gothic_Dress_3D.vrm?v=13.7";
 const ANATOMICAL_SKELETON_URL = "./assets/vrm/Ai_Anatomical_Skeleton_3D.glb";
 const FEMALE_BASE_MESH_URL = "./assets/vrm/Ai_Female_Base_Mesh_3D.glb";
 const Q_TPOSE_WORLD_INV = new THREE.Quaternion(0, -1, 0, 0);
@@ -1517,6 +1517,8 @@ export class VrmCharacterViewport {
 
   dispose() {
     this._disposed = true;
+    // Do not leave hair springs detached from the VRM if the viewport is torn down mid-spin.
+    this.hairPhysics?._setSpinPoseHairLock(false);
     cancelAnimationFrame(this._raf);
     this._resizeObserver?.disconnect();
     this.controls?.dispose();
